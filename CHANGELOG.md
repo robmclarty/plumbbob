@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.4] - 2026-12-03
+
+- **Fixed:** a `looks good` sent at a plan card in a fresh session (a scripted `-p` turn
+  from a driver, or one after a restart) approves the plan and builds nothing. The reply
+  used to reach the model with no card, no plan skill and no nudge, so it asked what was
+  being approved, or built Step 1 with the plan inside that step's commit.
+  `plumbbob handoff --plan` now stamps `PAUSE` while the plan is undecided, and the turn
+  hook tells the next message it is the plan card's reply: an approval runs
+  `plumbbob checkpoint --plan` and enters no step. D171 (plan-reply-on-disk).
+- **Changed:** the stamp keeps the hash of the plan the card showed, so a plan edited after
+  its card brings the card back before it can be approved, and nothing commits unread.
+- **Changed:** `status --json` offers `approve-plan` only once `handoff --plan` has shown
+  the card, and its description says it builds nothing. Over a plan edited since, it offers
+  a new move, `show-plan` (`show the card`), in its place. While the card waits, either
+  move is first and `primary`, ahead of the `run` and `build` the pointer names, a second
+  exception to the order D127 (state-as-data) set. A plan whose card showed on an earlier
+  version is offered no approval until `plumbbob handoff --plan` runs again.
+- **Added:** eval contract c17 (an approval at the plan card, in a fresh session) reads
+  both replies: 5/5.
+
 ## [0.17.3] - 2026-11-21
 
 - **Added:** an `orchestration` setting, `host` or `off`, says who builds a step once the
