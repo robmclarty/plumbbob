@@ -2357,6 +2357,29 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   `refine`, `harvest` and `build` skills, `orient.ts`, `scripts/check-refs.ts` (which now skips `templates/`, as it
   skips `examples/`), and `docs/cli-only.md`.
 
+- <a id="d171"></a>**D171 (plan-reply-on-disk): A plan card that has shown waits for its reply on disk, so a
+  `looks good` approves the plan in any session, and builds nothing.** `plumbbob handoff --plan` stamps `PAUSE`
+  as `plan <hash>`, the hash of the plan it showed, while the plan is undecided (no `plan` or `step` line in the ledger) and no step is in flight. On that
+  stamp the turn hook gives a typed message the plan's beat: it is the reply to the plan card, an approval runs
+  `plumbbob checkpoint --plan` and relays its ending, and no step is entered on it, since a step starts only on a
+  typed `/plumbbob:build` or `/plumbbob:run` and lands only on its own approval at its own pause
+  ([**D64 (approval-latch)**](#d64)). `status --json` offers the `approve-plan` move only once the card is stamped,
+  and its description no longer asks for the card in the conversation. An approval answers the card that was read:
+  when the plan was edited after its card showed, the hash no longer matches, the hook says to run
+  `plumbbob handoff --plan` and commit nothing, and `status --json` offers `show-plan` where `approve-plan` stood,
+  as a step's pause brings its card back over an edited plan ([**D162 (plan-edit-shown)**](#d162)). While the card
+  waits, its move leads the list, ahead of the build the pointer names, a second exception to the order
+  [**D127 (state-as-data)**](#d127) set: a surface that took the first move would otherwise build Step 1 over an
+  undecided plan, and the plan would land inside that step's commit. Before the card shows, the plan is still
+  being drafted, and a message gets no beat. The other way was to require the card in context and have a fresh
+  session refuse or re-show it; that was declined, because the plan lives in the file
+  ([**P2 (durable-plan)**](../keyframes.md)), the card is the CLI's rendering of that file, and the person who
+  typed the reply had read it. *because* a reply sent in a fresh session (a scripted `-p` turn, or one after a
+  restart) reached the model with no card, no plan skill and no nudge, so it guessed: on 0.17.3, four replays of
+  the same `looks good` asked what was being approved three times and committed the plan once, and a reported run
+  built Step 1, whose checkpoint then carried the plan inside the step's commit. Eval c17 reads both replies in fresh
+  sessions. *Tagged in* `verbs/turn.ts`, `verbs/handoff.ts`, `lib/moves.ts`, `lib/planmark.ts` and `lib/sidecar.ts`.
+
 ### Superseded
 
 - <a id="d20"></a>**D20 (local-archive): The archive was local-only markdown.** Wrapping wrote a plain-markdown archive

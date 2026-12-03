@@ -179,10 +179,14 @@ retry writes the reply with no command after it
 The CLI chooses the form, never the model. `plumbbob handoff` keeps a stamp
 that says which card has shown, `PAUSE` holding the step whose pause showed
 or, after a checkpoint, the step whose boundary did, and nothing about what
-the card said, so the reminder prints whatever changed since: a rewritten
-detail file, an edit anywhere in the tree, a check that went red or came back
-green. The stamp used to hash what the card showed, and checkride's per-turn
-gate, which skips the test slot, rewrote the check row after nearly every
+the card said. While a plan waits for its approval it holds `plan` and the
+hash of the plan the card showed, so a `looks good` typed in a fresh session
+still reaches the model as the plan's reply, and builds nothing, and a plan
+edited since brings the card back first
+([D171 (plan-reply-on-disk)](decisions.md#d171)). The stamp keeps no words,
+so the reminder prints whatever changed since: a rewritten detail file, an
+edit anywhere in the tree, a check that went red or came back green. The
+stamp used to hash what the card showed, and checkride's per-turn gate, which skips the test slot, rewrote the check row after nearly every
 turn, so the next reply came back as the whole card. A reply that changes the
 work writes the detail file again when the change moves what the card said,
 so the record matches what lands, and prints no card for it. The card comes

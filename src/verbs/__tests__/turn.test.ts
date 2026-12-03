@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { applyTurn, grantFromPrompt, isNotice, mintFromPrompt, turn, turnContext, type BuildRead } from '../turn.ts'
 import { start } from '../start.ts'
+import { handoff } from '../handoff.ts'
 import {
+  checkpointsPath,
   detailPath,
   grantPath,
   intentPath,
@@ -509,6 +511,15 @@ const STOPPING = `# The turn ledger
 2. \`/plumbbob:build 2-2\`, **stop:** review the second
 `
 
+// A one-step plan, nothing landed: what `/plumbbob:plan` leaves at its card.
+const PLANNED = `# The turn ledger
+
+## Steps
+
+1. [ ] First — **done when:** a works.
+   - seam: \`src/a.ts\`
+`
+
 describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not silence', () => {
   it('is null with no step in flight and no stop card waiting (session started, none entered)', async () => {
     const dir = await startedSession()
@@ -657,6 +668,60 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
     expect(paused.endsWith(` ${nudge}`)).toBe(true)
     // A request to see the card is the whole turn, so it takes no second nudge.
     expect(nudgeOf(dir, 'show the pause and the open questions')).not.toContain('status --questions')
+  })
+
+  it('reads a message at a plan card that has shown as its reply: an approval commits the plan and builds nothing, in a fresh session too — D171 (plan-reply-on-disk)', async () => {
+    // A fresh `-p` session got `looks good` with no card and no plan skill in
+    // context and no nudge from this hook, so it guessed: it asked, or
+    // committed the plan, or built Step 1 with the plan riding its commit.
+    const dir = await startedSession()
+    writeFileSync(intentPath(dir), PLANNED)
+    // Before the card shows, the plan is still being drafted: no beat.
+    expect(turnContext(dir, 'looks good')).toBeNull()
+    captureIo(() => handoff(dir, ['--plan']))
+    expect(readFileSync(pausePath(dir), 'utf8')).toMatch(/^plan [0-9a-f]{16}\n$/)
+    const context = nudgeOf(dir, 'looks good')
+    expect(context).toContain("has shown, and this message is the human's reply to it. The plan is not decided yet.")
+    expect(context).toContain('run `plumbbob checkpoint --plan` and relay the block it prints whole, as the whole turn')
+    expect(context).toContain('Enter no step and build nothing on an approval')
+    expect(context).toContain('lands only on its own approval at its own pause')
+    expect(context).not.toContain('plumbbob checkpoint 1')
+    // A request to see the card again gets the plan card's own command.
+    expect(nudgeOf(dir, 'show me the card')).toContain('Run `plumbbob handoff --plan` and paste its output exactly as it printed')
+    // Once the plan is decided, by its own commit or a step's, the beat goes.
+    for (const line of ['plan abc1234\n', 'step 1 abc1234\n']) {
+      const path = checkpointsPath(dir)
+      const before = readFileSync(path, 'utf8')
+      writeFileSync(path, `${before}${line}`)
+      expect(turnContext(dir, 'looks good'), line).toBeNull()
+      writeFileSync(path, before)
+    }
+  })
+
+  it('brings the plan card back, and commits nothing, when the plan was edited after its card showed', async () => {
+    // The stamp keeps the hash of the plan the card showed, as a step's pause
+    // keeps the plan edit it showed: an approval answers the card that was read.
+    const dir = await startedSession()
+    writeFileSync(intentPath(dir), PLANNED)
+    captureIo(() => handoff(dir, ['--plan']))
+    writeFileSync(intentPath(dir), `${PLANNED}2. [ ] Second — **done when:** b works.\n   - seam: \`src/b.ts\`\n`)
+    const changed = nudgeOf(dir, 'looks good')
+    expect(changed).toContain('The plan was edited after that card showed')
+    expect(changed).toContain('run no `plumbbob checkpoint --plan`. Run `plumbbob handoff --plan` and relay the card it prints whole')
+    expect(changed).not.toContain('marks the plan decided and does nothing more')
+    // The card shown again is over the plan as it stands, and the approval is back.
+    captureIo(() => handoff(dir, ['--plan']))
+    expect(nudgeOf(dir, 'looks good')).toContain('marks the plan decided and does nothing more: run `plumbbob checkpoint --plan`')
+  })
+
+  it('leaves a stamp it did not write alone: a plan card over a decided plan or a step in flight stamps nothing', async () => {
+    const dir = await startedSession()
+    writeFileSync(intentPath(dir), PLANNED)
+    const path = checkpointsPath(dir)
+    writeFileSync(path, `${readFileSync(path, 'utf8')}plan abc1234\n`)
+    writeFileSync(pausePath(dir), 'landed 1\n')
+    captureIo(() => handoff(dir, ['--plan']))
+    expect(readFileSync(pausePath(dir), 'utf8')).toBe('landed 1\n')
   })
 
   it('goes quiet again once the step checkpoints (STEP marker gone)', async () => {

@@ -63,8 +63,9 @@ import { reachFor } from '../lib/reach.ts'
 import { readReach } from '../lib/reachfile.ts'
 import { researchStale } from '../lib/researchfile.ts'
 import { readProofRun } from '../lib/check.ts'
-import { type PlanEdit, planEdit, runEdits, type RunEdits, shownPlan, shownRunEdits } from '../lib/planmark.ts'
+import { type PlanEdit, planEdit, runEdits, type RunEdits, shownPlan, shownRunEdits, stampPlanCard } from '../lib/planmark.ts'
 import { rerootLinks } from '../lib/links.ts'
+import { planDecided } from '../lib/moves.ts'
 import { type GrainFinding, grainFindings, resolveGrain } from '../lib/grain.ts'
 import { resolveOrchestration, type SplitFinding, splitFindings } from '../lib/orchestration.ts'
 import { type SeamFinding, seamFindings, type Tree } from '../lib/seamcheck.ts'
@@ -256,6 +257,14 @@ export function handoff(cwd: string, args: ReadonlyArray<string> = []): number {
         }),
       ),
     ]
+    // A plan not yet decided waits on this card's reply, and a reply that
+    // reaches a fresh session has only the disk to say so: stamp it for the
+    // turn hook, with the hash of the plan it showed, so an edit made after
+    // it brings the card back before an approval can land. A refine's card
+    // over a decided plan keeps the stamp it found.
+    if (inFlight === null && !planDecided(readOr(checkpointsPath(root, slug)))) {
+      stampPlanCard(root, slug)
+    }
     const command = reprintCommand('--plan', undefined, named)
     return emit(root, { tier: 'decision', render: 'plan', command }, cardFoot(plan, detail, detailWhere))
   }

@@ -22,7 +22,9 @@
 // made and an idea they only raise is parked, not chased;
 // at a pause or a stop whose card has shown, the message is the human's reply,
 // answered in the model's own words and closed on the one line `handoff`
-// prints, never on the card again (D110 (reply-after-the-card)). Every tool
+// prints, never on the card again (D110 (reply-after-the-card)); at a plan
+// card not yet decided, an approval commits the plan and builds nothing
+// (D171 (plan-reply-on-disk)). Every tool
 // call comes before that answer and none after it, since a client that folds
 // text written ahead of a tool call would show the line and hide the answer
 // (D121 (reply-after-the-tools)). Guidance
@@ -30,9 +32,11 @@
 // output, so neither the tick nor the emit can ever wedge prompting.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { parseBuildRanges, readRunArgs, resolveRun, type RunInput } from '../lib/orient.ts'
+import { relative } from 'node:path'
+import { parseBuildRanges, parseOrderedSteps, readRunArgs, resolveRun, type RunInput } from '../lib/orient.ts'
 import {
   activeBuild,
+  checkpointsPath,
   clearRelay,
   findSessionRoot,
   inSpike,
@@ -46,9 +50,10 @@ import {
   stepPath,
   turnPath,
 } from '../lib/sidecar.ts'
-import { basePlan, settlePlan } from '../lib/planmark.ts'
+import { basePlan, planCard, settlePlan } from '../lib/planmark.ts'
 import { hasStep, normalizeStepList, readBuildArgs } from '../lib/steplist.ts'
 import { waitingCard } from './handoff.ts'
+import { planDecided } from '../lib/moves.ts'
 
 /**
  * The hook entry point: apply the prompt, then emit the nudge when it counted
@@ -79,7 +84,7 @@ export function turn(cwd: string, _args: ReadonlyArray<string>): number {
  * The `UserPromptSubmit` additionalContext payload for the beat the session is
  * on, or null when there is none to keep.
  *
- * Three beats, read off the control files. A step whose pause card has shown
+ * Four beats, read off the control files. A step whose pause card has shown
  * (STEP, and PAUSE naming that step's pause) is waiting for the human's call,
  * so the message is the reply to it: answered or acted on in the model's own
  * words after every tool call, and closed on the one line `handoff` prints
@@ -87,7 +92,10 @@ export function turn(cwd: string, _args: ReadonlyArray<string>): number {
  * D121 (reply-after-the-tools)). A step in flight with no card yet is
  * mid-build, where a change the human asks for is made and an idea they only
  * raise is a park, not an edit (D168 (asked-is-made)). A stop card waiting
- * for its reply is the pause's beat at a stop. At a pause or a stop, a
+ * for its reply is the pause's beat at a stop. A plan card shown and not yet
+ * decided is the fourth: an approval commits the plan and builds nothing, and
+ * a plan edited after its card showed brings the card back in place of the
+ * commit (D171 (plan-reply-on-disk)). At a pause, a stop, or the plan card, a
  * `prompt` asking to see the card (`show the pause`, the phrase the card's
  * `expand` move teaches) gets the one instruction that matters for it: paste
  * the `--full` output exactly as it printed, as the whole turn. Guidance only,
@@ -138,8 +146,8 @@ const QUESTIONS_NUDGE =
   `Never list the questions in your own words.`
 
 /**
- * The beat the session is on, or null when it is on none: no step in flight
- * and no stop card waiting. `showing` is a message that asks to see the card,
+ * The beat the session is on, or null when it is on none: no step in flight,
+ * no stop card waiting, and no plan card waiting. `showing` is a message that asks to see the card,
  * which at a pause or a stop takes the show nudge.
  */
 function beatText(root: string, showing: boolean): string | null {
@@ -157,10 +165,59 @@ function beatText(root: string, showing: boolean): string | null {
     return null
   }
   const card = waitingCard(root, slug, intent)
-  if (card === null) return null
+  if (card === null) return planBeat(root, slug, intent, showing)
   return showing
     ? showNudge(`range ${card.range} of ${card.count}'s stop card`, 'plumbbob handoff --stop --full')
     : stopNudge(card.range, card.count)
+}
+
+/**
+ * The beat at a plan card waiting for its reply, or null when no plan waits:
+ * the plan has steps, nothing has landed to decide it, and `handoff --plan`
+ * stamped its card. A reply sent in a fresh session has neither the card nor
+ * the plan skill in context, so without this a bare `looks good` reached a
+ * model that could only guess what it approved: some runs asked, one
+ * committed the plan, and one built Step 1 under it
+ * (D171 (plan-reply-on-disk)).
+ */
+function planBeat(root: string, slug: string | null, intent: string, showing: boolean): string | null {
+  const card = planCard(root, slug)
+  if (card === null || parseOrderedSteps(intent).length === 0 || planDecided(readLedger(root, slug))) {
+    return null
+  }
+  return showing ? showNudge('the plan card', 'plumbbob handoff --plan') : planNudge(relative(root, intentPath(root, slug)), card === 'changed')
+}
+
+/** The build's checkpoints ledger, or '' when it cannot be read. */
+function readLedger(root: string, slug: string | null): string {
+  try {
+    return readFileSync(checkpointsPath(root, slug), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * The nudge at a plan card already shown: an approval commits the plan and
+ * builds nothing, so every step still waits for its own typed command and its
+ * own approval at its own pause. Over a plan `changed` since the card showed,
+ * an approval answers a card that is no longer the plan, so the card shows
+ * again and nothing commits.
+ */
+function planNudge(where: string, changed: boolean): string {
+  const approval = changed
+    ? `The plan was edited after that card showed, so the card the human read is not the plan as it stands, and an approval (\`looks good\`) does not land it: ` +
+      `run no \`plumbbob checkpoint --plan\`. Run \`plumbbob handoff --plan\` and relay the card it prints whole, as the whole turn, so the human approves the plan they have read. `
+    : `An approval (\`looks good\`) marks the plan decided and does nothing more: run \`plumbbob checkpoint --plan\` and relay the block it prints whole, as the whole turn. ` +
+      `It commits the plan on its own (record-only where git ignores \`.plumbbob/\`) and ends on the pointer at the step the build starts on. `
+  return (
+    `plumbbob: the plan card for \`${where}\` has shown, and this message is the human's reply to it. The plan is not decided yet. ` +
+    approval +
+    `Enter no step and build nothing on an approval: a step starts only when the human types \`/plumbbob:build\` or \`/plumbbob:run\`, and lands only on its own approval at its own pause. ` +
+    `\`keep it local\` runs \`plumbbob start --local\`, then \`plumbbob handoff --plan\`, relayed whole. ` +
+    `A question is answered from \`${where}\` and \`.plumbbob/detail.md\`, changing nothing; direction is what to sharpen in the plan, ` +
+    `after which you run \`plumbbob handoff --plan\` and relay its block whole.`
+  )
 }
 
 /**

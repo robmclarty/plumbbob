@@ -42,7 +42,7 @@ function at(intent: string, over: Partial<OrientInput> = {}): OrientInput {
 }
 
 function cards(input: OrientInput, over: Partial<Omit<MovesInput, 'orient'>> = {}): MovesInput {
-  return { orient: input, paused: null, waiting: null, ...over }
+  return { orient: input, paused: null, waiting: null, planCard: null, ...over }
 }
 
 describe('movesFor: the first move is the one the dashboard names', () => {
@@ -125,11 +125,43 @@ describe('movesFor: what only a typed prompt can do is marked typed', () => {
   })
 
   it('offers the open questions and the plan approval while each stands', () => {
-    const input = cards(at(STEPS([], QUESTIONS), { checkpoints: 'baseline abc\n' }))
+    const input = cards(at(STEPS([], QUESTIONS), { checkpoints: 'baseline abc\n' }), { planCard: 'shown' })
     expect(buildState(input)).toBe('boundary')
-    expect(movesFor(input).map((m) => m.id)).toEqual(['build', 'step', 'refine', 'questions', 'approve-plan', 'park'])
+    expect(movesFor(input).map((m) => m.id)).toEqual(['approve-plan', 'build', 'step', 'refine', 'questions', 'park'])
     const decided = movesFor(cards(at(STEPS([]))))
     expect(decided.map((m) => m.id)).toEqual(['build', 'step', 'refine', 'park'])
+  })
+
+  it('offers the plan approval only once its card has shown, and says it builds nothing — D171 (plan-reply-on-disk)', () => {
+    // A `looks good` before the card is stamped reaches a model with nothing
+    // to route it, so the move a caller could not make is not offered.
+    const unshown = movesFor(cards(at(STEPS([]), { checkpoints: 'baseline abc\n' })))
+    expect(unshown.map((m) => m.id)).not.toContain('approve-plan')
+    const shown = movesFor(cards(at(STEPS([]), { checkpoints: 'baseline abc\n' }), { planCard: 'shown' }))
+    const approve = shown.find((m) => m.id === 'approve-plan')
+    expect(approve).toMatchObject({ command: 'looks good', typed: true })
+    expect(approve?.description).not.toContain('in this conversation')
+    expect(approve?.description).toContain('builds nothing')
+  })
+
+  it('puts the plan approval first while its card waits, ahead of the build the pointer names', () => {
+    // A surface that takes the first move would otherwise build Step 1 over an
+    // undecided plan, and the plan would land inside that step's commit.
+    const undecided = at(STEPS([], RANGES), { checkpoints: 'baseline abc\n' })
+    const waiting = movesFor(cards(undecided, { planCard: 'shown' }))
+    expect(waiting.map((m) => [m.id, m.primary]).slice(0, 3)).toEqual([
+      ['approve-plan', true],
+      ['run', false],
+      ['build', false],
+    ])
+    // Decided, the card's stamp says nothing and the pointer's move leads again.
+    expect(movesFor(cards(at(STEPS([], RANGES)), { planCard: 'shown' }))[0]?.id).toBe('run')
+  })
+
+  it('offers the card again, not the approval, over a plan edited after its card showed', () => {
+    const moves = movesFor(cards(at(STEPS([]), { checkpoints: 'baseline abc\n' }), { planCard: 'changed' }))
+    expect(moves.map((m) => m.id)).not.toContain('approve-plan')
+    expect(moves[0]).toMatchObject({ id: 'show-plan', command: 'show the card', typed: true, primary: true })
   })
 })
 

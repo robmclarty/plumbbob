@@ -39,7 +39,7 @@ import {
   stepPath,
 } from '../lib/sidecar.ts'
 import { readGrant, type Grant } from '../lib/latch.ts'
-import { planEditsAllowed } from '../lib/planmark.ts'
+import { planCard, planEditsAllowed } from '../lib/planmark.ts'
 import { researchStale } from '../lib/researchfile.ts'
 import {
   formatOrientation,
@@ -190,7 +190,7 @@ export function status(cwd: string, args: ReadonlyArray<string> = []): number {
   }
   if (json) {
     const paused = readPause(root, slug)
-    const cards = { orient: input, paused: paused?.kind === 'pause' ? paused.step : null, waiting: card }
+    const cards = { orient: input, paused: paused?.kind === 'pause' ? paused.step : null, waiting: card, planCard: planCard(root, slug) }
     const tasks = tasksFor(input, run === null ? null : resolveRunArgs(run, input))
     process.stdout.write(stateJson(buildState(cards), movesFor(cards), tasks, parseOpenQuestionRows(intent)))
     return 0

@@ -20,6 +20,7 @@ import {
   type Step,
 } from './orient.ts'
 import { hasStep } from './steplist.ts'
+import type { PlanCard } from './planmark.ts'
 
 /**
  * One move a person can make from the build's current state.
@@ -63,6 +64,11 @@ export type MovesInput = {
   readonly paused: number | null
   // The stop card still waiting for its reply: its range and the ranges' count.
   readonly waiting: { readonly range: number; readonly count: number } | null
+  // Where the plan card stands: shown over the plan as it reads, shown over a
+  // plan edited since, or not shown. The approval is offered only on the
+  // first, since the turn hook routes `looks good` to the plan only once the
+  // card is stamped, and a card over a changed plan shows again first.
+  readonly planCard: PlanCard | null
 }
 
 /** A move before its place in the list is known. */
@@ -78,8 +84,12 @@ function typed(id: string, label: string, description: string, command: string):
   return { id, label, description, command, typed: true }
 }
 
-/** Whether the plan is decided: the ledger holds its commit, or a step's. */
-function planDecided(checkpoints: string): boolean {
+/**
+ * Whether the plan is decided: the ledger holds its commit, or a step's.
+ * Exported so the plan card's stamp and the turn hook's plan beat read
+ * "decided" the way the approve-plan move does.
+ */
+export function planDecided(checkpoints: string): boolean {
   return checkpoints.split('\n').some((line) => /^(?:plan|step\s+\d+)\s+\S+/.test(line.trim()))
 }
 
@@ -106,16 +116,51 @@ export function buildState(input: MovesInput): BuildState {
  * Every move a person can make from here, the likeliest first.
  *
  * The first is the move the dashboard's pointer names, so a picker and the
- * reminder never disagree; the one exception is a step at its pause, where the
- * card on the table asks for `looks good` and the pointer still says verify.
+ * reminder never disagree; the two exceptions are the cards that ask for a
+ * reply first. At a step's pause the card on the table asks for `looks good`
+ * and the pointer still says verify. At a plan card not yet decided the card
+ * asks for the plan's approval and the pointer already names the first step,
+ * and a surface that took the pointer's build would land the plan inside
+ * that step's commit (D171 (plan-reply-on-disk)).
  * The rest follow in the order a person reaches for them. A surface that
  * shows fewer takes them from the top.
  */
 export function movesFor(input: MovesInput): Move[] {
-  const drafts = [...stateMoves(input), ...standingMoves(input)]
+  const drafts = [...planMoves(input), ...stateMoves(input), ...standingMoves(input)]
   // A move two lists both offer keeps its first place.
   const unique = drafts.filter((d, i) => drafts.findIndex((other) => other.id === d.id) === i)
   return unique.map((d, i) => ({ ...d, primary: i === 0 }))
+}
+
+/**
+ * The move a plan card waiting for its reply asks for: the plan's approval
+ * when the card shows the plan as it reads, or the card again when the plan
+ * was edited after it showed. Nothing before the card is stamped, when the
+ * plan is still being drafted, and nothing once the plan is decided.
+ */
+function planMoves(input: MovesInput): Draft[] {
+  const { orient } = input
+  const undecided = buildState(input) === 'boundary' && parseOrderedSteps(orient.intent).length > 0 && !planDecided(orient.checkpoints)
+  if (!undecided || input.planCard === null) {
+    return []
+  }
+  return input.planCard === 'shown'
+    ? [
+        typed(
+          'approve-plan',
+          'Approve the plan',
+          'Type `looks good` once you have read the plan card: it marks the plan decided and commits it, and builds nothing.',
+          'looks good',
+        ),
+      ]
+    : [
+        typed(
+          'show-plan',
+          'Show the plan card',
+          'Type `show the card`: the plan changed after its card showed, so the card shows again before the plan can be approved.',
+          'show the card',
+        ),
+      ]
 }
 
 /** The moves the state itself calls for, the dashboard's own first. */
@@ -269,8 +314,7 @@ function harvestMove(input: MovesInput): Draft[] {
 
 /**
  * The moves that stand in any state where they apply: the open questions that
- * wait on the person, the plan's approval while it is undecided, a park, and
- * the harvest at a boundary.
+ * wait on the person, a park, and the harvest at a boundary.
  */
 function standingMoves(input: MovesInput): Draft[] {
   const { orient } = input
@@ -287,13 +331,9 @@ function standingMoves(input: MovesInput): Draft[] {
             'what are the open questions?',
           ),
         ]
-  const undecided = state === 'boundary' && parseOrderedSteps(orient.intent).length > 0 && !planDecided(orient.checkpoints)
-  const approve = undecided
-    ? [typed('approve-plan', 'Approve the plan', 'Type `looks good` with the plan card in this conversation: it marks the plan decided and commits it.', 'looks good')]
-    : []
   const park =
     state === 'spike' ? [] : [pick('park', 'Park an idea', 'Writes an idea down for the next stop and goes back to the work.', '/plumbbob:park')]
-  return [...questions, ...approve, ...park, ...(state === 'boundary' ? harvestMove(input) : [])]
+  return [...questions, ...park, ...(state === 'boundary' ? harvestMove(input) : [])]
 }
 
 /**

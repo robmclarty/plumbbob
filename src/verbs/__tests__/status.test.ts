@@ -1,10 +1,10 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { status } from '../status.ts'
 import { handoff } from '../handoff.ts'
 import { start } from '../start.ts'
-import { buildDir, checkpointsPath, detailPath, grantPath, markSpike, pausePath, sidecarDir, stepPath, stopPath } from '../../lib/sidecar.ts'
+import { buildDir, checkpointsPath, detailPath, grantPath, intentPath, markSpike, pausePath, sidecarDir, stepPath, stopPath } from '../../lib/sidecar.ts'
 import { localSettingsPath, settingsPath } from '../../lib/settings.ts'
 import { formatVerbHelp } from '../../cli-core.ts'
 import { commit, headSha, stageAll } from '../../lib/git.ts'
@@ -460,17 +460,27 @@ describe('status --json prints the state as data', () => {
   })
 
   it('prints the moves, the range in play and the open questions at a boundary', async () => {
-    const state = read(await dataSession())
+    const dir = await dataSession()
+    // The plan's approval waits for its card: before it shows, no move offers it.
+    expect(read(dir).moves.map((m) => m.id)).not.toContain('approve-plan')
+    captureIo(() => handoff(dir, ['--plan']))
+    const state = read(dir)
     expect(state.schema).toBe('plumbbob.status/1')
     expect(state.state).toBe('boundary')
     expect(state.moves.map((m) => [m.id, m.command, m.typed, m.primary])).toEqual([
-      ['run', '/plumbbob:run', true, true],
+      ['approve-plan', 'looks good', true, true],
+      ['run', '/plumbbob:run', true, false],
       ['build', '/plumbbob:build 2', false, false],
       ['step', '/plumbbob:step', false, false],
       ['refine', '/plumbbob:refine', false, false],
       ['questions', 'what are the open questions?', false, false],
-      ['approve-plan', 'looks good', true, false],
       ['park', '/plumbbob:park', false, false],
+    ])
+    // A plan edited after its card showed takes the card again in the approval's place.
+    appendFileSync(intentPath(dir), '\n<!-- sharpened -->\n')
+    expect(read(dir).moves.slice(0, 2).map((m) => [m.id, m.command, m.primary])).toEqual([
+      ['show-plan', 'show the card', true],
+      ['run', '/plumbbob:run', false],
     ])
     expect(state.tasks).toEqual([
       { step: 2, subject: 'Step 2 (1 of 2): Second', status: 'pending' },

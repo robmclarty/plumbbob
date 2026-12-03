@@ -275,6 +275,12 @@ export function clearStep(root: string, slug?: string | null): void {
  * request (D110 (reply-after-the-card)). The one thing it keeps of the card
  * is the plan it showed as edited, `2 plan:<hash>`, so a plan edited after
  * the card showed brings the card back with its `plan` row.
+ *
+ * Before the plan is decided it may hold `plan <hash>`: the plan card has
+ * shown and waits for its reply, which a fresh session can only learn from
+ * here, and the hash is the plan it showed, so a plan edited since is not
+ * approved unread (D171 (plan-reply-on-disk)). `readPause` reads that as no
+ * pause.
  */
 export function pausePath(root: string, slug?: string | null): string {
   return join(artifactDir(root, slug), 'PAUSE')
@@ -327,6 +333,32 @@ export function writePause(root: string, slug: string | null | undefined, stamp:
     writeFileSync(pausePath(root, slug), `${stamp.kind === 'landed' ? 'landed ' : ''}${stamp.step}${answered}${plan}\n`)
   } catch {
     // A read-only tree or a vanished build folder: the card still renders.
+  }
+}
+
+/**
+ * Record that the plan card has shown while the plan waits for its approval,
+ * with the hash of the plan it showed. Best-effort, like `writePause`: a
+ * failed write leaves the turn hook with no plan beat, never this turn's
+ * output or its exit code.
+ */
+export function writePlanCard(root: string, slug: string | null | undefined, hash: string): void {
+  try {
+    writeFileSync(pausePath(root, slug), `plan ${hash}\n`)
+  } catch {
+    // A read-only tree or a vanished build folder: the card still renders.
+  }
+}
+
+/**
+ * The hash of the plan the plan card showed, or null when PAUSE does not say
+ * the plan card has shown: absent, unreadable, or naming a step's card.
+ */
+export function readPlanCard(root: string, slug?: string | null): string | null {
+  try {
+    return /^plan ([0-9a-f]+)$/.exec(readFileSync(pausePath(root, slug), 'utf8').trim())?.[1] ?? null
+  } catch {
+    return null
   }
 }
 

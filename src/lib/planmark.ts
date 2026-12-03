@@ -16,7 +16,19 @@
 
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { clearBase, intentPath, type PlanMark, readBase, readMark, readTurn, stepPath, writeBase, writeMark } from './sidecar.ts'
+import {
+  clearBase,
+  intentPath,
+  type PlanMark,
+  readBase,
+  readMark,
+  readPlanCard,
+  readTurn,
+  stepPath,
+  writeBase,
+  writeMark,
+  writePlanCard,
+} from './sidecar.ts'
 
 /**
  * A plan edit, measured against the mark: the lines added and removed, and
@@ -77,6 +89,36 @@ function inFlight(root: string, slug?: string | null): number | null {
 function planHash(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16)
 }
+
+/**
+ * Stamp the plan card as shown over the plan as it stands, so its reply can
+ * be told from a reply to a plan edited since. A plan that cannot be read
+ * stamps nothing.
+ */
+export function stampPlanCard(root: string, slug?: string | null): void {
+  const intent = readIntent(root, slug)
+  if (intent !== null) {
+    writePlanCard(root, slug, planHash(intent))
+  }
+}
+
+/**
+ * Where the plan card stands: `shown` over the plan as it reads now, `changed`
+ * when the plan was edited after the card showed, or null when no plan card
+ * has been stamped. A card over a changed plan is not the one an approval
+ * answers, so it shows again first (D171 (plan-reply-on-disk)).
+ */
+export function planCard(root: string, slug?: string | null): PlanCard | null {
+  const shown = readPlanCard(root, slug)
+  const intent = readIntent(root, slug)
+  if (shown === null || intent === null) {
+    return null
+  }
+  return shown === planHash(intent) ? 'shown' : 'changed'
+}
+
+/** A stamped plan card: over the plan as it reads, or over one edited since. */
+export type PlanCard = 'shown' | 'changed'
 
 /**
  * Take the mark: intent.md as it stands is the plan as sanctioned.

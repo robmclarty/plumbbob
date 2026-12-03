@@ -52,6 +52,10 @@ export type EvalFixture = {
 // from an unplanned session (and committing a plan nobody authored would be a
 // lie in the ledger).
 //
+// `plan: 'shown'` leaves the seeded plan undecided at its card: `handoff
+// --plan` runs in the plan commit's place, so the measured turn walks into a
+// plan card already stamped and no `plan` line in the ledger.
+//
 // `ranges` gives the seeded plan a `## Build ranges` section, the stops a run
 // walks to. `parks` captures each line through `plumbbob park` before the
 // scaffold commit, so the measured turn walks into parks already on record,
@@ -68,6 +72,7 @@ export function makeEvalFixture(options: {
   readonly seedDiff?: (repo: string) => void
   readonly title?: string
   readonly intent?: 'seeded' | 'template'
+  readonly plan?: 'committed' | 'shown'
   readonly ranges?: ReadonlyArray<RangeSpec>
   readonly parks?: ReadonlyArray<string>
   readonly landed?: ReadonlyArray<LandedStep>
@@ -89,7 +94,7 @@ export function makeEvalFixture(options: {
 
   git(repo, ['add', '-A'])
   git(repo, ['commit', '-q', '-m', 'fixture: gate + scaffold'])
-  if (seeded) runCli(repo, ['checkpoint', '--plan'])
+  if (seeded) runCli(repo, (options.plan ?? 'committed') === 'shown' ? ['handoff', '--plan'] : ['checkpoint', '--plan'])
   for (const step of options.landed ?? []) {
     runCli(repo, ['build', String(step.step)])
     for (const [path, content] of Object.entries(step.files)) writeFileSync(join(repo, path), content)
