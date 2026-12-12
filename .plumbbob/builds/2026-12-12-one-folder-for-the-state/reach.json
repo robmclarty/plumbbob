@@ -1,0 +1,4750 @@
+{
+  "atis": "0.3.0",
+  "steps": {
+    "1": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "src/lib/sidecar.ts",
+        "src/lib/settings.ts",
+        "src/lib/agents.ts",
+        "src/lib/intent.ts",
+        "src/verbs/doctor.ts",
+        "src/verbs/finish.ts",
+        "rules/"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": "CONTRIBUTING.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "rules/agent-no-advance.yml"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "rules/agent-no-advance.yml"
+        },
+        {
+          "path": "docs/architecture.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "rules/agent-no-advance.yml"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 17,
+          "with": "src/verbs/doctor.ts"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "rules/node-builtins-only.yml"
+        },
+        {
+          "path": "docs/skills-reference.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "rules/agent-no-advance.yml"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/verbs/doctor.ts"
+          ]
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "import",
+          "hops": 2,
+          "via": [
+            "src/verbs/doctor.ts",
+            "src/cli-core.ts"
+          ]
+        },
+        {
+          "path": "src/lib/__tests__/intent.test.ts",
+          "by": "cochange",
+          "rate": 0.53,
+          "support": 9,
+          "with": "src/lib/intent.ts"
+        },
+        {
+          "path": "src/lib/acp-agent.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/acp.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/buildlog.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/buildlogsync.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/check.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/contract.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/footprint.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/grain.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/links.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/orchestration.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/orient.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/plan.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/plancheck.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/planfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/planmark.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/reach.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/reachfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/researchfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/seamcheck.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/__tests__/checkpoint.test.ts",
+          "by": "cochange",
+          "rate": 0.55,
+          "support": 16,
+          "with": "src/verbs/finish.ts"
+        },
+        {
+          "path": "src/verbs/__tests__/doctor.test.ts",
+          "by": "cochange",
+          "rate": 0.56,
+          "support": 19,
+          "with": "src/verbs/doctor.ts"
+        },
+        {
+          "path": "src/verbs/__tests__/finish.test.ts",
+          "by": "cochange",
+          "rate": 0.59,
+          "support": 17,
+          "with": "src/verbs/finish.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlog.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/acp.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/acp-agent.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/agent.ts",
+          "by": "cochange",
+          "rate": 0.68,
+          "support": 13,
+          "with": "src/lib/agents.ts"
+        },
+        {
+          "path": "src/verbs/agent.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/agents.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlogsync.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/checkpoint.ts",
+          "by": "cochange",
+          "rate": 0.59,
+          "support": 17,
+          "with": "src/verbs/finish.ts"
+        },
+        {
+          "path": "src/verbs/checkpoint.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlog.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/defer.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/export.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/notice.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/handoff.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlog.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlog.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/research.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/notice.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlogsync.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/setup.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/start.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/agents.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/turn.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .yml files, so 14 named files have no import reach"
+      ]
+    },
+    "2": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "src/lib/",
+        "src/verbs/",
+        "src/cli-core.ts",
+        "test/"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/build-log.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/stats.json",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-10-17-build-ranges/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-11-11-move-2-make-the-plan-schedulable/plan.json",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/verbs/export.ts"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/README.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "docs/agents.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 4,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/glossary.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/happy-path.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/plan-export.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "docs/presentation.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/lib/planmark.ts"
+        },
+        {
+          "path": "docs/skills-reference.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "docs/state-and-git.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/techniques.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/troubleshooting.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "hooks/post-edit.sh",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/use.test.ts"
+        },
+        {
+          "path": "hooks/pre-bash-commit.sh",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/hooks.test.ts"
+        },
+        {
+          "path": "scripts/check-refs.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/check-refs.test.ts"
+        },
+        {
+          "path": "site/api.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "site/docs.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "skills/build/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "skills/harvest/SKILL.md",
+          "by": "cochange",
+          "rate": 0.63,
+          "support": 5,
+          "with": "src/verbs/harvest.ts"
+        },
+        {
+          "path": "skills/park/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "skills/plan/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/planmark.ts"
+        },
+        {
+          "path": "skills/refine/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/run/SKILL.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/verify/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "cochange",
+          "rate": 0.57,
+          "support": 4,
+          "with": "src/verbs/setup.ts"
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/cli-core.ts"
+          ]
+        },
+        {
+          "path": "templates/build-log.md",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .json files, so 4 named files have no import reach",
+        "import: atis reads no imports from .md files, so test/contract/runciter-plan/README.md has no import reach"
+      ]
+    },
+    "3": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "src/lib/sidecar.ts",
+        "src/lib/check.ts",
+        "src/lib/git.ts",
+        "src/verbs/start.ts",
+        "src/verbs/setup.ts",
+        "src/verbs/checkpoint.ts",
+        "src/verbs/finish.ts",
+        "src/verbs/agent.ts",
+        "src/verbs/doctor.ts",
+        "rules/no-gitignore.yml",
+        "src/lib/__tests__/",
+        "src/verbs/__tests__/",
+        "test/integration/"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/build-log.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/stats.json",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-10-17-build-ranges/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-11-11-move-2-make-the-plan-schedulable/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/agents.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 4,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/glossary.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/happy-path.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/plan-export.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "docs/presentation.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "docs/skills-reference.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/state-and-git.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/techniques.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/troubleshooting.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "hooks/post-edit.sh",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/use.test.ts"
+        },
+        {
+          "path": "hooks/pre-bash-commit.sh",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/hooks.test.ts"
+        },
+        {
+          "path": "scripts/check-refs.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/check-refs.test.ts"
+        },
+        {
+          "path": "site/api.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "skills/build/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "skills/harvest/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/park/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "skills/plan/SKILL.md",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/generated-markdown.test.ts"
+        },
+        {
+          "path": "skills/refine/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/run/SKILL.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/verify/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 6,
+          "with": "src/verbs/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/verbs/agent.ts"
+          ]
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "cochange",
+          "rate": 0.57,
+          "support": 4,
+          "with": "src/verbs/setup.ts"
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "import",
+          "hops": 2,
+          "via": [
+            "src/verbs/agent.ts",
+            "src/cli-core.ts"
+          ]
+        },
+        {
+          "path": "src/lib/acp-agent.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/acp.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/agents.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 8,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "src/lib/buildlog.ts",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 5,
+          "with": "src/lib/__tests__/buildlog.test.ts"
+        },
+        {
+          "path": "src/lib/buildlogsync.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/footprint.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/intent.ts",
+          "by": "cochange",
+          "rate": 0.9,
+          "support": 9,
+          "with": "src/lib/__tests__/intent.test.ts"
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "cochange",
+          "rate": 0.91,
+          "support": 10,
+          "with": "src/lib/__tests__/latch.test.ts"
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/moves.test.ts"
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 5,
+          "with": "src/lib/__tests__/notice.test.ts"
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/orient.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/steplist.test.ts"
+        },
+        {
+          "path": "src/lib/plan.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 5,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "src/lib/planfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/planmark.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/plugins.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/lib/reachfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/researchfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/settings.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "src/verbs/setup.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/acp.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/acp-agent.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "cochange",
+          "rate": 0.76,
+          "support": 19,
+          "with": "src/verbs/__tests__/build.test.ts"
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlogsync.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/defer.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/export.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/git.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/handoff.ts",
+          "by": "cochange",
+          "rate": 0.92,
+          "support": 34,
+          "with": "src/verbs/__tests__/handoff.test.ts"
+        },
+        {
+          "path": "src/verbs/handoff.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/init.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/verbs/__tests__/order.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/recover.test.ts"
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "cochange",
+          "rate": 0.58,
+          "support": 7,
+          "with": "src/verbs/__tests__/relay.test.ts"
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/research.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/git.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlogsync.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/moves.test.ts"
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/turn.ts",
+          "by": "cochange",
+          "rate": 0.81,
+          "support": 21,
+          "with": "src/verbs/__tests__/turn.test.ts"
+        },
+        {
+          "path": "src/verbs/turn.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "templates/build-log.md",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "test/contract/plan-json.test.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "test/contract/runciter-plan/README.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "test/contract/runciter-plan/runciter.plan.example.json",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "test/contract/runciter-plan/runciter.plan.schema.json",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "test/contract/skills.test.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "test/e2e/build-loop.test.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "test/e2e/e2e.test.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "test/evals/helpers/anatomy.ts",
+          "by": "cochange",
+          "rate": 0.58,
+          "support": 7,
+          "with": "src/verbs/__tests__/relay.test.ts"
+        },
+        {
+          "path": "test/helpers/fixture-repo.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .json files, so 2 named files have no import reach",
+        "import: atis reads no imports from .yml files, so rules/no-gitignore.yml has no import reach"
+      ]
+    },
+    "4": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "src/verbs/start.ts",
+        "src/lib/sidecar.ts",
+        "src/verbs/doctor.ts",
+        "src/verbs/setup.ts",
+        "src/verbs/handoff.ts",
+        "src/lib/__tests__/",
+        "src/verbs/__tests__/",
+        "test/"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/build-log.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/stats.json",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-10-17-build-ranges/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-11-11-move-2-make-the-plan-schedulable/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/agents.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 4,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/glossary.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/happy-path.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/plan-export.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "docs/presentation.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "docs/skills-reference.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/state-and-git.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/techniques.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/troubleshooting.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "hooks/post-edit.sh",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/use.test.ts"
+        },
+        {
+          "path": "hooks/pre-bash-commit.sh",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/hooks.test.ts"
+        },
+        {
+          "path": "scripts/check-refs.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/check-refs.test.ts"
+        },
+        {
+          "path": "site/api.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "skills/build/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "skills/harvest/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/park/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "skills/plan/SKILL.md",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/generated-markdown.test.ts"
+        },
+        {
+          "path": "skills/refine/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/run/SKILL.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/verify/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 6,
+          "with": "src/verbs/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/verbs/abandon.ts"
+          ]
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "cochange",
+          "rate": 0.57,
+          "support": 4,
+          "with": "src/verbs/setup.ts"
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "import",
+          "hops": 2,
+          "via": [
+            "src/verbs/abandon.ts",
+            "src/cli-core.ts"
+          ]
+        },
+        {
+          "path": "src/lib/acp-agent.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/acp.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/agents.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 8,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "src/lib/buildlog.ts",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 5,
+          "with": "src/lib/__tests__/buildlog.test.ts"
+        },
+        {
+          "path": "src/lib/buildlogsync.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/check.ts",
+          "by": "cochange",
+          "rate": 0.63,
+          "support": 10,
+          "with": "src/lib/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/lib/check.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/footprint.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/git.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 9,
+          "with": "src/lib/__tests__/git.test.ts"
+        },
+        {
+          "path": "src/lib/intent.ts",
+          "by": "cochange",
+          "rate": 0.9,
+          "support": 9,
+          "with": "src/lib/__tests__/intent.test.ts"
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "cochange",
+          "rate": 0.91,
+          "support": 10,
+          "with": "src/lib/__tests__/latch.test.ts"
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/moves.test.ts"
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 5,
+          "with": "src/lib/__tests__/notice.test.ts"
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/orient.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/steplist.test.ts"
+        },
+        {
+          "path": "src/lib/plan.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 5,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "src/lib/planfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/planmark.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/plugins.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/lib/reachfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/researchfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/settings.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "src/verbs/setup.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/acp.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/agent.ts",
+          "by": "cochange",
+          "rate": 0.85,
+          "support": 11,
+          "with": "src/verbs/__tests__/agent.test.ts"
+        },
+        {
+          "path": "src/verbs/agent.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/notice.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "cochange",
+          "rate": 0.76,
+          "support": 19,
+          "with": "src/verbs/__tests__/build.test.ts"
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/checkpoint.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 7,
+          "with": "src/lib/__tests__/notice.test.ts"
+        },
+        {
+          "path": "src/verbs/checkpoint.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/defer.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/export.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/notice.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/finish.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/finish.test.ts"
+        },
+        {
+          "path": "src/verbs/finish.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/footprint.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/init.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/verbs/__tests__/order.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/recover.test.ts"
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "cochange",
+          "rate": 0.58,
+          "support": 7,
+          "with": "src/verbs/__tests__/relay.test.ts"
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/research.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/notice.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/moves.test.ts"
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/turn.ts",
+          "by": "cochange",
+          "rate": 0.81,
+          "support": 21,
+          "with": "src/verbs/__tests__/turn.test.ts"
+        },
+        {
+          "path": "src/verbs/turn.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "templates/build-log.md",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .json files, so 4 named files have no import reach",
+        "import: atis reads no imports from .md files, so test/contract/runciter-plan/README.md has no import reach"
+      ]
+    },
+    "5": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "src/lib/sidecar.ts",
+        "src/lib/links.ts",
+        "src/lib/orient.ts",
+        "src/verbs/checkpoint.ts",
+        "src/verbs/handoff.ts",
+        "src/verbs/harvest.ts",
+        "src/verbs/turn.ts",
+        "src/verbs/build.ts",
+        "src/verbs/status.ts",
+        "docs/presentation.md",
+        "src/lib/__tests__/",
+        "src/verbs/__tests__/",
+        "test/"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/build-log.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/stats.json",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-10-17-build-ranges/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-11-11-move-2-make-the-plan-schedulable/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/agents.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 4,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/glossary.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/happy-path.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/plan-export.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "docs/skills-reference.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/state-and-git.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/techniques.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/troubleshooting.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "hooks/post-edit.sh",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/use.test.ts"
+        },
+        {
+          "path": "hooks/pre-bash-commit.sh",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/hooks.test.ts"
+        },
+        {
+          "path": "scripts/check-refs.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/check-refs.test.ts"
+        },
+        {
+          "path": "site/api.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "skills/build/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "skills/harvest/SKILL.md",
+          "by": "cochange",
+          "rate": 0.63,
+          "support": 5,
+          "with": "src/verbs/harvest.ts"
+        },
+        {
+          "path": "skills/park/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "skills/plan/SKILL.md",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/generated-markdown.test.ts"
+        },
+        {
+          "path": "skills/refine/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/run/SKILL.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/verify/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 6,
+          "with": "src/verbs/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/verbs/abandon.ts"
+          ]
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "import",
+          "hops": 2,
+          "via": [
+            "src/verbs/abandon.ts",
+            "src/cli-core.ts"
+          ]
+        },
+        {
+          "path": "src/lib/acp-agent.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/acp.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/agents.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 8,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "src/lib/buildlog.ts",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 5,
+          "with": "src/lib/__tests__/buildlog.test.ts"
+        },
+        {
+          "path": "src/lib/buildlog.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/buildlogsync.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/check.ts",
+          "by": "cochange",
+          "rate": 0.63,
+          "support": 10,
+          "with": "src/lib/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/lib/check.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/footprint.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/git.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 9,
+          "with": "src/lib/__tests__/git.test.ts"
+        },
+        {
+          "path": "src/lib/grain.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/intent.ts",
+          "by": "cochange",
+          "rate": 0.9,
+          "support": 9,
+          "with": "src/lib/__tests__/intent.test.ts"
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "cochange",
+          "rate": 0.91,
+          "support": 10,
+          "with": "src/lib/__tests__/latch.test.ts"
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/moves.test.ts"
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 5,
+          "with": "src/lib/__tests__/notice.test.ts"
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/orchestration.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/plan.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 5,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "src/lib/plan.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/plancheck.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/planfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/planmark.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/plugins.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/lib/reachfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/researchfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/seamcheck.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/acp.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/agent.ts",
+          "by": "cochange",
+          "rate": 0.85,
+          "support": 11,
+          "with": "src/verbs/__tests__/agent.test.ts"
+        },
+        {
+          "path": "src/verbs/agent.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlog.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/defer.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/doctor.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 6,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/doctor.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/export.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/notice.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/finish.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/finish.test.ts"
+        },
+        {
+          "path": "src/verbs/finish.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/footprint.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/init.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/verbs/__tests__/order.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/recover.test.ts"
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "cochange",
+          "rate": 0.58,
+          "support": 7,
+          "with": "src/verbs/__tests__/relay.test.ts"
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/research.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/notice.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/setup.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/start.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 5,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/start.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "templates/build-log.md",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .json files, so 4 named files have no import reach",
+        "import: atis reads no imports from .md files, so 2 named files have no import reach"
+      ]
+    },
+    "6": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "hooks/post-edit.sh",
+        "hooks/pre-bash-commit.sh",
+        "test/integration/hooks.test.ts",
+        "test/helpers/run-hook.ts"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "docs/architecture.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "docs/techniques.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "test/integration/hooks.test.ts"
+        },
+        {
+          "path": "src/lib/settings.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "src/lib/sidecar.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "src/verbs/__tests__/checkpoint.test.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "hooks/pre-bash-commit.sh"
+        },
+        {
+          "path": "src/verbs/__tests__/doctor.test.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "hooks/pre-bash-commit.sh"
+        },
+        {
+          "path": "src/verbs/__tests__/finish.test.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "hooks/pre-bash-commit.sh"
+        },
+        {
+          "path": "src/verbs/__tests__/start.test.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "hooks/pre-bash-commit.sh"
+        },
+        {
+          "path": "src/verbs/__tests__/status.test.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "hooks/pre-bash-commit.sh"
+        },
+        {
+          "path": "src/verbs/__tests__/use.test.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "src/verbs/doctor.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "hooks/pre-bash-commit.sh"
+        },
+        {
+          "path": "src/verbs/finish.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "hooks/pre-bash-commit.sh"
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "src/verbs/start.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "test/helpers/fixture-repo.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "test/integration/use.test.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        }
+      ],
+      "muted": []
+    },
+    "7": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "src/lib/sidecar.ts",
+        "src/lib/settings.ts",
+        "src/lib/git.ts",
+        "src/lib/agents.ts",
+        "src/verbs/start.ts",
+        "src/verbs/acp.ts",
+        "src/verbs/revert.ts",
+        "src/verbs/agent.ts",
+        "src/cli-core.ts",
+        "hooks/",
+        "src/lib/__tests__/",
+        "src/verbs/__tests__/",
+        "test/"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/build-log.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/stats.json",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-10-17-build-ranges/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-11-11-move-2-make-the-plan-schedulable/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/agents.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 4,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "docs/architecture.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "hooks/post-edit.sh"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/glossary.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/happy-path.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/plan-export.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "docs/presentation.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "docs/skills-reference.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/state-and-git.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/techniques.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/troubleshooting.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "scripts/check-refs.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/check-refs.test.ts"
+        },
+        {
+          "path": "site/api.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "skills/build/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "skills/harvest/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/park/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "skills/plan/SKILL.md",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/generated-markdown.test.ts"
+        },
+        {
+          "path": "skills/refine/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/run/SKILL.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/verify/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/cli-core.ts"
+          ]
+        },
+        {
+          "path": "src/lib/acp-agent.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/acp.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/buildlog.ts",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 5,
+          "with": "src/lib/__tests__/buildlog.test.ts"
+        },
+        {
+          "path": "src/lib/buildlogsync.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/check.ts",
+          "by": "cochange",
+          "rate": 0.63,
+          "support": 10,
+          "with": "src/lib/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/lib/check.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/contract.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/footprint.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/grain.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/intent.ts",
+          "by": "cochange",
+          "rate": 0.9,
+          "support": 9,
+          "with": "src/lib/__tests__/intent.test.ts"
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "cochange",
+          "rate": 0.91,
+          "support": 10,
+          "with": "src/lib/__tests__/latch.test.ts"
+        },
+        {
+          "path": "src/lib/latch.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/moves.test.ts"
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 5,
+          "with": "src/lib/__tests__/notice.test.ts"
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/orchestration.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/orient.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/steplist.test.ts"
+        },
+        {
+          "path": "src/lib/plan.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 5,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "src/lib/planfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/planmark.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/plugins.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/lib/reachfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/lib/researchfile.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "cochange",
+          "rate": 0.76,
+          "support": 19,
+          "with": "src/verbs/__tests__/build.test.ts"
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlogsync.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/checkpoint.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 7,
+          "with": "src/lib/__tests__/notice.test.ts"
+        },
+        {
+          "path": "src/verbs/checkpoint.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/buildlogsync.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/defer.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/doctor.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 6,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/doctor.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/agents.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/export.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/git.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/finish.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/finish.test.ts"
+        },
+        {
+          "path": "src/verbs/finish.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/footprint.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/handoff.ts",
+          "by": "cochange",
+          "rate": 0.92,
+          "support": 34,
+          "with": "src/verbs/__tests__/handoff.test.ts"
+        },
+        {
+          "path": "src/verbs/handoff.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/init.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/verbs/__tests__/order.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/recover.test.ts"
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "cochange",
+          "rate": 0.58,
+          "support": 7,
+          "with": "src/verbs/__tests__/relay.test.ts"
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/research.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/git.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/setup.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/agents.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/lib/__tests__/moves.test.ts"
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/agents.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/turn.ts",
+          "by": "cochange",
+          "rate": 0.81,
+          "support": 21,
+          "with": "src/verbs/__tests__/turn.test.ts"
+        },
+        {
+          "path": "src/verbs/turn.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/lib/check.ts"
+          ]
+        },
+        {
+          "path": "templates/build-log.md",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .json files, so 5 named files have no import reach",
+        "import: atis reads no imports from .md files, so test/contract/runciter-plan/README.md has no import reach"
+      ]
+    },
+    "8": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "src/verbs/status.ts",
+        "src/verbs/turn.ts",
+        "src/verbs/handoff.ts",
+        "test/evals/helpers/",
+        "src/verbs/__tests__/",
+        "test/integration/"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/build-log.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/stats.json",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-10-17-build-ranges/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-11-11-move-2-make-the-plan-schedulable/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "docs/glossary.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/happy-path.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/plan-export.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/presentation.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "docs/skills-reference.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/state-and-git.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/techniques.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "docs/troubleshooting.md",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "hooks/post-edit.sh",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/use.test.ts"
+        },
+        {
+          "path": "hooks/pre-bash-commit.sh",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/hooks.test.ts"
+        },
+        {
+          "path": "scripts/check-refs.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/check-refs.test.ts"
+        },
+        {
+          "path": "site/api.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "skills/build/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "skills/harvest/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/park/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "skills/plan/SKILL.md",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/generated-markdown.test.ts"
+        },
+        {
+          "path": "skills/refine/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/run/SKILL.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/verify/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 6,
+          "with": "src/verbs/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/verbs/abandon.ts"
+          ]
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "import",
+          "hops": 2,
+          "via": [
+            "src/verbs/abandon.ts",
+            "src/cli-core.ts"
+          ]
+        },
+        {
+          "path": "src/lib/__tests__/check.test.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 6,
+          "with": "src/verbs/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/lib/__tests__/notice.test.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "src/lib/__tests__/orient.test.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/lib/__tests__/sidecar.test.ts",
+          "by": "cochange",
+          "rate": 0.63,
+          "support": 5,
+          "with": "src/verbs/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/lib/agents.ts",
+          "by": "cochange",
+          "rate": 0.69,
+          "support": 9,
+          "with": "src/verbs/__tests__/agent.test.ts"
+        },
+        {
+          "path": "src/lib/check.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 4,
+          "with": "src/verbs/__tests__/check.test.ts"
+        },
+        {
+          "path": "src/lib/notice.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "src/lib/orient.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/verbs/__tests__/order.test.ts"
+        },
+        {
+          "path": "src/lib/plugins.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/lib/sidecar.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "src/verbs/abandon.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/acp.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/agent.ts",
+          "by": "cochange",
+          "rate": 0.85,
+          "support": 11,
+          "with": "src/verbs/__tests__/agent.test.ts"
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "cochange",
+          "rate": 0.76,
+          "support": 19,
+          "with": "src/verbs/__tests__/build.test.ts"
+        },
+        {
+          "path": "src/verbs/build.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/check.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/checkpoint.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "src/verbs/checkpoint.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/defer.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/doctor.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 6,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/finish.ts",
+          "by": "cochange",
+          "rate": 0.86,
+          "support": 6,
+          "with": "test/integration/finish.test.ts"
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "cochange",
+          "rate": 0.7,
+          "support": 7,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "src/verbs/harvest.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/init.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/verbs/__tests__/order.test.ts"
+        },
+        {
+          "path": "src/verbs/order.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/park.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/recover.test.ts"
+        },
+        {
+          "path": "src/verbs/recover.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "cochange",
+          "rate": 0.58,
+          "support": 7,
+          "with": "src/verbs/__tests__/relay.test.ts"
+        },
+        {
+          "path": "src/verbs/relay.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/revert.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/spike.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "src/verbs/start.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 5,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "test/integration/spike.test.ts"
+        },
+        {
+          "path": "src/verbs/use.ts",
+          "by": "import",
+          "hops": 0,
+          "via": []
+        },
+        {
+          "path": "templates/build-log.md",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "test/contract/skills.test.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "test/integration/init.test.ts"
+        },
+        {
+          "path": "test/e2e/build-loop.test.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "test/e2e/e2e.test.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        },
+        {
+          "path": "test/evals/contracts/index.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 6,
+          "with": "test/evals/helpers/assert.ts"
+        },
+        {
+          "path": "test/helpers/fixture-repo.ts",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "test/integration/session-verbs.test.ts"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .json files, so 2 named files have no import reach"
+      ]
+    },
+    "9": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "skills/",
+        "docs/skills-reference.md",
+        "test/contract/skills.test.ts"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-08-11-the-em-dash-sweep-and-the-skills-prose-walk/build-log.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "skills/doctor/SKILL.md"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-11-the-em-dash-sweep-and-the-skills-prose-walk/checkpoints",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "skills/doctor/SKILL.md"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-11-the-em-dash-sweep-and-the-skills-prose-walk/intent.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "skills/doctor/SKILL.md"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-11-the-em-dash-sweep-and-the-skills-prose-walk/stats.json",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "skills/doctor/SKILL.md"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.71,
+          "support": 27,
+          "with": "docs/skills-reference.md"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 0.76,
+          "support": 29,
+          "with": "docs/skills-reference.md"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "skills/next/SKILL.md"
+        },
+        {
+          "path": "docs/glossary.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "skills/doctor/SKILL.md"
+        },
+        {
+          "path": "docs/happy-path.md",
+          "by": "cochange",
+          "rate": 0.53,
+          "support": 20,
+          "with": "docs/skills-reference.md"
+        },
+        {
+          "path": "docs/presentation.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "skills/next/SKILL.md"
+        },
+        {
+          "path": "docs/state-and-git.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "skills/doctor/SKILL.md"
+        },
+        {
+          "path": "docs/techniques.md",
+          "by": "cochange",
+          "rate": 0.53,
+          "support": 20,
+          "with": "docs/skills-reference.md"
+        },
+        {
+          "path": "docs/troubleshooting.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "skills/next/SKILL.md"
+        },
+        {
+          "path": "src/lib/orient.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "skills/order/SKILL.md"
+        },
+        {
+          "path": "src/verbs/__tests__/status.test.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "skills/next/SKILL.md"
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "skills/next/SKILL.md"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 0.57,
+          "support": 12,
+          "with": "skills/refine/SKILL.md"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .md files, so 25 named files have no import reach"
+      ]
+    },
+    "10": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "src/verbs/",
+        "src/lib/",
+        "src/cli-core.ts"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/build-log.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-08-28-presentation/stats.json",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-10-17-build-ranges/plan.json",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": ".plumbbob/builds/2026-11-11-move-2-make-the-plan-schedulable/plan.json",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "src/verbs/export.ts"
+        },
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "docs/README.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "docs/agents.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 4,
+          "with": "src/lib/__tests__/agents.test.ts"
+        },
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "docs/glossary.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/export.test.ts"
+        },
+        {
+          "path": "docs/happy-path.md",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "docs/plan-export.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "docs/presentation.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 4,
+          "with": "src/lib/planmark.ts"
+        },
+        {
+          "path": "docs/skills-reference.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "docs/state-and-git.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "docs/troubleshooting.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "site/api.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "site/docs.html",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/moves.ts"
+        },
+        {
+          "path": "skills/build/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/verbs/__tests__/setup.test.ts"
+        },
+        {
+          "path": "skills/harvest/SKILL.md",
+          "by": "cochange",
+          "rate": 0.63,
+          "support": 5,
+          "with": "src/verbs/harvest.ts"
+        },
+        {
+          "path": "skills/park/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        },
+        {
+          "path": "skills/plan/SKILL.md",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/planmark.ts"
+        },
+        {
+          "path": "skills/refine/SKILL.md",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 5,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/run/SKILL.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "skills/verify/SKILL.md",
+          "by": "cochange",
+          "rate": 0.57,
+          "support": 4,
+          "with": "src/lib/__tests__/notice.test.ts"
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "cochange",
+          "rate": 0.57,
+          "support": 4,
+          "with": "src/verbs/setup.ts"
+        },
+        {
+          "path": "src/cli.ts",
+          "by": "import",
+          "hops": 1,
+          "via": [
+            "src/cli-core.ts"
+          ]
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "src/verbs/__tests__/order.test.ts"
+        },
+        {
+          "path": "test/contract/plan-json.test.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "test/contract/runciter-plan/README.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "test/contract/runciter-plan/runciter.plan.example.json",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "test/contract/runciter-plan/runciter.plan.schema.json",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "src/lib/__tests__/plan.test.ts"
+        },
+        {
+          "path": "test/contract/skills.test.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 8,
+          "with": "src/verbs/__tests__/harvest.test.ts"
+        },
+        {
+          "path": "test/evals/helpers/anatomy.ts",
+          "by": "cochange",
+          "rate": 0.58,
+          "support": 7,
+          "with": "src/verbs/__tests__/relay.test.ts"
+        },
+        {
+          "path": "test/integration/eval-helpers.test.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 8,
+          "with": "src/verbs/__tests__/relay.test.ts"
+        },
+        {
+          "path": "test/integration/init.test.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "src/lib/plugins.ts"
+        },
+        {
+          "path": "test/integration/spike.test.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "src/verbs/__tests__/abandon.test.ts"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .json files, so 2 named files have no import reach"
+      ]
+    },
+    "11": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "docs/",
+        "site/",
+        "README.md",
+        "builtin-agents/README.md",
+        "examples/",
+        ".gitignore"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": ".plumbbob/builds/2026-07-31-glossed-decision-links-and-the-checkride-0-10-fast-gate/intent.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "docs/generation-loss.md"
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "by": "cochange",
+          "rate": 0.57,
+          "support": 4,
+          "with": "examples/rate-limit-the-login-endpoint/report.md"
+        },
+        {
+          "path": "cspell.json",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "docs/README.md"
+        },
+        {
+          "path": "skills/build/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "skills/plan/SKILL.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "docs/cli-only.md"
+        },
+        {
+          "path": "skills/refine/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "docs/cli-only.md"
+        },
+        {
+          "path": "skills/run/SKILL.md",
+          "by": "cochange",
+          "rate": 0.56,
+          "support": 5,
+          "with": "docs/runs.md"
+        },
+        {
+          "path": "skills/step/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "skills/verify/SKILL.md",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "src/cli-core.ts",
+          "by": "cochange",
+          "rate": 0.83,
+          "support": 5,
+          "with": "docs/README.md"
+        },
+        {
+          "path": "src/lib/__tests__/intent.test.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "examples/agents/reviewer/review.mjs"
+        },
+        {
+          "path": "src/lib/__tests__/orient.test.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "src/lib/intent.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "examples/agents/reviewer/review.mjs"
+        },
+        {
+          "path": "src/lib/moves.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "docs/README.md"
+        },
+        {
+          "path": "src/lib/orient.ts",
+          "by": "cochange",
+          "rate": 0.75,
+          "support": 3,
+          "with": "docs/learn/08-the-record.md"
+        },
+        {
+          "path": "src/lib/sidecar.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "docs/README.md"
+        },
+        {
+          "path": "src/verbs/__tests__/checkpoint.test.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "src/verbs/__tests__/handoff.test.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "docs/cli-only.md"
+        },
+        {
+          "path": "src/verbs/doctor.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "src/verbs/handoff.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "docs/cli-only.md"
+        },
+        {
+          "path": "src/verbs/status.ts",
+          "by": "cochange",
+          "rate": 0.5,
+          "support": 3,
+          "with": "docs/README.md"
+        },
+        {
+          "path": "templates/intent.md",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "test/contract/skills.test.ts",
+          "by": "cochange",
+          "rate": 0.8,
+          "support": 4,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "test/evals/contracts/index.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "docs/evals/README.md"
+        },
+        {
+          "path": "test/integration/eval-helpers.test.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        },
+        {
+          "path": "test/integration/verify.test.ts",
+          "by": "cochange",
+          "rate": 0.6,
+          "support": 3,
+          "with": "examples/agents/ollama-reviewer/demo/spec.md"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from files with no extension, so 6 named files have no import reach",
+        "import: atis reads no imports from .html files, so 4 named files have no import reach",
+        "import: atis reads no imports from .json files, so 14 named files have no import reach",
+        "import: atis reads no imports from .md files, so 88 named files have no import reach",
+        "import: atis reads no imports from .svg files, so 24 named files have no import reach"
+      ]
+    },
+    "12": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "docs/decisions.md"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": "docs/cli-reference.md",
+          "by": "cochange",
+          "rate": 0.56,
+          "support": 53,
+          "with": "docs/decisions.md"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .md files, so docs/decisions.md has no import reach"
+      ]
+    },
+    "13": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "test/integration/upgrade-matrix.test.ts"
+      ],
+      "new": [
+        "test/integration/upgrade-matrix.test.ts"
+      ],
+      "reach": [],
+      "muted": []
+    },
+    "14": {
+      "schema_version": 1,
+      "kind": "atis.reach",
+      "head": "fb05dc5c4f68440280fe81bc7f6ced53c87d581c",
+      "paths": [
+        "docs/evals/"
+      ],
+      "new": [],
+      "reach": [
+        {
+          "path": "README.md",
+          "by": "cochange",
+          "rate": 1,
+          "support": 3,
+          "with": "docs/evals/2026-07-27.md"
+        },
+        {
+          "path": "docs/decisions.md",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "docs/evals/README.md"
+        },
+        {
+          "path": "test/evals/contracts/index.ts",
+          "by": "cochange",
+          "rate": 0.67,
+          "support": 4,
+          "with": "docs/evals/README.md"
+        }
+      ],
+      "muted": [
+        "import: atis reads no imports from .md files, so 34 named files have no import reach"
+      ]
+    }
+  }
+}
