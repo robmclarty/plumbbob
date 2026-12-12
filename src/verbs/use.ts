@@ -1,6 +1,6 @@
 // `plumbbob use <slug>`: re-point the active-build cursor at an existing build
 // and resume it, `nvm use`-shaped: switching and resuming are the same one word.
-// The cursor is the single-line content of `.plumbbob/STATE`, the untracked
+// The cursor is the single-line content of `.plumbbob/.state/STATE`, the untracked
 // per-worktree file whose existence means a session is live and whose one line
 // names the build that session is on, so pointing it elsewhere IS the switch,
 // and one-active-per-worktree holds by construction (one line cannot name two
@@ -10,8 +10,7 @@
 // build.
 
 import { existsSync } from 'node:fs'
-import { findRepoRoot } from '../lib/git.ts'
-import { activeBuild, hasSession, intentPath, listBuilds, setActiveBuild, stepPath } from '../lib/sidecar.ts'
+import { findRoot, activeBuild, hasSession, intentPath, listBuilds, setActiveBuild, stepPath } from '../lib/sidecar.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { driverPointer } from './handoff.ts'
 
@@ -22,7 +21,7 @@ import { driverPointer } from './handoff.ts'
  * intent.md; notes (but allows) a step left in flight on the build being left.
  */
 export function use(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1

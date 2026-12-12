@@ -10,7 +10,7 @@ import { diffLines, planCard, planEditUnseen, planRead, settlePlan, stampPlanCar
 import { foldVerdict, measureRange, parseBuildRanges, parseRecap, planRowFromEdit, recapLines, spentRowValue } from '../orient.ts'
 import type { BuildRange } from '../orient.ts'
 import { planEditMessage } from '../latch.ts'
-import { clearMark, intentPath, markPath, pausePath, type PlanMark, readMark, readPause, readPlanCard, stepPath, turnPath, writeMark, writePause, writePlanCard } from '../sidecar.ts'
+import { clearMark, intentPath, markPath, pausePath, type PlanMark, readMark, readPause, readPlanCard, stepPath, turnPath, writeMark, writePause, writePlanCard, writeControl } from '../sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 
 afterAll(cleanupTempRepos)
@@ -163,7 +163,7 @@ describe('planEditUnseen', () => {
     const dir = makeTempRepo()
     mkdirSync(join(dir, '.plumbbob'), { recursive: true })
     writeFileSync(intentPath(dir, null), plan)
-    if (turn !== null) writeFileSync(turnPath(dir), `${turn}\n`)
+    if (turn !== null) writeControl(turnPath(dir), `${turn}\n`)
     writeMark(dir, null, { turn: marked, step: 1, text: PLAN })
     return dir
   }
@@ -220,9 +220,9 @@ describe('settlePlan', () => {
     const dir = makeTempRepo()
     mkdirSync(join(dir, '.plumbbob'), { recursive: true })
     writeFileSync(intentPath(dir, null), plan)
-    writeFileSync(turnPath(dir), '7\n')
+    writeControl(turnPath(dir), '7\n')
     writeMark(dir, null, mark)
-    if (inFlight !== null) writeFileSync(stepPath(dir, null), `${inFlight}\n`)
+    if (inFlight !== null) writeControl(stepPath(dir, null), `${inFlight}\n`)
     return dir
   }
 
@@ -289,7 +289,7 @@ describe('the mark file', () => {
   it('reads a file it cannot parse as no mark, and clears without complaint', () => {
     const dir = makeTempRepo()
     mkdirSync(join(dir, '.plumbbob'), { recursive: true })
-    writeFileSync(markPath(dir, null), 'garbage\n')
+    writeControl(markPath(dir, null), 'garbage\n')
     expect(readMark(dir, null)).toBeNull()
     clearMark(dir, null)
     clearMark(dir, null)
@@ -310,11 +310,11 @@ describe('the plan card stamp and the read it dates', () => {
     expect(readPlanCard(dir, null)).toBeNull()
     writePlanCard(dir, null, { plan: 'aa11', detail: 'bb22', read: 'cc33' })
     expect(readPlanCard(dir, null)).toEqual({ plan: 'aa11', detail: 'bb22', read: 'cc33' })
-    writeFileSync(pausePath(dir, null), 'plan aa11\n')
+    writeControl(pausePath(dir, null), 'plan aa11\n')
     expect(readPlanCard(dir, null)).toEqual({ plan: 'aa11', detail: null, read: null })
     // A step's stamp, or a line with two hashes, is no plan card.
     for (const other of ['2\n', 'landed 2\n', 'plan aa11 bb22\n']) {
-      writeFileSync(pausePath(dir, null), other)
+      writeControl(pausePath(dir, null), other)
       expect(readPlanCard(dir, null), other).toBeNull()
     }
   })

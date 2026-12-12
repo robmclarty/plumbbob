@@ -15,8 +15,8 @@
 // control-state clears; abandon itself never calls the raw fs deleters.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { findRepoRoot } from '../lib/git.ts'
 import {
+  findRoot,
   bumpStepStat,
   buildLogPath,
   clearHandoff,
@@ -43,7 +43,7 @@ import { driverPointer } from './handoff.ts'
  * (no human turn since the step began). Each refusal says what unblocks it.
  */
 export function abandon(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1

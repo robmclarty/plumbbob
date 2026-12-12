@@ -21,6 +21,7 @@ import {
   stepPath,
   tickPath,
   turnPath,
+  writeControl,
 } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
@@ -79,8 +80,8 @@ describe('recover — a consistent control plane', () => {
 
   it('reads a step in flight as the phase, not a problem', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '1\n')
-    writeFileSync(tickPath(dir), '3\n') // legitimately stamped when the step was entered
+    writeControl(stepPath(dir), '1\n')
+    writeControl(tickPath(dir), '3\n') // legitimately stamped when the step was entered
     const { code, stdout } = captureIo(() => recover(dir, []))
     expect(code).toBe(0)
     expect(stdout).toContain('✓ phase: step 1 in flight')
@@ -131,7 +132,7 @@ describe('recover — the cursor points nowhere', () => {
 describe('recover — contradictory phase markers', () => {
   it('flags a spike and a step marked in flight at once', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     markSpike(dir)
     const { code, stdout } = captureIo(() => recover(dir, ['--fix']))
     expect(code).toBe(1)
@@ -143,7 +144,7 @@ describe('recover — contradictory phase markers', () => {
 
   it('flags a STEP the plan no longer contains (a refine rewrote it underneath)', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '5\n')
+    writeControl(stepPath(dir), '5\n')
     const { code, stdout } = captureIo(() => recover(dir, ['--fix']))
     expect(code).toBe(1)
     expect(stdout).toContain('step 5 is in flight but the plan has no step 5')
@@ -154,7 +155,7 @@ describe('recover — contradictory phase markers', () => {
 describe('recover — leftovers only --fix clears', () => {
   it('clears an orphaned handoff ledger that would leak into the next step', async () => {
     const dir = await started()
-    writeFileSync(handoffPath(dir), JSON.stringify([{ status: 'done' }, { status: 'done' }]))
+    writeControl(handoffPath(dir), JSON.stringify([{ status: 'done' }, { status: 'done' }]))
 
     const reported = captureIo(() => recover(dir, []))
     expect(reported.code).toBe(1)
@@ -169,8 +170,8 @@ describe('recover — leftovers only --fix clears', () => {
 
   it('leaves the ledger alone while a step is in flight — it is in scope then', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '1\n')
-    writeFileSync(handoffPath(dir), JSON.stringify([{ status: 'done' }]))
+    writeControl(stepPath(dir), '1\n')
+    writeControl(handoffPath(dir), JSON.stringify([{ status: 'done' }]))
     const { code, stdout } = captureIo(() => recover(dir, ['--fix']))
     expect(code).toBe(0)
     expect(stdout).toContain('✓ handoff ledger: in scope for the step in flight')
@@ -179,7 +180,7 @@ describe('recover — leftovers only --fix clears', () => {
 
   it('clears a TICK stranded at the boundary by a revert', async () => {
     const dir = await started()
-    writeFileSync(tickPath(dir), '4\n') // revert clears STEP/SEAM but not TICK
+    writeControl(tickPath(dir), '4\n') // revert clears STEP/SEAM but not TICK
     const reported = captureIo(() => recover(dir, []))
     expect(reported.code).toBe(1)
     expect(reported.stdout).toContain('a TICK stamp survives at the boundary')
@@ -193,7 +194,7 @@ describe('recover — leftovers only --fix clears', () => {
   it('leaves the plan-pause TICK alone before the plan has landed', async () => {
     const dir = await started()
     writeFileSync(checkpointsPath(dir), 'baseline abc123\n') // no plan line yet
-    writeFileSync(tickPath(dir), '2\n')
+    writeControl(tickPath(dir), '2\n')
     const { code } = captureIo(() => recover(dir, ['--fix']))
     expect(code).toBe(0)
     expect(existsSync(tickPath(dir))).toBe(true)
@@ -201,7 +202,7 @@ describe('recover — leftovers only --fix clears', () => {
 
   it('drops a GRANT stranded with no turn ledger to clear it', async () => {
     const dir = await started()
-    writeFileSync(grantPath(dir), 'auto\n')
+    writeControl(grantPath(dir), 'auto\n')
     rmSync(turnPath(dir), { force: true }) // the hook is not wired: nothing will ever clear it
 
     const reported = captureIo(() => recover(dir, []))
@@ -215,8 +216,8 @@ describe('recover — leftovers only --fix clears', () => {
 
   it('leaves a GRANT alone while the ledger is live — the next tick rewrites it', async () => {
     const dir = await started()
-    writeFileSync(grantPath(dir), 'auto\n')
-    writeFileSync(turnPath(dir), '7\n')
+    writeControl(grantPath(dir), 'auto\n')
+    writeControl(turnPath(dir), '7\n')
     const { code, stdout } = captureIo(() => recover(dir, ['--fix']))
     expect(code).toBe(0)
     expect(stdout).not.toContain('self-approval grant')
@@ -227,9 +228,9 @@ describe('recover — leftovers only --fix clears', () => {
 describe('recover — what --fix must never touch', () => {
   it('repairs control state without editing a single tracked artifact', async () => {
     const dir = await started()
-    writeFileSync(handoffPath(dir), '[{"status":"done"}]')
-    writeFileSync(tickPath(dir), '4\n')
-    writeFileSync(seamPath(dir), 'src/a.ts\n')
+    writeControl(handoffPath(dir), '[{"status":"done"}]')
+    writeControl(tickPath(dir), '4\n')
+    writeControl(seamPath(dir), 'src/a.ts\n')
     const intentBefore = readFileSync(intentPath(dir), 'utf8')
     const ledgerBefore = readFileSync(checkpointsPath(dir), 'utf8')
 

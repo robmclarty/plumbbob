@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { controlDir } from '../../src/lib/sidecar.ts'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cleanupFixtures, makeFixtureRepo, makeNonGitDir, phase, readSidecar, runCli, sidecarExists, writeSidecar } from '../helpers/fixture-repo.ts'
 
@@ -60,9 +61,10 @@ describe('plumbbob start', () => {
     // is not — it rides the branch into the PR per D17 (two-planes), showing as
     // ordinary uncommitted work until the plan/step commits land it — the
     // accepted dirty window D36 (plan-commit) closes.
+    expect(exclude).toContain('.plumbbob/.state/')
     expect(isIgnored(dir, '.plumbbob/settings.local.json')).toBe(true)
-    expect(isIgnored(dir, '.plumbbob/STATE')).toBe(true)
-    expect(isIgnored(dir, '.plumbbob/builds/excluded/SEAM')).toBe(true)
+    expect(isIgnored(dir, '.plumbbob/.state/STATE')).toBe(true)
+    expect(isIgnored(dir, '.plumbbob/.state/builds/excluded/SEAM')).toBe(true)
     expect(isIgnored(dir, '.plumbbob/builds/excluded/intent.md')).toBe(false)
     expect(isIgnored(dir, '.plumbbob/settings.json')).toBe(false)
   })
@@ -84,7 +86,7 @@ describe('plumbbob start', () => {
     // The control files stay ignored from inside the worktree, proving the
     // common-dir exclude took effect there.
     expect(isIgnored(wt, '.plumbbob/settings.local.json')).toBe(true)
-    expect(isIgnored(wt, '.plumbbob/STATE')).toBe(true)
+    expect(isIgnored(wt, '.plumbbob/.state/STATE')).toBe(true)
   })
 
   it('refuses on a dirty tree, but --allow-dirty records HEAD with a warning', () => {
@@ -150,7 +152,7 @@ describe('plumbbob start', () => {
     writeSidecar(dir, 'report.md', 'preserved\n')
     const roundOneReport = join(dir, '.plumbbob', 'builds', 'round-one', 'report.md')
     commitAll(dir, 'commit round one scaffold + report')
-    rmSync(join(dir, '.plumbbob', 'STATE')) // ignored control file; removal leaves a clean tree
+    rmSync(join(controlDir(dir), 'STATE')) // ignored control file; removal leaves a clean tree
 
     const second = runCli(dir, ['start', 'Round two', '--slug', 'round-two'])
     expect(second.status).toBe(0)

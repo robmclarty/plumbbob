@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { revert } from '../revert.ts'
@@ -8,7 +8,7 @@ import { start } from '../start.ts'
 import { build } from '../build.ts'
 import { checkpoint } from '../checkpoint.ts'
 import { park } from '../park.ts'
-import { buildDir, buildLogPath, checkpointsPath, intentPath, readStats, seamPath, stepPath } from '../../lib/sidecar.ts'
+import { buildDir, buildLogPath, checkpointsPath, controlDir, intentPath, markerDir, readStats, seamPath, sidecarRoot, statePath, stepPath, writeControl } from '../../lib/sidecar.ts'
 import { settingsPath } from '../../lib/settings.ts'
 import { headSha } from '../../lib/git.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
@@ -63,6 +63,36 @@ describe('revert', () => {
     )
   })
 
+  it('reverts a step left in flight in the old layout, moving its markers first', async () => {
+    const dir = await startedGreen()
+    writeFileSync(join(dir, 'feature.txt'), 'v1\n')
+    await captureIoAsync(() => checkpoint(dir, ['1']))
+    captureIo(() => build(dir, ['1']))
+    // Put the session back where an older plumbbob kept it: STATE flat at the
+    // sidecar's top, the step's markers beside the record.
+    renameSync(statePath(dir), join(sidecarRoot(dir), 'STATE'))
+    for (const name of readdirSync(markerDir(dir, 'revert-test'))) {
+      renameSync(join(markerDir(dir, 'revert-test'), name), join(buildDir(dir, 'revert-test'), name))
+    }
+    rmSync(controlDir(dir), { recursive: true })
+    expect(existsSync(join(buildDir(dir, 'revert-test'), 'SEAM'))).toBe(true)
+    captureIo(() => park(dir, ['kept across the move']))
+    writeFileSync(join(dir, 'feature.txt'), 'v2\n')
+    const { code } = captureIo(() => revert(dir, []))
+    expect(code).toBe(0)
+    expect(readFileSync(join(dir, 'feature.txt'), 'utf8')).toBe('v1\n')
+    // The markers moved to .state/ and the revert cleared them there; none is
+    // left at the old path to resurrect the step.
+    for (const name of ['STEP', 'SEAM']) {
+      expect(existsSync(join(buildDir(dir, 'revert-test'), name))).toBe(false)
+      expect(existsSync(join(markerDir(dir, 'revert-test'), name))).toBe(false)
+    }
+    expect(readFileSync(statePath(dir), 'utf8')).toBe('revert-test\n')
+    expect(existsSync(join(sidecarRoot(dir), 'STATE'))).toBe(false)
+    expect(readFileSync(buildLogPath(dir), 'utf8')).toContain('kept across the move')
+    expect(readStats(dir)['1']?.reverts).toBe(1)
+  })
+
   it('returns the build-log Current step to the boundary after abandoning a step — D69 (cli-owned-buildlog)', async () => {
     const dir = await startedGreen()
     captureIo(() => build(dir, ['1'])) // go in-flight: Current step reflects step 1's number and title
@@ -110,7 +140,7 @@ describe('revert', () => {
 
   it('a directory seam token sweeps untracked files under it by prefix', async () => {
     const dir = await startedGreen()
-    writeFileSync(seamPath(dir), 'stuff/\n') // a directory seam token
+    writeControl(seamPath(dir), 'stuff/\n') // a directory seam token
     mkdirSync(join(dir, 'stuff'))
     writeFileSync(join(dir, 'stuff', 'scratch.txt'), 'wip\n')
     expect(captureIo(() => revert(dir, [])).code).toBe(0)
@@ -208,7 +238,7 @@ describe('revert', () => {
 describe('revert — the receipt bump (research/07 2b)', () => {
   it('bumps the reverts counter against the in-flight step, surviving the reset', async () => {
     const dir = await startedGreen()
-    writeFileSync(stepPath(dir), '1\n') // a step in flight, as `build 1` would leave it
+    writeControl(stepPath(dir), '1\n') // a step in flight, as `build 1` would leave it
     const { code } = captureIo(() => revert(dir, []))
     expect(code).toBe(0)
     expect(readStats(dir)['1']?.reverts).toBe(1)

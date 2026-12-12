@@ -8,8 +8,9 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { detectGate } from '../lib/check.ts'
 import { readTemplate, stampTemplate } from '../lib/templates.ts'
-import { findRepoRoot, hasCommit, headSha, isDirtyBeyond } from '../lib/git.ts'
+import { hasCommit, headSha, isDirtyBeyond } from '../lib/git.ts'
 import {
+  findRoot,
   sidecarRoot,
   buildDir,
   listBuilds,
@@ -65,7 +66,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
 
   // `--local` on a session already open is the plan card's way out: keep this
   // build untracked before its plan commit lands. It needs no title.
-  const open = local ? findRepoRoot(cwd) : null
+  const open = local ? findRoot(cwd) : null
   if (open !== null && hasSession(open)) {
     return keepLocal(open)
   }
@@ -77,7 +78,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
     return 1
   }
 
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) {
     process.stderr.write(
       notice({

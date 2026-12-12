@@ -31,7 +31,7 @@
 // only: it blocks nothing. It ALWAYS exits 0 and any failure degrades to no
 // output, so neither the tick nor the emit can ever wedge prompting.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { parseBuildRanges, parseOrderedSteps, readRunArgs, resolveRun, type RunInput } from '../lib/orient.ts'
 import {
@@ -49,6 +49,7 @@ import {
   setRun,
   stepPath,
   turnPath,
+  writeControl,
   noteInvoked,
   type TypedSkill,
 } from '../lib/sidecar.ts'
@@ -344,7 +345,7 @@ export function applyTurn(cwd: string, raw: string): boolean {
     if (promptId === null || promptId !== readPrompt(root)) clearRelay(root)
   } else {
     const turn = readTurn(root) + 1
-    writeFileSync(turnPath(root), `${turn}\n`)
+    writeControl(turnPath(root), `${turn}\n`)
     noteInvoked(root, typedSkill(prompt), turn)
     const minted = mintSafely(root, prompt)
     setGrant(root, minted.grant)

@@ -9,8 +9,7 @@
 // in-session).
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { findRepoRoot } from '../lib/git.ts'
-import { activeBuild, hasSession, buildLogPath, intentPath } from '../lib/sidecar.ts'
+import { findRoot, activeBuild, hasSession, buildLogPath, intentPath } from '../lib/sidecar.ts'
 import { appendToSection } from '../lib/buildlog.ts'
 import { ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { parseOpenQuestionRows } from '../lib/orient.ts'
@@ -25,7 +24,7 @@ import { setAsideAdvisories } from './defer.ts'
  * section: a park line must never vanish silently.
  */
 export function park(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(
       notice({ fact: 'no active session', detail: ['nothing to park to'], remedy: 'plumbbob start "<title>"' }),

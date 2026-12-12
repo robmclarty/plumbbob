@@ -6,9 +6,8 @@
 // never checkpoints; only `checkpoint` commits.
 
 import { keepPlanCurrent } from '../lib/planfile.ts'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { findRepoRoot } from '../lib/git.ts'
-import { hasSession, intentPath, resolveBuild, seamPath, stampStepStat, stampTick, stepPath } from '../lib/sidecar.ts'
+import { readFileSync } from 'node:fs'
+import { findRoot, hasSession, intentPath, resolveBuild, seamPath, stampStepStat, stampTick, stepPath, writeControl } from '../lib/sidecar.ts'
 import { parseStepSeam } from '../lib/intent.ts'
 import { parseBuildRanges, parseOrderedSteps, rangeStanding, rangeStart, skippedBefore, stopFollowUp, type Step } from '../lib/orient.ts'
 import { stepLabel, syncBuildLogState } from '../lib/buildlogsync.ts'
@@ -31,7 +30,7 @@ import { waitingCard } from './handoff.ts'
  * reserve for the human.
  */
 export function build(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1
@@ -113,8 +112,8 @@ export function build(cwd: string, args: ReadonlyArray<string>): number {
   // changed with nobody present keeps the older mark, so the edit is shown at
   // this step's pause.
   enterPlan(root, slug, step)
-  writeFileSync(seamPath(root, slug), `${parsed.seam.join('\n')}\n`)
-  writeFileSync(stepPath(root, slug), `${step}\n`)
+  writeControl(seamPath(root, slug), `${parsed.seam.join('\n')}\n`)
+  writeControl(stepPath(root, slug), `${step}\n`)
   // The seam is fixed for the step now. If it is no longer the paths atis was
   // asked about, or atis was never asked, ask for this one step; when the
   // stored answer is current nothing runs. Silent whatever comes back.

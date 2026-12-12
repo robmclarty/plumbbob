@@ -355,7 +355,7 @@ function reason(record: RelayRecord): string {
   const verb = ORIENTATION_VERBS[record.render] ?? 'plumbbob handoff'
   return (
     `plumbbob: the turn did not relay the block \`${verb}\` printed. ` +
-    'Paste that block whole, exactly as it printed (it is stored below the header in `.plumbbob/RELAY`).'
+    'Paste that block whole, exactly as it printed (it is stored below the header in `.plumbbob/.state/RELAY`).'
   )
 }
 

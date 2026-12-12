@@ -73,7 +73,7 @@ export type BuildStatus = {
   readonly card: StatusCard | null
 }
 
-/** Where the turn ledger stands, read from `.plumbbob/TURN` and `.plumbbob/RELAY`. */
+/** Where the turn ledger stands, read from `.plumbbob/.state/TURN` and `.plumbbob/.state/RELAY`. */
 export type TurnMark = {
   // The human-turn count, or null when no turn hook keeps one.
   readonly turn: number | null

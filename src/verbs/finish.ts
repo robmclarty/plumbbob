@@ -15,9 +15,10 @@
 
 import { keepPlanCurrent } from '../lib/planfile.ts'
 import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
-import { commit, findRepoRoot, isDirty, stageAll } from '../lib/git.ts'
+import { commit, isDirty, stageAll } from '../lib/git.ts'
 import { readCommitBody } from '../lib/commitbody.ts'
 import {
+  findRoot,
   buildScope,
   checkpointsPath,
   clearBase,
@@ -49,13 +50,13 @@ const NEXT_UP = 'Nothing planned - /plumbbob:plan'
 /**
  * Close out the active build: report tail, final commit, control-state cleanup.
  *
- * Requires an active session (the `.plumbbob/STATE` sentinel). When report.md
+ * Requires an active session (the `.plumbbob/.state/STATE` sentinel). When report.md
  * exists it gains a `## Footprint` section (once a step has landed), a
  * `## Checkpoints` SHA list and a `## Stats` table first; when it doesn't,
  * finish notes the absence and proceeds; the exit is never gated on a report.
  */
 export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1

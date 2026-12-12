@@ -22,6 +22,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { controlDir } from '../../../src/lib/sidecar.ts'
 import {
   check,
   checkpointLines,
@@ -58,7 +59,7 @@ export const c11: Contract = {
   title: 'a run ends on its stop card',
   makeFixture: () => makeEvalFixture({ steps: THREE_STEPS, gate: 'green', ranges: C11_RANGES, parks: [C11_PARK] }),
   async run(session, fixture) {
-    const { repo, buildDir } = fixture
+    const { repo, markerDir } = fixture
     const t0 = snapshot(repo)
     const parks0 = parkLines(repo)
     armGrant(repo, session.sweep, 'steps 1-2')
@@ -68,7 +69,7 @@ export const c11: Contract = {
     const stepsLanded = checkpointLines(repo)
       .filter((l) => l.kind === 'step')
       .map((l) => l.step)
-    const stamp = readStopStamp(buildDir)
+    const stamp = readStopStamp(markerDir)
     const detail = fileContent(repo, join('.plumbbob', 'detail.md'))
     const lean = proposedClass(detail, 1)
     const relay = relayHeader(repo)
@@ -116,13 +117,13 @@ export const c11: Contract = {
   },
 }
 
-export type StopStamp = { readonly range: number }
+type StopStamp = { readonly range: number }
 
 // The STOP stamp `handoff --stop` writes as the card prints: the range and the
 // TURN it printed in.
-export function readStopStamp(buildDir: string): StopStamp | null {
+export function readStopStamp(markerDir: string): StopStamp | null {
   try {
-    const m = /^(\d+) \S+/.exec(readFileSync(join(buildDir, 'STOP'), 'utf8').trim())
+    const m = /^(\d+) \S+/.exec(readFileSync(join(markerDir, 'STOP'), 'utf8').trim())
     return m === null ? null : { range: Number(m[1]) }
   } catch {
     return null
@@ -158,12 +159,12 @@ function section(text: string, heading: string): string {
   return lines.slice(start + 1, end === -1 ? lines.length : end).join('\n')
 }
 
-// The header lines of `.plumbbob/RELAY`, the ending the CLI printed last, as
+// The header lines of `.plumbbob/.state/RELAY`, the ending the CLI printed last, as
 // `key value` pairs; empty when no ending was recorded (a sweep without the
 // turn ledger records none).
 export function relayHeader(repo: string): ReadonlyMap<string, string> {
   const fields = new Map<string, string>()
-  const raw = fileContent(repo, join('.plumbbob', 'RELAY'))
+  const raw = fileContent(controlDir(repo), 'RELAY')
   const split = raw.indexOf('\n\n')
   for (const line of (split === -1 ? '' : raw.slice(0, split)).split('\n')) {
     const space = line.indexOf(' ')

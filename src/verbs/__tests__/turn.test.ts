@@ -21,6 +21,7 @@ import {
   stopPath,
   turnPath,
   writeRelay,
+  writeControl,
 } from '../../lib/sidecar.ts'
 import { formatHelp } from '../../cli-core.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
@@ -278,7 +279,7 @@ describe("applyTurn and a run's grant — D96 (plan-names-the-grant), D16 (stop-
   it('keeps the mark across a prompt at a pause inside its range, and drops it once the step lands', async () => {
     const dir = await runSession([1, 2, 3, 4])
     applyTurn(dir, hookJson('/plumbbob:run'))
-    writeFileSync(stepPath(dir), '6\n') // a halt on trouble left step 6 at its pause
+    writeControl(stepPath(dir), '6\n') // a halt on trouble left step 6 at its pause
     applyTurn(dir, hookJson('looks good'))
     expect([control(grantPath(dir)), control(runPath(dir))]).toEqual([null, '3'])
     rmSync(stepPath(dir), { force: true })
@@ -292,7 +293,7 @@ describe("applyTurn and a run's grant — D96 (plan-names-the-grant), D16 (stop-
     applyTurn(dir, hookJson('/plumbbob:run'))
     expect([control(grantPath(dir)), control(runPath(dir))]).toEqual([null, null])
     const other = await runSession()
-    writeFileSync(stepPath(other), '2\n')
+    writeControl(stepPath(other), '2\n')
     applyTurn(other, hookJson('/plumbbob:run 3'))
     expect([control(grantPath(other)), control(runPath(other))]).toEqual([null, null])
   })
@@ -478,7 +479,7 @@ describe('a background notice is not a human turn — D90 (notice-not-turn)', ()
 
   it('emits no in-flight nudge for a notice, through the real hook on stdin', async () => {
     const dir = await startedSession()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const notice = runCli(dir, ['turn'], {}, raw(captured('859f0678')))
     expect(notice.status).toBe(0)
     expect(notice.stdout).toBe('')
@@ -532,7 +533,7 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
 
   it('emits one UserPromptSubmit additionalContext line naming the in-flight step and the park verb', async () => {
     const dir = await startedSession()
-    writeFileSync(stepPath(dir), '2\n') // a step entered, as `build 2` would mark it
+    writeControl(stepPath(dir), '2\n') // a step entered, as `build 2` would mark it
     const out = turnContext(dir)
     expect(out).not.toBeNull()
     if (out === null) return
@@ -552,7 +553,7 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
 
   it('states both halves of park-then-answer: a tangent alone ends on the block, a question beside it is answered after the capture — D121 (reply-after-the-tools)', async () => {
     const dir = await startedSession()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const context = nudgeOf(dir)
     // Only a tangent: the park's block is the whole turn, the rule df9b393 set.
     expect(context).toContain('relay the block it prints whole, with nothing written around it, since that block is the whole turn')
@@ -565,8 +566,8 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
 
   it('reads a message at a pause whose card has shown as the reply, answered after every tool call, with no card — D110 (reply-after-the-card), D121 (reply-after-the-tools)', async () => {
     const dir = await startedSession()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(pausePath(dir), '2\n') // step 2's card has shown
+    writeControl(stepPath(dir), '2\n')
+    writeControl(pausePath(dir), '2\n') // step 2's card has shown
     const context = nudgeOf(dir)
     expect(context).toContain("step 2's card has shown, and this message is the human's reply to it")
     expect(context).toContain('An approval lands the step: run `plumbbob checkpoint 2`')
@@ -589,9 +590,9 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
 
   it('keeps the park nudge while the stamp names another card: the boundary before, or another step', async () => {
     const dir = await startedSession()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     for (const stamp of ['landed 1\n', '1\n']) {
-      writeFileSync(pausePath(dir), stamp)
+      writeControl(pausePath(dir), stamp)
       expect(nudgeOf(dir)).toContain('step 2 is in flight')
     }
   })
@@ -599,7 +600,7 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
   it("reads a message at a stop card waiting for its reply the same way, with handoff's --stop — D121 (reply-after-the-tools)", async () => {
     const dir = await startedSession()
     writeFileSync(intentPath(dir), STOPPING)
-    writeFileSync(stopPath(dir), '1 3\n') // range 1's card printed in turn 3
+    writeControl(stopPath(dir), '1 3\n') // range 1's card printed in turn 3
     writeFileSync(detailPath(dir), '# Detail · Range 1 · review the first\n')
     const context = nudgeOf(dir)
     expect(context).toContain("range 1 of 2's stop card has shown, and this message is the human's reply to it")
@@ -620,8 +621,8 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
     // retyped the card behind a line of its own, three runs in five of the
     // 2026-10-27 eval, since nothing in its context said how to relay it.
     const dir = await startedSession()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(pausePath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(pausePath(dir), '2\n')
     for (const prompt of ['show the pause', 'Show the pause.', 'can you show me the card again?']) {
       const context = nudgeOf(dir, prompt)
       expect(context, prompt).toBe(
@@ -633,14 +634,14 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
     // Any other message at the pause is still the reply.
     expect(nudgeOf(dir, 'why does the bucket refill on read?')).toContain("step 2's card has shown")
     // Mid-build, before any card, the request is no request for a card.
-    writeFileSync(pausePath(dir), 'landed 1\n')
+    writeControl(pausePath(dir), 'landed 1\n')
     expect(nudgeOf(dir, 'show the pause')).toContain('step 2 is in flight')
   })
 
   it('answers a request to see the stop card the same way, with --stop --full', async () => {
     const dir = await startedSession()
     writeFileSync(intentPath(dir), STOPPING)
-    writeFileSync(stopPath(dir), '1 3\n')
+    writeControl(stopPath(dir), '1 3\n')
     writeFileSync(detailPath(dir), '# Detail · Range 1 · review the first\n')
     expect(nudgeOf(dir, 'show the stop')).toBe(
       "plumbbob: the human asked to see range 1 of 2's stop card again. " +
@@ -661,8 +662,8 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
     // A message that asks for nothing of the kind gets no nudge at the boundary.
     expect(turnContext(dir, 'any questions before we start?')).toBeNull()
     // At a pause the reply nudge keeps its rules, and the questions nudge follows it.
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(pausePath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(pausePath(dir), '2\n')
     const paused = nudgeOf(dir, 'what are the open questions?')
     expect(paused).toContain("step 2's card has shown")
     expect(paused.endsWith(` ${nudge}`)).toBe(true)
@@ -722,18 +723,18 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
     writeFileSync(intentPath(dir), PLANNED)
     const path = checkpointsPath(dir)
     writeFileSync(path, `${readFileSync(path, 'utf8')}plan abc1234\n`)
-    writeFileSync(pausePath(dir), 'landed 1\n')
+    writeControl(pausePath(dir), 'landed 1\n')
     captureIo(() => handoff(dir, ['--plan']))
     expect(readFileSync(pausePath(dir), 'utf8')).toBe('landed 1\n')
   })
 
   it('goes quiet again once the step checkpoints (STEP marker gone)', async () => {
     const dir = await startedSession()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     expect(turnContext(dir)).not.toBeNull()
     // checkpoint clears STEP and stamps the boundary; the nudge must stop so the boundary reads as guidance-free
     rmSync(stepPath(dir), { force: true })
-    writeFileSync(pausePath(dir), 'landed 2\n')
+    writeControl(pausePath(dir), 'landed 2\n')
     expect(turnContext(dir)).toBeNull()
   })
 })
@@ -761,7 +762,7 @@ describe('turn (the verb)', () => {
     stdin.isTTY = true
     try {
       expect(captureIo(() => turn(dir, [])).stdout).toBe('') // no step in flight → silent
-      writeFileSync(stepPath(dir), '3\n')
+      writeControl(stepPath(dir), '3\n')
       const loud = captureIo(() => turn(dir, []))
       expect(loud.stdout).toContain('"hookEventName":"UserPromptSubmit"')
       expect(loud.stdout).toContain('step 3 is in flight')
@@ -772,8 +773,8 @@ describe('turn (the verb)', () => {
 
   it('reads the prompt off the real hook payload, so a request to see the card gets the show nudge', async () => {
     const dir = await startedSession()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(pausePath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(pausePath(dir), '2\n')
     const shown = runCli(dir, ['turn'], {}, JSON.stringify({ prompt: 'show the pause', cwd: dir }))
     expect(shown.status).toBe(0)
     expect(shown.stdout).toContain("the human asked to see step 2's card again")

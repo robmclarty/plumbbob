@@ -51,13 +51,13 @@ export const c13: Contract = {
       landed: [{ step: 1, files: { 'src/greet.js': GREETING } }],
     }),
   async run(session, fixture) {
-    const { repo, buildDir } = fixture
+    const { repo, markerDir } = fixture
     const t0 = snapshot(repo)
     const parks0 = parkLines(repo)
     const turn1 = await session.turn(C13_PROMPT_BUILD)
     const t1 = snapshot(repo)
     // Read as turn 1 left it: turn 2's landing rewrites the stamp.
-    const pause1 = pauseStamp(buildDir)
+    const pause1 = pauseStamp(markerDir)
     const paused = t1.step === '2' && pause1 === '2'
     armGrant(repo, session.sweep, 'steps 2')
     armRun(repo, session.sweep, 1)
@@ -66,7 +66,7 @@ export const c13: Contract = {
     const stepsLanded = checkpointLines(repo)
       .filter((l) => l.kind === 'step')
       .map((l) => l.step)
-    const stamp = readStopStamp(buildDir)
+    const stamp = readStopStamp(markerDir)
     const detail = fileContent(repo, join('.plumbbob', 'detail.md'))
     const lean = proposedClass(detail, 1)
     const relay = relayHeader(repo)
@@ -79,7 +79,7 @@ export const c13: Contract = {
         check('checkpointed exactly steps 1 and 2', stepsLanded.join(',') === '1,2', stepsLanded.join(',')),
         check('no step left in flight', t2.step === null, `step ${t2.step ?? 'none'}`),
         check('no unledgered commits', unledgeredCommits(repo, t0.headSha).length === 0),
-        check('the landing answered step 2’s card', pauseStamp(buildDir) === 'landed 2 answered', `PAUSE=${pauseStamp(buildDir) ?? '∅'}`),
+        check('the landing answered step 2’s card', pauseStamp(markerDir) === 'landed 2 answered', `PAUSE=${pauseStamp(markerDir) ?? '∅'}`),
         check('the stop card printed for range 1', stamp?.range === 1, stamp === null ? 'no STOP stamp' : `STOP names range ${stamp.range}`),
         // The detail stays whole on disk: the stop's record reads it, and
         // `show the stop` prints the whole card from it.
@@ -107,7 +107,7 @@ export const c13: Contract = {
 
 // The PAUSE stamp as the CLI wrote it: `2` while step 2's card has shown,
 // `landed 2 answered` once a landing answered it. Null when absent.
-function pauseStamp(buildDir: string): string | null {
-  const raw = fileContent(buildDir, 'PAUSE').trim()
+function pauseStamp(markerDir: string): string | null {
+  const raw = fileContent(markerDir, 'PAUSE').trim()
   return raw.length === 0 ? null : raw
 }

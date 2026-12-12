@@ -6,7 +6,7 @@ import { handoff, isHarvestDetail } from '../handoff.ts'
 import { harvest } from '../harvest.ts'
 import { park } from '../park.ts'
 import { start } from '../start.ts'
-import { buildLogPath, checkpointsPath, detailPath, intentPath, readMark, readRelay, statsPath, stopPath, turnPath } from '../../lib/sidecar.ts'
+import { buildLogPath, checkpointsPath, detailPath, intentPath, readMark, readRelay, statsPath, stopPath, turnPath, writeControl } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 
@@ -96,11 +96,11 @@ async function atStop(opts: { detail?: string; card?: boolean } = {}): Promise<s
   mkdirSync(join(dir, '.check'), { recursive: true })
   writeFileSync(join(dir, '.check', 'summary.json'), JSON.stringify({ ok: true, checks: [{ name: 'test', ok: true }] }))
   writeFileSync(detailPath(dir), opts.detail ?? RANGE_DETAIL)
-  writeFileSync(turnPath(dir), '4\n')
+  writeControl(turnPath(dir), '4\n')
   if (opts.card !== false) {
     expect(captureIo(() => handoff(dir, ['--stop'])).code).toBe(0)
   }
-  writeFileSync(turnPath(dir), '5\n')
+  writeControl(turnPath(dir), '5\n')
   return dir
 }
 
@@ -158,9 +158,9 @@ describe("harvest — a stop's record — D104 (harvest-records)", () => {
   it('takes the plan mark when it records a stop, so a fold the person confirmed is the plan a run builds on — D162 (plan-edit-shown)', async () => {
     const dir = await atStop({ card: false })
     writeFileSync(buildLogPath(dir), log(dir).replace(/- \[ \]/g, '- [x]'))
-    writeFileSync(turnPath(dir), '4\n')
+    writeControl(turnPath(dir), '4\n')
     captureIo(() => handoff(dir, ['--stop']))
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     const folded = `${INTENT}\n## Decisions\n\n- **D1 (folded)**: the blocker the person confirmed at the stop\n`
     writeFileSync(intentPath(dir), folded)
     expect(captureIo(() => harvest(dir, [])).code).toBe(0)
@@ -176,9 +176,9 @@ describe("harvest — a stop's record — D104 (harvest-records)", () => {
   it('records a stop with no park open as the review alone — D100 (stop-card)', async () => {
     const dir = await atStop({ card: false })
     writeFileSync(buildLogPath(dir), log(dir).replace(/- \[ \]/g, '- [x]'))
-    writeFileSync(turnPath(dir), '4\n')
+    writeControl(turnPath(dir), '4\n')
     captureIo(() => handoff(dir, ['--stop']))
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     const { code, stdout } = captureIo(() => harvest(dir, []))
     expect(code).toBe(0)
     expect(stdout.startsWith('**Stop**: **Range 2** recorded (nothing parked)\n\n| **Next Up** |')).toBe(true)
@@ -190,7 +190,7 @@ describe("harvest — a stop's record — D104 (harvest-records)", () => {
 describe("harvest — the stop's latch — D103 (stop-latched)", () => {
   it('refuses in the turn the stop card printed, and records on the human turn after it', async () => {
     const dir = await atStop()
-    writeFileSync(turnPath(dir), '4\n')
+    writeControl(turnPath(dir), '4\n')
     const before = log(dir)
     expect(captureIo(() => harvest(dir, []))).toEqual({
       code: 1,
@@ -201,7 +201,7 @@ describe("harvest — the stop's latch — D103 (stop-latched)", () => {
     })
     expect(log(dir)).toBe(before)
     expect(existsSync(detailPath(dir))).toBe(true)
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     expect(captureIo(() => harvest(dir, [])).code).toBe(0)
   })
 

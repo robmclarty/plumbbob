@@ -21,6 +21,7 @@ import {
   stepPath,
   tickPath,
   turnPath,
+  writeControl,
 } from '../../lib/sidecar.ts'
 import { gitPath } from '../../lib/git.ts'
 import { freshPlan, planJsonPath } from '../../lib/planfile.ts'
@@ -139,7 +140,7 @@ describe('checkpoint', () => {
       .split('\n')
       .filter((line) => line.trim() !== '.plumbbob/builds/*/handoff.json')
     writeFileSync(exclude, stale.join('\n'))
-    writeFileSync(handoffPath(dir), '{}\n')
+    writeControl(handoffPath(dir), '{}\n')
     writeFileSync(join(dir, 'work.txt'), 'pending\n')
 
     const { code } = await captureIoAsync(() => checkpoint(dir, ['1']))
@@ -400,7 +401,7 @@ describe('checkpoint', () => {
 
   it('clears the entry stamp alongside STEP/SEAM — the next build re-stamps — D64 (approval-latch)', async () => {
     const dir = await startedGreen()
-    writeFileSync(tickPath(dir), '4\n') // as `build <n>` stamps when the ledger is live
+    writeControl(tickPath(dir), '4\n') // as `build <n>` stamps when the ledger is live
     writeFileSync(join(dir, 'work.txt'), 'pending\n')
     const { code } = await captureIoAsync(() => checkpoint(dir, ['1']))
     expect(code).toBe(0)
@@ -480,7 +481,7 @@ describe('checkpoint', () => {
       intentPath(dir),
       '# Two\n\n## Steps\n\n1. [ ] First — **done when:** a.\n2. [ ] Second — **done when:** b.\n',
     )
-    writeFileSync(stepPath(dir), '2\n') // as `build` writes it (must survive the trim)
+    writeControl(stepPath(dir), '2\n') // as `build` writes it (must survive the trim)
     await captureIoAsync(() => checkpoint(dir, []))
     const intent = readFileSync(intentPath(dir), 'utf8')
     expect(intent).toContain('2. [x]')
@@ -556,8 +557,8 @@ describe('checkpoint', () => {
   // patch (the same plumbing the `--body` TTY test uses).
   it('latch row 1: a TTY stdin is its own approval — allows with no turn since entry — D64 (approval-latch)', async () => {
     const dir = await startedGreen()
-    writeFileSync(turnPath(dir), '2\n')
-    writeFileSync(tickPath(dir), '2\n')
+    writeControl(turnPath(dir), '2\n')
+    writeControl(tickPath(dir), '2\n')
     const stdin = process.stdin as unknown as { isTTY?: boolean }
     const hadTty = stdin.isTTY
     stdin.isTTY = true
@@ -607,7 +608,7 @@ describe('checkpoint', () => {
     })
     it("consumes start's entry stamp — a later hand-built diff finds no stale TICK — D64 (approval-latch)", async () => {
       const dir = await startedGreen()
-      writeFileSync(tickPath(dir), '2\n') // as `start` stamps when the ledger is live
+      writeControl(tickPath(dir), '2\n') // as `start` stamps when the ledger is live
       const { code } = await captureIoAsync(() => checkpoint(dir, ['--plan']))
       expect(code).toBe(0)
       expect(existsSync(tickPath(dir))).toBe(false)
@@ -625,7 +626,7 @@ describe('checkpoint', () => {
       await captureIoAsync(() => start(dir, ['Checkpoint test', '--slug', 'checkpoint-test']))
       writeFileSync(intentPath(dir), INTENT)
       writeFileSync(settingsPath(dir), JSON.stringify({ check: 'true' }))
-      writeFileSync(tickPath(dir), '2\n') // an entry stamp to prove it still gets consumed
+      writeControl(tickPath(dir), '2\n') // an entry stamp to prove it still gets consumed
 
       const { code, stdout, stderr } = await captureIoAsync(() => checkpoint(dir, ['--plan']))
 
@@ -687,8 +688,8 @@ describe('checkpoint (subprocess) — D64 (approval-latch)', () => {
     runCli(dir, ['start', 'Latch test', '--slug', 'latch-test'])
     writeFileSync(intentPath(dir), LATCH_INTENT)
     writeFileSync(settingsPath(dir), JSON.stringify({ check: 'true' }))
-    writeFileSync(turnPath(dir), '2\n')
-    writeFileSync(tickPath(dir), '2\n')
+    writeControl(turnPath(dir), '2\n')
+    writeControl(tickPath(dir), '2\n')
     return dir
   }
 
@@ -714,7 +715,7 @@ describe('checkpoint (subprocess) — D64 (approval-latch)', () => {
 
   it('row 4: a human turn since entry allows the land', async () => {
     const dir = latchedRepo()
-    writeFileSync(turnPath(dir), '3\n') // the hook ticked after entry
+    writeControl(turnPath(dir), '3\n') // the hook ticked after entry
     const { status } = runCli(dir, ['checkpoint', '1'])
     expect(status).toBe(0)
     expect(readFileSync(intentPath(dir), 'utf8')).toContain('1. [x]')
@@ -747,21 +748,21 @@ describe('checkpoint (subprocess) — D64 (approval-latch)', () => {
 
   it('the model-forgeable route is closed but the human-typed one still lands: a one-turn `auto` grant allows — D65 (human-typed-grants)', async () => {
     const dir = latchedRepo()
-    writeFileSync(grantPath(dir), 'auto\n')
+    writeControl(grantPath(dir), 'auto\n')
     const { status } = runCli(dir, ['checkpoint', '1'])
     expect(status).toBe(0)
   })
 
   it('row 3: a range grant allows steps at or under its ceiling', async () => {
     const dir = latchedRepo()
-    writeFileSync(grantPath(dir), 'range 2\n')
+    writeControl(grantPath(dir), 'range 2\n')
     const { status } = runCli(dir, ['checkpoint', '1'])
     expect(status).toBe(0)
   })
 
   it('row 3: a range grant refuses past its ceiling with the top-of-range affordance', async () => {
     const dir = latchedRepo()
-    writeFileSync(grantPath(dir), 'range 1\n')
+    writeControl(grantPath(dir), 'range 1\n')
     const { status, stderr } = runCli(dir, ['checkpoint', '2'])
     expect(status).toBe(1)
     expect(stderr).toContain('the range you granted ends at step 1')
@@ -770,7 +771,7 @@ describe('checkpoint (subprocess) — D64 (approval-latch)', () => {
 
   it('a malformed GRANT contributes nothing — the latch still refuses — D27 (settings-ladder)', async () => {
     const dir = latchedRepo()
-    writeFileSync(grantPath(dir), 'garbage\n')
+    writeControl(grantPath(dir), 'garbage\n')
     const { status, stderr } = runCli(dir, ['checkpoint', '1'])
     expect(status).toBe(1)
     expect(stderr).toContain('no human turn since this step began')
@@ -783,7 +784,7 @@ describe('checkpoint (subprocess) — D64 (approval-latch)', () => {
     // The plan refusal speaks plan, not step: there is no diff or self-review yet.
     expect(refused.stderr).toContain('no human turn since `start` stamped this plan')
     expect(refused.stderr).toContain('present the plan')
-    writeFileSync(turnPath(dir), '3\n') // the human's next message ticks the ledger
+    writeControl(turnPath(dir), '3\n') // the human's next message ticks the ledger
     const landed = runCli(dir, ['checkpoint', '--plan'])
     expect(landed.status).toBe(0)
     expect(readFileSync(checkpointsPath(dir), 'utf8')).toMatch(/plan [0-9a-f]{40}/)
@@ -867,7 +868,7 @@ describe('checkpoint — the self-use stats receipt (research/07 2b)', () => {
 describe('checkpoint — the ending it records for the relay check', () => {
   it('records the boundary it printed as an orientation ending, stamped with the turn, and no command', async () => {
     const dir = await startedGreen()
-    writeFileSync(turnPath(dir), '12\n') // a hooked host; no entry stamp, so the latch stays out of it
+    writeControl(turnPath(dir), '12\n') // a hooked host; no entry stamp, so the latch stays out of it
     writeFileSync(join(dir, 'work.txt'), 'pending\n')
     const { code, stdout } = await captureIoAsync(() => checkpoint(dir, ['1']))
     expect(code).toBe(0)
@@ -877,7 +878,7 @@ describe('checkpoint — the ending it records for the relay check', () => {
 
   it('records the plan commit the same way', async () => {
     const dir = await startedGreen()
-    writeFileSync(turnPath(dir), '2\n')
+    writeControl(turnPath(dir), '2\n')
     const { code, stdout } = await captureIoAsync(() => checkpoint(dir, ['--plan']))
     expect(code).toBe(0)
     expect(readRelay(dir)).toEqual({ turn: 2, tier: 'orientation', render: 'plan-commit', text: stdout })
@@ -885,7 +886,7 @@ describe('checkpoint — the ending it records for the relay check', () => {
 
   it('records nothing when it refuses, so the ending a turn printed last still stands', async () => {
     const dir = await startedGreen()
-    writeFileSync(turnPath(dir), '3\n')
+    writeControl(turnPath(dir), '3\n')
     writeFileSync(settingsPath(dir), JSON.stringify({ check: 'false' }))
     const { code } = await captureIoAsync(() => checkpoint(dir, ['1']))
     expect(code).toBe(1)
@@ -999,8 +1000,8 @@ describe('checkpoint — the Range and Stop rows in the boundary table', () => {
   it("records a run's landing that completes the range it marked as owing the stop card — D103 (stop-latched)", async () => {
     const dir = await startedGreen()
     writeFileSync(intentPath(dir), RANGED.replace('1. [ ]', '1. [x]').replace('2. [ ]', '2. [x]'))
-    writeFileSync(turnPath(dir), '4\n') // a hooked host; no entry stamp, so the latch stays out of it
-    writeFileSync(runPath(dir), '2\n')
+    writeControl(turnPath(dir), '4\n') // a hooked host; no entry stamp, so the latch stays out of it
+    writeControl(runPath(dir), '2\n')
     const { code, stdout } = await captureIoAsync(() => checkpoint(dir, ['3']))
     expect(code).toBe(0)
     expect(stdout).toContain('| Stop | **Range 2** landed - review the parser')
@@ -1016,15 +1017,15 @@ describe('checkpoint — the Range and Stop rows in the boundary table', () => {
   it('owes nothing for a landing that leaves its range open, a range the mark does not name, or no mark at all', async () => {
     const open = await startedGreen()
     writeFileSync(intentPath(open), RANGED.replace('1. [ ]', '1. [x]'))
-    writeFileSync(turnPath(open), '4\n')
-    writeFileSync(runPath(open), '2\n')
+    writeControl(turnPath(open), '4\n')
+    writeControl(runPath(open), '2\n')
     expect((await captureIoAsync(() => checkpoint(open, ['2']))).code).toBe(0)
     expect(readRelay(open)?.owes).toBeUndefined()
     for (const mark of ['1\n', null]) {
       const dir = await startedGreen()
       writeFileSync(intentPath(dir), RANGED.replace('1. [ ]', '1. [x]').replace('2. [ ]', '2. [x]'))
-      writeFileSync(turnPath(dir), '4\n')
-      if (mark !== null) writeFileSync(runPath(dir), mark)
+      writeControl(turnPath(dir), '4\n')
+      if (mark !== null) writeControl(runPath(dir), mark)
       const { code, stdout } = await captureIoAsync(() => checkpoint(dir, ['3']))
       expect(code).toBe(0)
       expect(stdout).toContain('| Stop |')

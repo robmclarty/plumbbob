@@ -4,7 +4,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import type { DoctorCheck, RunOptions, RunResult, Summary, SummaryCheck } from 'checkride'
 import { detectGate, gateDetectsTools, readProofRun, runCheck, runProof } from '../check.ts'
 import type { CheckFlags, ProofRun } from '../check.ts'
-import { buildDir, sidecarRoot } from '../sidecar.ts'
+import { buildDir, sidecarRoot, writeControl, statePath } from '../sidecar.ts'
 import { freshPlan, planJsonPath } from '../planfile.ts'
 import { settingsPath, localSettingsPath } from '../settings.ts'
 import { cleanupTempRepos, makeTempDir } from '../../../test/helpers/temp-repo.ts'
@@ -229,8 +229,7 @@ describe('runCheck (plan.json drift) — D14 (cli-keeps-current), C4 (single-str
     writeBuild(dir, 'older')
     exportBuild(dir, 'older')
     writeBuild(dir, 'newer')
-    mkdirSync(sidecarRoot(dir), { recursive: true })
-    writeFileSync(join(sidecarRoot(dir), 'STATE'), 'newer\n')
+    writeControl(statePath(dir), 'newer\n')
     writeFileSync(join(buildDir(dir, 'older'), 'intent.md'), `${PLAN_INTENT}\n`)
     writeSettings(dir, 'true')
     const { code, stderr } = await captureIoAsync(() => runCheck(dir))

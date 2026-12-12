@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { cleanupFixtures, makeFixtureRepo, runCli } from '../helpers/fixture-repo.ts'
+import { cleanupFixtures, makeFixtureRepo, runCli, writeSidecar } from '../helpers/fixture-repo.ts'
 import { postEdit } from '../helpers/run-hook.ts'
 
 afterAll(cleanupFixtures)
@@ -51,7 +51,7 @@ describe('plumbbob use', () => {
     const dir = makeFixtureRepo()
     runCli(dir, ['start', 'First Build', '--slug', 'first-build'])
     seedBuild(dir, 'second-build', 'Second Feature')
-    writeFileSync(join(dir, '.plumbbob', 'STATE'), '') // empty the cursor; two builds → resolves to none
+    writeSidecar(dir, 'STATE', '') // empty the cursor; two builds → resolves to none
 
     const out = runCli(dir, ['status']).stdout
     expect(out).toContain('NO ACTIVE BUILD')
@@ -70,8 +70,7 @@ describe('post-edit hook in a linked worktree — D33 (info-exclude)/D28 (state-
     try {
       // The worktree's own untracked STATE (git-excluded, so the linked worktree
       // carries its own cursor — non-empty content = a tracked build is live here).
-      mkdirSync(join(wt, '.plumbbob'), { recursive: true })
-      writeFileSync(join(wt, '.plumbbob', 'STATE'), 'feature\n')
+      writeSidecar(wt, 'STATE', 'feature\n')
       const bin = join(wt, 'node_modules', '.bin')
       mkdirSync(bin, { recursive: true })
       const oxlint = join(bin, 'oxlint')

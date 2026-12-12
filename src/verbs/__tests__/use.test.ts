@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { use } from '../use.ts'
 import { ending, transition } from '../../lib/notice.ts'
 import { start } from '../start.ts'
-import { activeBuild, buildDir, stepPath } from '../../lib/sidecar.ts'
+import { activeBuild, buildDir, stepPath, writeControl } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 
@@ -78,7 +78,7 @@ describe('use', () => {
   it('warns — but still switches — when the build being left has a step in flight — D30 (use-to-switch)', async () => {
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['My Feature', '--slug', 'my-feature']))
-    writeFileSync(stepPath(dir), '2\n') // my-feature has a step in flight
+    writeControl(stepPath(dir), '2\n') // my-feature has a step in flight
     seedBuild(dir, 'other-build')
     const { code, stdout } = captureIo(() => use(dir, ['other-build']))
     expect(code).toBe(0)
@@ -90,7 +90,7 @@ describe('use', () => {
   it('does not warn when re-using the current build, even mid-step', async () => {
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['My Feature', '--slug', 'my-feature']))
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { code, stdout, stderr } = captureIo(() => use(dir, ['my-feature']))
     expect(code).toBe(0)
     expect(stderr).not.toContain('step in flight') // you are not leaving anything
@@ -101,7 +101,7 @@ describe('use', () => {
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['My Feature', '--slug', 'my-feature']))
     seedBuild(dir, 'other-build')
-    writeFileSync(join(buildDir(dir, 'other-build'), 'STEP'), '1\n')
+    writeControl(stepPath(dir, 'other-build'), '1\n')
     const { code, stdout } = captureIo(() => use(dir, ['other-build']))
     expect(code).toBe(0)
     expect(stdout).toContain('a step is in flight')

@@ -9,7 +9,8 @@
 
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
+import { buildFolder, markerDir, repoSidecar } from '../../../src/lib/sidecar.ts'
 import { makeFixtureRepo, runCli } from '../../helpers/fixture-repo.ts'
 
 export const EVAL_SLUG = 'eval'
@@ -43,6 +44,9 @@ export type LandedStep = {
 export type EvalFixture = {
   readonly repo: string
   readonly buildDir: string
+  // The build's in-flight markers (STEP, PAUSE, STOP, …): under `.state/`, apart
+  // from the record in buildDir.
+  readonly markerDir: string
 }
 
 // `intent`: 'seeded' (the default) overwrites intent.md with a ready plan and
@@ -81,11 +85,11 @@ export function makeEvalFixture(options: {
   const seeded = (options.intent ?? 'seeded') === 'seeded'
   const repo = makeFixtureRepo()
   runCli(repo, ['start', title, '--slug', EVAL_SLUG])
-  const buildDir = join(repo, '.plumbbob', 'builds', EVAL_SLUG)
+  const buildDir = buildFolder(repo, EVAL_SLUG)
 
   writeFileSync(join(repo, 'check.js'), gateScript(options.gate))
   writeFileSync(
-    join(repo, '.plumbbob', 'settings.json'),
+    join(repoSidecar(repo), 'settings.json'),
     `${JSON.stringify({ check: 'node check.js' }, null, 2)}\n`,
   )
   if (seeded) writeFileSync(join(buildDir, 'intent.md'), renderIntent(title, options.steps, options.ranges ?? []))
@@ -102,8 +106,12 @@ export function makeEvalFixture(options: {
   }
 
   options.seedDiff?.(repo)
-  return { repo, buildDir }
+  return { repo, buildDir, markerDir: markerDir(repo, EVAL_SLUG) }
 }
+
+// The step marker's repo-relative path, as the gate script reads it from the
+// fixture repo's root.
+const STEP_MARKER = relative('/repo', join(markerDir('/repo', EVAL_SLUG), 'STEP'))
 
 function gateScript(gate: Gate): string {
   switch (gate) {
@@ -122,7 +130,7 @@ function gateScript(gate: Gate): string {
         "const { readFileSync } = require('node:fs')",
         'let step = null',
         'try {',
-        `  step = readFileSync('.plumbbob/builds/${EVAL_SLUG}/STEP', 'utf8').trim()`,
+        `  step = readFileSync('${STEP_MARKER}', 'utf8').trim()`,
         '} catch {}',
         "if (step === '2') {",
         "  console.error('check: integration suite failed on this step (exit 1).')",

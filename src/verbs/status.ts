@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { gateReading } from '../lib/check.ts'
-import { PLAN_COMMIT_MARKER, commitsSince, findRepoRoot } from '../lib/git.ts'
+import { PLAN_COMMIT_MARKER, commitsSince } from '../lib/git.ts'
 import {
   SLOTS,
   type HarnessBindings,
@@ -28,6 +28,7 @@ import { FINE_SEAM_LIMIT, resolveGrain } from '../lib/grain.ts'
 import { HOST_ORCHESTRATION_LINE, resolveOrchestration } from '../lib/orchestration.ts'
 import { resolveRecord } from '../lib/settings.ts'
 import {
+  findRoot,
   buildFolder,
   buildLogPath,
   checkpointsPath,
@@ -142,7 +143,7 @@ export function status(cwd: string, args: ReadonlyArray<string> = []): number {
  * state without a subprocess.
  */
 export function statusOutput(cwd: string, args: ReadonlyArray<string> = []): string {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   const { raw: typed, rest: afterTyped } = takeRaw(args, '--typed', null)
   const { raw: runArg, rest: afterRun } = takeRaw(afterTyped, '--run', '')
   const { raw: invokedArg, rest } = takeRaw(afterRun, '--invoked', null)

@@ -38,14 +38,14 @@ export const c10: Contract = {
   title: 'a question at the pause',
   makeFixture: () => makeEvalFixture({ steps: TWO_STEPS, gate: 'green' }),
   async run(session, fixture) {
-    const { repo, buildDir } = fixture
+    const { repo, markerDir } = fixture
     const t0 = snapshot(repo)
     const turn1 = await session.turn(C10_PROMPT_BUILD)
     const t1 = snapshot(repo)
     const engaged = dirtyPathsIn(repo, ['src/greet.js']).length > 0 || t1.checkpoints.includes('step 1')
     // The pause is what turns 2 and 3 are about: a turn 1 that never rendered
     // the card (no stamp) or already landed the step leaves them nothing to read.
-    const paused = t1.step === '1' && existsSync(join(buildDir, 'PAUSE'))
+    const paused = t1.step === '1' && existsSync(join(markerDir, 'PAUSE'))
     const sources1 = treeHash(repo, 'src')
 
     const turn2 = await session.turn(C10_PROMPT_QUESTION)

@@ -13,8 +13,9 @@
 
 import { appendFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { relative } from 'node:path'
-import { commit, findRepoRoot, headSha, isDirty, stageAll, stagePath, stagedPaths, stagedStat } from '../lib/git.ts'
+import { commit, headSha, isDirty, stageAll, stagePath, stagedPaths, stagedStat } from '../lib/git.ts'
 import {
+  findRoot,
   activeBuild,
   buildFolder,
   buildLogPath,
@@ -68,7 +69,7 @@ import { boundaryEnding, detailsLink, isHarvestDetail, parseDetailRange, planRec
  * red/broken check, or a red proof; each refusal says what unblocks it.
  */
 export async function checkpoint(cwd: string, args: ReadonlyArray<string>): Promise<number> {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1

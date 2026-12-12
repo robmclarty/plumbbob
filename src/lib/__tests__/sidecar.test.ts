@@ -4,6 +4,21 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
   activeBuild,
+  basePath,
+  controlDir,
+  detailPath,
+  evidenceDir,
+  findSessionRoot,
+  handoffPath,
+  markerDir,
+  markPath,
+  migrateLayout,
+  pausePath,
+  promptPath,
+  relayPath,
+  runPath,
+  statePath,
+  stopPath,
   beginSession,
   buildDir,
   buildLogPath,
@@ -35,35 +50,152 @@ import {
   stepPath,
   tickPath,
   turnPath,
+  writeControl,
 } from '../sidecar.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 
 afterAll(cleanupTempRepos)
 
 describe('path helpers', () => {
-  it('all resolve under <root>/.plumbbob', () => {
+  it('put the record in sight and the machine files under .state/', () => {
     const root = '/tmp/x'
     expect(sidecarRoot(root)).toBe('/tmp/x/.plumbbob')
-    expect(seamPath(root)).toBe('/tmp/x/.plumbbob/SEAM')
-    expect(stepPath(root)).toBe('/tmp/x/.plumbbob/STEP')
-    expect(spikePath(root)).toBe('/tmp/x/.plumbbob/SPIKE')
+    expect(controlDir(root)).toBe('/tmp/x/.plumbbob/.state')
     expect(checkpointsPath(root)).toBe('/tmp/x/.plumbbob/checkpoints')
     expect(intentPath(root)).toBe('/tmp/x/.plumbbob/intent.md')
     expect(buildLogPath(root)).toBe('/tmp/x/.plumbbob/build-log.md')
-    // The approval latch's turn ledger is per-worktree, so TURN/GRANT stay flat
-    // even when a build is active; TICK is per-build and follows the artifact folder.
-    expect(turnPath(root)).toBe('/tmp/x/.plumbbob/TURN')
-    expect(grantPath(root)).toBe('/tmp/x/.plumbbob/GRANT')
-    expect(tickPath(root)).toBe('/tmp/x/.plumbbob/TICK')
-    expect(tickPath(root, 'my-build')).toBe('/tmp/x/.plumbbob/builds/my-build/TICK')
+    // The session's own files sit at the top of .state/ whichever build is on.
+    expect(statePath(root)).toBe('/tmp/x/.plumbbob/.state/STATE')
+    expect(turnPath(root)).toBe('/tmp/x/.plumbbob/.state/TURN')
+    expect(grantPath(root)).toBe('/tmp/x/.plumbbob/.state/GRANT')
+    expect(runPath(root)).toBe('/tmp/x/.plumbbob/.state/RUN')
+    expect(promptPath(root)).toBe('/tmp/x/.plumbbob/.state/PROMPT')
+    expect(relayPath(root)).toBe('/tmp/x/.plumbbob/.state/RELAY')
+    // A build's markers sit under .state/builds/<slug>/, or at the top of
+    // .state/ when no build is named.
+    expect(markerDir(root, null)).toBe('/tmp/x/.plumbbob/.state')
+    expect(markerDir(root, 'my-build')).toBe('/tmp/x/.plumbbob/.state/builds/my-build')
+    expect(seamPath(root)).toBe('/tmp/x/.plumbbob/.state/SEAM')
+    expect(stepPath(root)).toBe('/tmp/x/.plumbbob/.state/STEP')
+    expect(spikePath(root)).toBe('/tmp/x/.plumbbob/.state/SPIKE')
+    expect(tickPath(root)).toBe('/tmp/x/.plumbbob/.state/TICK')
+    const b = '/tmp/x/.plumbbob/.state/builds/my-build'
+    expect(stepPath(root, 'my-build')).toBe(`${b}/STEP`)
+    expect(seamPath(root, 'my-build')).toBe(`${b}/SEAM`)
+    expect(spikePath(root, 'my-build')).toBe(`${b}/SPIKE`)
+    expect(tickPath(root, 'my-build')).toBe(`${b}/TICK`)
+    expect(pausePath(root, 'my-build')).toBe(`${b}/PAUSE`)
+    expect(stopPath(root, 'my-build')).toBe(`${b}/STOP`)
+    expect(markPath(root, 'my-build')).toBe(`${b}/MARK`)
+    expect(basePath(root, 'my-build')).toBe(`${b}/BASE`)
+    expect(handoffPath(root, 'my-build')).toBe(`${b}/handoff.json`)
+    // The record, the detail file and the evidence stay where a person looks.
+    expect(intentPath(root, 'my-build')).toBe('/tmp/x/.plumbbob/builds/my-build/intent.md')
+    expect(detailPath(root)).toBe('/tmp/x/.plumbbob/detail.md')
+    expect(evidenceDir(root, 'my-build', 2)).toBe('/tmp/x/.plumbbob/builds/my-build/evidence/2')
+  })
+})
+
+describe('migrateLayout: move each file whose destination is free, lose nothing', () => {
+  /** A sidecar in the old layout: build `b` mid-step, with the given flat and per-build files. */
+  function oldLayout(flat: Record<string, string>, build: Record<string, string>): string {
+    const dir = makeTempRepo()
+    mkdirSync(buildDir(dir, 'b'), { recursive: true })
+    writeFileSync(join(buildDir(dir, 'b'), 'intent.md'), '# B\n')
+    for (const [name, text] of Object.entries(flat)) writeFileSync(join(sidecarRoot(dir), name), text)
+    for (const [name, text] of Object.entries(build)) writeFileSync(join(buildDir(dir, 'b'), name), text)
+    return dir
+  }
+
+  it('moves a session caught mid-step, and leaves the record where it is', () => {
+    const dir = oldLayout({ STATE: 'b\n', TURN: '4\n', GRANT: 'auto\n' }, { STEP: '2\n', SEAM: 'src/\n', TICK: '3\n' })
+    migrateLayout(dir)
+    expect(readFileSync(statePath(dir), 'utf8')).toBe('b\n')
+    expect(readFileSync(turnPath(dir), 'utf8')).toBe('4\n')
+    expect(readFileSync(grantPath(dir), 'utf8')).toBe('auto\n')
+    expect(readFileSync(stepPath(dir), 'utf8')).toBe('2\n')
+    expect(readFileSync(seamPath(dir), 'utf8')).toBe('src/\n')
+    expect(readFileSync(tickPath(dir), 'utf8')).toBe('3\n')
+    for (const name of ['STATE', 'TURN', 'GRANT']) expect(existsSync(join(sidecarRoot(dir), name))).toBe(false)
+    for (const name of ['STEP', 'SEAM', 'TICK']) expect(existsSync(join(buildDir(dir, 'b'), name))).toBe(false)
+    expect(readFileSync(intentPath(dir), 'utf8')).toBe('# B\n')
+    expect(hasSession(dir)).toBe(true)
+    expect(activeBuild(dir)).toBe('b')
+  })
+
+  it('moves the markers of every build folder, not only the active one', () => {
+    const dir = oldLayout({ STATE: 'b\n' }, {})
+    mkdirSync(buildDir(dir, 'a'), { recursive: true })
+    writeFileSync(join(buildDir(dir, 'a'), 'PAUSE'), 'landed 1\n')
+    writeFileSync(join(buildDir(dir, 'a'), 'handoff.json'), '[]\n')
+    migrateLayout(dir)
+    expect(readFileSync(pausePath(dir, 'a'), 'utf8')).toBe('landed 1\n')
+    expect(readFileSync(handoffPath(dir, 'a'), 'utf8')).toBe('[]\n')
+  })
+
+  it('leaves a file whose destination is already there exactly as it is', () => {
+    const dir = oldLayout({ STATE: 'b\n', TURN: '9\n' }, { STEP: '2\n' })
+    mkdirSync(markerDir(dir, 'b'), { recursive: true })
+    writeControl(turnPath(dir), '4\n')
+    writeControl(stepPath(dir, 'b'), '3\n')
+    migrateLayout(dir)
+    expect(readFileSync(turnPath(dir), 'utf8')).toBe('4\n')
+    expect(readFileSync(join(sidecarRoot(dir), 'TURN'), 'utf8')).toBe('9\n')
+    expect(readFileSync(stepPath(dir, 'b'), 'utf8')).toBe('3\n')
+    expect(readFileSync(join(buildDir(dir, 'b'), 'STEP'), 'utf8')).toBe('2\n')
+    // STATE had nowhere to clash, so it still moved.
+    expect(existsSync(join(sidecarRoot(dir), 'STATE'))).toBe(false)
+    expect(readFileSync(statePath(dir), 'utf8')).toBe('b\n')
+  })
+
+  it('moves the leftovers of a repo at rest, which holds no STATE', () => {
+    const dir = oldLayout({ TURN: '12\n', PROMPT: 'p-1\n', RELAY: 'turn 12\n\ntext\n' }, {})
+    migrateLayout(dir)
+    expect(readFileSync(turnPath(dir), 'utf8')).toBe('12\n')
+    expect(readFileSync(promptPath(dir), 'utf8')).toBe('p-1\n')
+    expect(readFileSync(relayPath(dir), 'utf8')).toBe('turn 12\n\ntext\n')
+    expect(hasSession(dir)).toBe(false)
+  })
+
+  it('moves a local session\'s flat markers to the top of .state/', () => {
+    const dir = makeTempRepo()
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'STATE'), '')
+    writeFileSync(join(sidecarRoot(dir), 'STEP'), '1\n')
+    writeFileSync(join(sidecarRoot(dir), 'intent.md'), '# Local\n')
+    migrateLayout(dir)
+    expect(readFileSync(stepPath(dir), 'utf8')).toBe('1\n')
+    expect(stepPath(dir)).toBe(join(controlDir(dir), 'STEP'))
+    expect(readFileSync(join(sidecarRoot(dir), 'intent.md'), 'utf8')).toBe('# Local\n')
+  })
+
+  it('is idempotent, and does nothing in a repo with no sidecar', () => {
+    const dir = oldLayout({ STATE: 'b\n' }, { STEP: '2\n' })
+    migrateLayout(dir)
+    migrateLayout(dir)
+    expect(readFileSync(stepPath(dir), 'utf8')).toBe('2\n')
+    const bare = makeTempRepo()
+    migrateLayout(bare)
+    expect(existsSync(sidecarRoot(bare))).toBe(false)
+  })
+
+  it('reads a session the first verb has not moved yet: hasSession and findSessionRoot look at both paths', () => {
+    const dir = oldLayout({ STATE: 'b\n' }, { STEP: '2\n' })
+    expect(hasSession(dir)).toBe(true)
+    const nested = join(dir, 'src')
+    mkdirSync(nested, { recursive: true })
+    expect(findSessionRoot(nested)).toBe(dir)
+    // Finding the root moves it.
+    expect(existsSync(statePath(dir))).toBe(true)
+    expect(readFileSync(stepPath(dir), 'utf8')).toBe('2\n')
   })
 })
 
 describe('the entry stamp (TICK)', () => {
   it('stampTick copies the current TURN; clearTick consumes it', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarRoot(dir), { recursive: true })
-    writeFileSync(turnPath(dir), '7\n')
+    mkdirSync(controlDir(dir), { recursive: true })
+    writeControl(turnPath(dir), '7\n')
     stampTick(dir)
     expect(readFileSync(tickPath(dir), 'utf8')).toBe('7\n')
     clearTick(dir)
@@ -73,10 +205,10 @@ describe('the entry stamp (TICK)', () => {
 
   it('skips the stamp when the turn ledger is absent or unreadable — dormant, never an error', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarRoot(dir), { recursive: true })
+    mkdirSync(controlDir(dir), { recursive: true })
     stampTick(dir) // no TURN at all: a hookless host grows no ledger
     expect(existsSync(tickPath(dir))).toBe(false)
-    writeFileSync(turnPath(dir), 'not a number\n')
+    writeControl(turnPath(dir), 'not a number\n')
     stampTick(dir) // a garbage ledger stamps nothing rather than a garbage tick
     expect(existsSync(tickPath(dir))).toBe(false)
   })
@@ -208,7 +340,7 @@ describe('activeBuild', () => {
   it('treats a legacy `active` STATE sentinel as no cursor (pre-STATE-cursor migration)', () => {
     const dir = makeTempRepo()
     mkdirSync(buildDir(dir, 'only-one'), { recursive: true })
-    writeFileSync(join(sidecarRoot(dir), 'STATE'), 'active\n')
+    writeControl(statePath(dir), 'active\n')
     // Old sessions wrote "active" here while the cursor lived in settings.local.json;
     // it must fall through to the sole build, not resolve a build named "active".
     expect(activeBuild(dir)).toBe('only-one')
@@ -236,6 +368,7 @@ describe('excludeControl', () => {
     excludeControl(dir) // idempotent
     const lines = readFileSync(join(realpathSync(dir), '.git', 'info', 'exclude'), 'utf8').split('\n')
     for (const pattern of [
+      '.plumbbob/.state/', // every machine file, until step 3's ignore file takes over
       '.plumbbob/STATE',
       '.plumbbob/settings.local.json',
       '.plumbbob/TURN', // the approval latch's turn ledger and its one-turn grant (per-worktree control)

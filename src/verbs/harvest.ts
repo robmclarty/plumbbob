@@ -24,12 +24,12 @@
 import { dropShownBase, markPlan } from '../lib/planmark.ts'
 import { keepPlanCurrent } from '../lib/planfile.ts'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { findRepoRoot } from '../lib/git.ts'
 import { ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { appendHarvest, appendToSection, flipParks, harvestLines, logEntry, type SettledPark, stopLogLine } from '../lib/buildlog.ts'
 import { checkStopLatch } from '../lib/latch.ts'
 import { parseBuildRanges, parseDetailStep, parseLastCheckpoint, parseOpenQuestionRows, parseOrderedSteps, stepShas } from '../lib/orient.ts'
 import {
+  findRoot,
   activeBuild,
   buildLogPath,
   checkpointsPath,
@@ -68,7 +68,7 @@ const FIX_PROPOSALS = 'fix the Harvest proposals in .plumbbob/detail.md'
  * proposal it cannot settle. Each refusal names the move that unblocks it.
  */
 export function harvest(cwd: string, _args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1

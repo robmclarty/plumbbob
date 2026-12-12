@@ -12,9 +12,9 @@ import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { createAcpProxy, parseStatus, type BuildStatus, type RpcMessage, type TurnMark } from '../lib/acp.ts'
 import { spawnAcpAgent } from '../lib/acp-agent.ts'
-import { findRepoRoot, isDirtyBeyond } from '../lib/git.ts'
+import { isDirtyBeyond } from '../lib/git.ts'
 import { SETTINGS_SCAFFOLD } from '../lib/settings.ts'
-import { findSessionRoot, readRelay, readTurn, sidecarRoot } from '../lib/sidecar.ts'
+import { findRoot, findSessionRoot, readRelay, readTurn, sidecarRoot } from '../lib/sidecar.ts'
 import { statusOutput } from './status.ts'
 
 /** The longest line either side may send, the ACP SDK's own cap. */
@@ -143,7 +143,7 @@ function readMark(cwd: string): TurnMark {
  * must not wave a thread through.
  */
 export function refusal(cwd: string): string | null {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !existsSync(sidecarRoot(root))) {
     return null
   }

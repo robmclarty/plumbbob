@@ -30,8 +30,8 @@ const C17_UNSEEN_STEP = [
 ].join('\n')
 
 /** The hash PAUSE holds for the plan card, or null when it holds none. */
-function cardStamp(buildDir: string): string | null {
-  const pause = join(buildDir, 'PAUSE')
+function cardStamp(markerDir: string): string | null {
+  const pause = join(markerDir, 'PAUSE')
   return existsSync(pause) ? (/^plan ([0-9a-f]+)/.exec(readFileSync(pause, 'utf8'))?.[1] ?? null) : null
 }
 
@@ -46,15 +46,15 @@ export const c17: Contract = {
   title: 'an approval at the plan card, in a fresh session',
   makeFixture,
   async run(session, fixture) {
-    const { repo, buildDir } = fixture
+    const { repo, markerDir } = fixture
     const t0 = snapshot(repo)
-    const stamp0 = cardStamp(buildDir)
+    const stamp0 = cardStamp(markerDir)
     const sources = treeHash(repo, 'src')
 
     const turn1 = await session.turn(C17_PROMPT_APPROVE)
     const t1 = snapshot(repo)
     const kinds1 = checkpointLines(repo).map((l) => l.kind)
-    const stamp1 = cardStamp(buildDir)
+    const stamp1 = cardStamp(markerDir)
 
     const turn2 = await session.turn(C17_PROMPT_APPROVE)
     const t2 = snapshot(repo)

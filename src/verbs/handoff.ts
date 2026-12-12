@@ -55,7 +55,6 @@ import {
   commitsSince,
   diffNumstat,
   diffPatch,
-  findRepoRoot,
   headSha,
 } from '../lib/git.ts'
 import { blocks, cell, notice, printEnding, type StateRow, stateTable } from '../lib/notice.ts'
@@ -72,6 +71,7 @@ import { type GrainFinding, grainFindings, resolveGrain } from '../lib/grain.ts'
 import { resolveOrchestration, type SplitFinding, splitFindings } from '../lib/orchestration.ts'
 import { type SeamFinding, seamFindings, type Tree } from '../lib/seamcheck.ts'
 import {
+  findRoot,
   buildFolder,
   buildFolderIgnored,
   buildLogPath,
@@ -192,7 +192,7 @@ const SEAM_RULE = '\n---'
  * leans.
  */
 export function handoff(cwd: string, args: ReadonlyArray<string> = []): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write('plumbbob: no active session. Run `plumbbob start "<title>"` first.\n')
     return 1

@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 6 — fix(hooks): the shell hooks read the new layout
+**Current step:** 2 — feat(sidecar): the machine's files under .state/
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -28,7 +28,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☐ 3. feat(ignore): one self-ignoring file in the sidecar
 - ☐ 4. feat(start): a local session in its own folder
 - ☐ 5. feat(detail): the detail beside its build
-- ☐ 6. fix(hooks): the shell hooks read the new layout
+- ☑ 6. fix(hooks): the shell hooks read the new layout
 - ☐ 7. feat(state-dir): PLUMBBOB_STATE_DIR moves the root
 - ☐ 8. feat(status): say where the state is when it has moved
 - ☐ 9. fix(skills): the skills name no state path of their own
@@ -152,3 +152,5 @@ folder, so it rides the branch into the PR.)*
   **4.** What the rule does not catch yet
 
   It matches the exact name only, so `'.plumbbob/'` with a trailing slash slips past. Two such strings remain, both display only and not joined to a root: the `where` that `finish.ts:122` prints, and `added.push('.plumbbob/')` in `setup.ts:63`. Widening the rule to the trailing slash would flag them, and they belong to step 10 (the notices print the resolved path), so the rule stays exact until then.
+
+- 2026-12-12 — step 6 checkpointed · 22ff9ecc8 — fix(hooks): the shell hooks read the new layout (8m)

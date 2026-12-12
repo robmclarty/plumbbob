@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { order } from '../order.ts'
 import { exportPlan } from '../export.ts'
 import { start } from '../start.ts'
-import { activeBuild, intentPath, stepPath } from '../../lib/sidecar.ts'
+import { activeBuild, intentPath, stepPath, writeControl } from '../../lib/sidecar.ts'
 import { advisory, blocks, ending, transition } from '../../lib/notice.ts'
 import { freshPlan, planJsonPath } from '../../lib/planfile.ts'
 import { driverPointer } from '../handoff.ts'
@@ -91,7 +91,7 @@ describe('order', () => {
 
   it('points back at the step in flight when one is open: the order is a driver turn', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { code, stdout } = captureIo(() => order(dir, ['4', '3']))
     expect(code).toBe(0)
     expect(stdout).toContain('**Build order**: 4, 3, 2')

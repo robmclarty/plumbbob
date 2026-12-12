@@ -2,10 +2,11 @@
 // dirs. Fixtures never use the real `pnpm check` — a recursive vitest hangs.
 
 import { execFileSync, spawnSync } from 'node:child_process'
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildDir, controlDir, markerDir, sidecarRoot } from '../../src/lib/sidecar.ts'
 
 const CLI = fileURLToPath(new URL('../../src/cli.ts', import.meta.url))
 const created: string[] = []
@@ -96,21 +97,24 @@ export function runCli(
   }
 }
 
-// The tracked artifact plane — D17 (two-planes) — lives under `.plumbbob/builds/<slug>/`; the
-// control plane (session sentinel, settings) stays flat at `.plumbbob/`. These
-// helpers mirror that split so a test can name a file without knowing which
-// plane it is on: build-plane names resolve under the active build folder (named
-// by STATE's content — D28 (state-cursor)), everything else stays flat. report.md rides
-// with the build folder now: `finish` writes/commits it there so it merges into the
-// branch and shows up in the PR (the local-only `archive/` retired), so it resolves
-// under `builds/<slug>/` like the other artifacts.
-const BUILD_PLANE = new Set(['intent.md', 'build-log.md', 'report.md', 'checkpoints', 'SEAM', 'STEP', 'SPIKE'])
+// The tracked artifact plane (D17 (two-planes)) lives under `.plumbbob/builds/<slug>/`, and
+// every file only the machine touches lives under `.plumbbob/.state/`, per D2
+// (machine-files-hidden): the session's own files at its top, a build's in-flight markers
+// under `.state/builds/<slug>/`. These helpers mirror that split so a test can name a
+// file without knowing where it lives: record names resolve under the active build
+// folder (named by STATE's content, D28 (state-cursor)), marker names under that
+// build's marker folder, session names in `.state/`, and everything else (settings,
+// the detail file) stays flat. The paths come from src/lib/sidecar.ts, so a test
+// names a file the way the CLI does.
+const RECORD = new Set(['intent.md', 'build-log.md', 'report.md', 'checkpoints'])
+const MARKERS = new Set(['STEP', 'SEAM', 'SPIKE', 'TICK', 'PAUSE', 'STOP', 'MARK', 'BASE', 'handoff.json'])
+const SESSION = new Set(['STATE', 'TURN', 'GRANT', 'RUN', 'PROMPT', 'INVOKED', 'RELAY'])
 
 // Mirror the CLI's readCursor (sidecar.ts): the cursor is STATE's single-line
 // content, empty under --local, and the legacy `active` sentinel counts as unset.
 function activeBuildSlug(dir: string): string | null {
   try {
-    const content = readFileSync(join(dir, '.plumbbob', 'STATE'), 'utf8').trim()
+    const content = readFileSync(join(controlDir(dir), 'STATE'), 'utf8').trim()
     return content.length > 0 && content !== 'active' ? content : null
   } catch {
     return null
@@ -119,10 +123,10 @@ function activeBuildSlug(dir: string): string | null {
 
 function sidecarPath(dir: string, name: string): string {
   const slug = activeBuildSlug(dir)
-  if (slug !== null && BUILD_PLANE.has(name)) {
-    return join(dir, '.plumbbob', 'builds', slug, name)
-  }
-  return join(dir, '.plumbbob', name)
+  if (SESSION.has(name)) return join(controlDir(dir), name)
+  if (MARKERS.has(name)) return join(markerDir(dir, slug), name)
+  if (slug !== null && RECORD.has(name)) return join(buildDir(dir, slug), name)
+  return join(sidecarRoot(dir), name)
 }
 
 export function readSidecar(dir: string, name: string): string {
@@ -130,7 +134,9 @@ export function readSidecar(dir: string, name: string): string {
 }
 
 export function writeSidecar(dir: string, name: string, content: string): void {
-  writeFileSync(sidecarPath(dir, name), content)
+  const path = sidecarPath(dir, name)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, content)
 }
 
 export function sidecarExists(dir: string, name: string): boolean {

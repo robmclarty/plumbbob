@@ -20,8 +20,8 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } fr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findRepoRoot, resetHard, untrackedPaths } from '../lib/git.ts'
-import { bumpStepStat, checkpointsPath, clearHandoff, clearPause, hasSession, resolveBuild, seamPath, sidecarRoot, stepPath } from '../lib/sidecar.ts'
+import { resetHard, untrackedPaths } from '../lib/git.ts'
+import { findRoot, bumpStepStat, checkpointsPath, clearHandoff, clearPause, hasSession, resolveBuild, seamPath, sidecarRoot, stepPath } from '../lib/sidecar.ts'
 import { isArtifactPath, matchesSeam } from '../lib/intent.ts'
 import { AT_BOUNDARY, syncBuildLogState } from '../lib/buildlogsync.ts'
 import { ending, notice, printEnding, transition } from '../lib/notice.ts'
@@ -30,7 +30,7 @@ import { driverPointer } from './handoff.ts'
 /**
  * Rewind to a recorded checkpoint and return the build to the boundary.
  *
- * Requires an active session (the `.plumbbob/STATE` sentinel). Resolves the
+ * Requires an active session (the `.plumbbob/.state/STATE` sentinel). Resolves the
  * target SHA from the checkpoints ledger (latest step, `--to n`, or the
  * baseline), resets hard while preserving plumbbob-owned paths, removes
  * untracked files inside the seam, clears the in-flight STEP/SEAM markers,
@@ -38,7 +38,7 @@ import { driverPointer } from './handoff.ts'
  * refusal.
  */
 export function revert(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1

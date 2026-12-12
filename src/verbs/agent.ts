@@ -10,7 +10,7 @@
 // human summary on stderr, lands `parked[]` through the build-log, keeps the
 // `evidence[]` that sits under the step's evidence folder (one Log line each,
 // the rest dropped with a warning), and appends
-// the envelope to the handoff ledger (`builds/<slug>/handoff.json`: untracked,
+// the envelope to the handoff ledger (`.state/builds/<slug>/handoff.json`: untracked,
 // step-scoped, cleared at checkpoint) so later runs can thread it back in.
 // No code path here can checkpoint, flip a step, or chain agents, and that
 // absence is deliberate; the subprocess boundary keeps the human as the clock
@@ -19,7 +19,6 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { findRepoRoot } from '../lib/git.ts'
 import {
   SLOTS,
   type AgentEnvelope,
@@ -43,6 +42,7 @@ import {
 import { appendToSection, evidenceLogLine } from '../lib/buildlog.ts'
 import { resolveBoolean, resolveNumber, resolveRecord } from '../lib/settings.ts'
 import {
+  findRoot,
   appendHandoff,
   buildFolder,
   buildLogPath,
@@ -80,7 +80,7 @@ export async function agent(cwd: string, args: ReadonlyArray<string> = [], tiers
  * Print every resolvable agent across the project, personal and built-in tiers.
  */
 function list(cwd: string, tiers: AgentTiers): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) {
     process.stderr.write(notice({ fact: 'not inside a git repository' }))
     return 1
@@ -99,7 +99,7 @@ function list(cwd: string, tiers: AgentTiers): number {
  * advancing the loop).
  */
 async function run(cwd: string, args: ReadonlyArray<string>, tiers: AgentTiers): Promise<number> {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1

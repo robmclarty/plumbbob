@@ -6,7 +6,7 @@ import { start } from '../start.ts'
 import { status } from '../status.ts'
 import { parseStepFields } from '../../lib/intent.ts'
 import { parseBuildRanges } from '../../lib/orient.ts'
-import { activeBuild, buildDir, excludeControl, grantPath, hasSession, sidecarRoot, tickPath, TURN_HOOK_ENV, turnPath } from '../../lib/sidecar.ts'
+import { activeBuild, buildDir, excludeControl, grantPath, hasSession, sidecarRoot, tickPath, TURN_HOOK_ENV, turnPath, writeControl } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
@@ -74,7 +74,7 @@ describe('start', () => {
     // control, so it must not read as the dirty tree `start` refuses on.
     excludeControl(dir)
     mkdirSync(sidecarRoot(dir), { recursive: true })
-    writeFileSync(turnPath(dir), '3\n')
+    writeControl(turnPath(dir), '3\n')
     const { code } = await captureIoAsync(() => start(dir, ['My Feature']))
     expect(code).toBe(0)
     expect(readFileSync(tickPath(dir), 'utf8')).toBe('3\n')
@@ -105,7 +105,7 @@ describe('start', () => {
     const dir = makeTempRepo()
     excludeControl(dir)
     mkdirSync(sidecarRoot(dir), { recursive: true })
-    writeFileSync(turnPath(dir), '3\n')
+    writeControl(turnPath(dir), '3\n')
     const saved = process.env[TURN_HOOK_ENV]
     process.env[TURN_HOOK_ENV] = '1'
     try {
@@ -121,8 +121,8 @@ describe('start', () => {
     const dir = makeTempRepo()
     excludeControl(dir)
     mkdirSync(sidecarRoot(dir), { recursive: true })
-    writeFileSync(turnPath(dir), '3\n')
-    writeFileSync(grantPath(dir), 'auto\n') // an abandoned session's last tick minted this
+    writeControl(turnPath(dir), '3\n')
+    writeControl(grantPath(dir), 'auto\n') // an abandoned session's last tick minted this
     const { code } = await captureIoAsync(() => start(dir, ['My Feature']))
     expect(code).toBe(0)
     expect(existsSync(grantPath(dir))).toBe(false)

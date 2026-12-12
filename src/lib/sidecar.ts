@@ -6,9 +6,12 @@
 // Two planes share the directory: the tracked ARTIFACT plane (settings.json and
 // each build's `builds/<slug>/` folder: intent, build-log, checkpoints, report,
 // and the `reach.json` atis answered into when it is on PATH),
-// which rides its branch into the PR, and the git-excluded CONTROL plane (STATE,
-// the personal settings overlay, the turn ledger, and each build's in-flight
-// markers), which stays per-worktree and never commits.
+// which rides its branch into the PR, and the git-excluded CONTROL plane, which
+// stays per-worktree and never commits. Every control file only the CLI and the
+// hooks touch (STATE, the turn ledger, the relay record, and each build's
+// in-flight markers) lives in one folder, `.state/`, a build's markers at
+// `.state/builds/<slug>/`; the files a person reads or edits (the personal
+// settings overlay, the detail file) stay where a person looks.
 //
 // STATE is the session sentinel AND the active-build cursor: its EXISTENCE means
 // "a session is active", and its CONTENT names the build that session is on: the
@@ -20,9 +23,9 @@
 // phase the dashboard shows (DESIGN/BUILD/SPIKE) is derived, not stored: BUILD ⇔
 // a STEP is in flight, SPIKE ⇔ the SPIKE marker is present, otherwise DESIGN.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, mkdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { gitPath, ignoredPaths, isIgnored } from './git.ts'
+import { findRepoRoot, gitPath, ignoredPaths, isIgnored } from './git.ts'
 
 /**
  * The sidecar folder's name, repo-relative. The one place the name is spelled;
@@ -55,8 +58,8 @@ export function repoSidecar(root: string): string {
  * The tracked artifact plane's root: `.plumbbob/builds/`, one folder per build.
  *
  * Each build owns a self-contained `builds/<slug>/` folder that rides its branch
- * into the PR; intent.md, build-log.md, checkpoints, and report.md live inside it
- * (the in-flight STEP/SEAM/SPIKE markers do too, but stay git-excluded).
+ * into the PR; intent.md, build-log.md, checkpoints, and report.md live inside it.
+ * The build's in-flight markers live apart, under `markerDir`.
  */
 function buildsDir(root: string): string {
   return join(sidecarRoot(root), 'builds')
@@ -67,6 +70,116 @@ function buildsDir(root: string): string {
  */
 export function buildDir(root: string, slug: string): string {
   return join(buildsDir(root), slug)
+}
+
+// The machine's folder inside the sidecar. Spelled with a leading dot, not
+// `state`, because `STATE` already sits beside it and macOS folds case.
+const CONTROL_DIRNAME = '.state'
+
+/**
+ * The machine's folder: `.plumbbob/.state`, where every file only the CLI and
+ * the hooks touch lives, sorted there by who reads it. The session's own files
+ * sit at its top; each build's in-flight markers sit under `builds/<slug>/`.
+ */
+export function controlDir(root: string): string {
+  return join(sidecarRoot(root), CONTROL_DIRNAME)
+}
+
+/**
+ * Where a build's in-flight markers live: `.state/builds/<slug>/` for the
+ * resolved build, else `.state/` itself, which covers the `--local` layout and
+ * any no-cursor, no-build repo.
+ *
+ * `slug` follows the same resolution as the record's paths: omit it and the
+ * build resolves from the cursor and the sole-build rule, pass `null` for no
+ * build.
+ */
+export function markerDir(root: string, slug?: string | null): string {
+  const resolved = slug === undefined ? activeBuild(root) : slug
+  return resolved === null ? controlDir(root) : join(controlDir(root), 'builds', resolved)
+}
+
+/**
+ * Write one control file, making its folder first: a build's marker folder
+ * under `.state/` exists only once something has been written there.
+ */
+export function writeControl(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, text)
+}
+
+// The session's own control files, at the top of `.state/`.
+const SESSION_FILES: ReadonlyArray<string> = ['STATE', 'TURN', 'GRANT', 'RUN', 'PROMPT', 'INVOKED', 'RELAY']
+
+// A build's in-flight markers, under `.state/builds/<slug>/`, or at the top of
+// `.state/` when no build is named.
+const MARKER_FILES: ReadonlyArray<string> = ['STEP', 'SEAM', 'SPIKE', 'TICK', 'PAUSE', 'STOP', 'MARK', 'BASE', 'handoff.json']
+
+/**
+ * Move a sidecar written in the old layout into `.state/`: each control file
+ * at the sidecar's top and each marker in every build folder goes to its new
+ * path, but only when nothing is there yet. The first verb to run does it.
+ *
+ * Nothing is overwritten and nothing is deleted: a file
+ * whose destination already exists stays where it is, and a move that fails
+ * leaves its file in place. Every verb runs this where it finds its root, so
+ * the pass must be cheap: one directory listing of the sidecar answers whether
+ * there is anything to do. The build folders are walked only when the top holds
+ * an old control file, or when `builds/` sits there with no `.state/` beside
+ * it yet; the pass then makes `.state/`, an empty folder git never sees, so
+ * the walk is not repeated. Idempotent: a second pass finds nothing to move.
+ */
+export function migrateLayout(root: string): void {
+  let top: ReadonlyArray<string>
+  try {
+    top = readdirSync(sidecarRoot(root))
+  } catch {
+    return
+  }
+  const flat = [...SESSION_FILES, ...MARKER_FILES].filter((name) => top.includes(name))
+  const buildsUnmoved = top.includes('builds') && !top.includes(CONTROL_DIRNAME)
+  if (flat.length === 0 && !buildsUnmoved) return
+  for (const name of flat) {
+    moveIfAbsent(join(sidecarRoot(root), name), join(controlDir(root), name))
+  }
+  for (const slug of listBuilds(root)) {
+    for (const name of MARKER_FILES) {
+      moveIfAbsent(join(buildDir(root, slug), name), join(controlDir(root), 'builds', slug, name))
+    }
+  }
+  try {
+    mkdirSync(controlDir(root), { recursive: true })
+  } catch {
+    // A read-only tree: the next verb walks again, and still moves nothing.
+  }
+}
+
+/**
+ * Rename `from` to `to` when `from` is there and `to` is not. Best-effort: a
+ * move that throws leaves the file where it was, which a later pass retries.
+ */
+function moveIfAbsent(from: string, to: string): void {
+  if (existsSync(to) || !existsSync(from)) return
+  try {
+    mkdirSync(dirname(to), { recursive: true })
+    renameSync(from, to)
+  } catch {
+    // The file stays at its old path; nothing is lost.
+  }
+}
+
+/**
+ * The repo root above `cwd`, with its sidecar moved to the current layout
+ * first, or null outside a git repo.
+ *
+ * The verbs that find their root through git call this in place of
+ * `findRepoRoot`, so the first verb to run after an upgrade moves the
+ * session's control files before it reads one.
+ */
+export function findRoot(cwd: string): string | null {
+  const root = findRepoRoot(cwd)
+  if (root !== null) migrateLayout(root)
+  return root
 }
 
 /**
@@ -177,11 +290,11 @@ export function resolveBuild(
  * The STATE file: session sentinel and active-build cursor in one.
  */
 export function statePath(root: string): string {
-  return join(sidecarRoot(root), 'STATE')
+  return join(controlDir(root), 'STATE')
 }
 
 /**
- * Where a build's artifacts and in-flight markers live: the `builds/<slug>/`
+ * Where a build's record lives: the `builds/<slug>/`
  * folder for the resolved build, else the flat sidecar root.
  *
  * `slug` is the value the verb already resolved via `resolveBuild`/`activeBuild`;
@@ -245,7 +358,7 @@ export function planCommitted(root: string, slug?: string | null): boolean {
  * signal the dashboard and the spike gates read to know "a spike is active".
  */
 export function spikePath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'SPIKE')
+  return join(markerDir(root, slug), 'SPIKE')
 }
 
 /**
@@ -253,7 +366,7 @@ export function spikePath(root: string, slug?: string | null): string {
  * touch, one per line, so the hooks read it with a grep and no markdown parsing.
  */
 export function seamPath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'SEAM')
+  return join(markerDir(root, slug), 'SEAM')
 }
 
 /**
@@ -270,7 +383,7 @@ export function clearSeam(root: string, slug?: string | null): void {
  * STEP: the number of the step in flight, a bare number in a flat file.
  */
 export function stepPath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'STEP')
+  return join(markerDir(root, slug), 'STEP')
 }
 
 /**
@@ -301,7 +414,7 @@ export function clearStep(root: string, slug?: string | null): void {
  * pause.
  */
 export function pausePath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'PAUSE')
+  return join(markerDir(root, slug), 'PAUSE')
 }
 
 /**
@@ -348,7 +461,7 @@ export function writePause(root: string, slug: string | null | undefined, stamp:
   try {
     const answered = stamp.kind === 'landed' && stamp.answered === true ? ' answered' : ''
     const plan = stamp.kind === 'pause' && stamp.plan !== undefined ? ` plan:${stamp.plan}` : ''
-    writeFileSync(pausePath(root, slug), `${stamp.kind === 'landed' ? 'landed ' : ''}${stamp.step}${answered}${plan}\n`)
+    writeControl(pausePath(root, slug), `${stamp.kind === 'landed' ? 'landed ' : ''}${stamp.step}${answered}${plan}\n`)
   } catch {
     // A read-only tree or a vanished build folder: the card still renders.
   }
@@ -375,7 +488,7 @@ export type PlanCardStamp = {
 export function writePlanCard(root: string, slug: string | null | undefined, stamp: PlanCardStamp): void {
   try {
     const read = stamp.detail === null || stamp.read === null ? '' : ` ${stamp.detail} ${stamp.read}`
-    writeFileSync(pausePath(root, slug), `plan ${stamp.plan}${read}\n`)
+    writeControl(pausePath(root, slug), `plan ${stamp.plan}${read}\n`)
   } catch {
     // A read-only tree or a vanished build folder: the card still renders.
   }
@@ -410,7 +523,7 @@ export function clearPause(root: string, slug?: string | null): void {
  * and a human turn has read it.
  */
 export function stopPath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'STOP')
+  return join(markerDir(root, slug), 'STOP')
 }
 
 /**
@@ -444,7 +557,7 @@ export function readStop(root: string, slug?: string | null): StopStamp | null {
  */
 export function writeStop(root: string, slug: string | null | undefined, stamp: StopStamp): void {
   try {
-    writeFileSync(stopPath(root, slug), `${stamp.range} ${stamp.turn ?? '-'}\n`)
+    writeControl(stopPath(root, slug), `${stamp.range} ${stamp.turn ?? '-'}\n`)
   } catch {
     // A read-only tree or a vanished build folder: the card still renders.
   }
@@ -537,7 +650,7 @@ export function nextSpikeReportPath(root: string, slug: string | null, spikeSlug
  * checkpoints (`clearHandoff`).
  */
 export function handoffPath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'handoff.json')
+  return join(markerDir(root, slug), 'handoff.json')
 }
 
 /**
@@ -755,7 +868,8 @@ function patchStepStat(
 }
 
 /**
- * A session exists iff STATE exists.
+ * A session exists iff STATE exists, at `.state/STATE` or, in a sidecar the
+ * first verb has not moved yet, at the old flat path.
  *
  * Deleting STATE (at finish) is what flips the repo back to "no session": the
  * file is the single source of truth for "is there a session". `start` calls
@@ -763,7 +877,7 @@ function patchStepStat(
  * signal; STATE's content is a separate axis (the cursor).
  */
 export function hasSession(root: string): boolean {
-  return existsSync(statePath(root))
+  return existsSync(statePath(root)) || existsSync(join(sidecarRoot(root), 'STATE'))
 }
 
 /**
@@ -791,7 +905,7 @@ export function setActiveBuild(root: string, slug: string): void {
  * Write STATE's content: empty for no build, else the slug plus newline.
  */
 function writeCursor(root: string, slug: string | null): void {
-  writeFileSync(statePath(root), slug === null ? '' : `${slug}\n`)
+  writeControl(statePath(root), slug === null ? '' : `${slug}\n`)
 }
 
 /**
@@ -805,7 +919,7 @@ export function inSpike(root: string, slug?: string | null): boolean {
  * Drop the SPIKE marker: existence is the whole signal.
  */
 export function markSpike(root: string, slug?: string | null): void {
-  writeFileSync(spikePath(root, slug), 'active\n')
+  writeControl(spikePath(root, slug), 'active\n')
 }
 
 /**
@@ -815,8 +929,8 @@ export function clearSpike(root: string, slug?: string | null): void {
   rmSync(spikePath(root, slug), { force: true })
 }
 
-// --- The turn ledger: the checkpoint latch's inputs. `.plumbbob/TURN` is a count
-// of human prompts the model never writes, with a one-turn `.plumbbob/GRANT`
+// --- The turn ledger: the checkpoint latch's inputs. `.state/TURN` is a count
+// of human prompts the model never writes, with a one-turn `.state/GRANT`
 // beside it: both flat, per-worktree control (never per-build, never committed).
 // `plumbbob turn` (the UserPromptSubmit hook) ticks TURN once per human prompt
 // and rewrites GRANT from the literal prompt; the checkpoint latch reads them to
@@ -831,14 +945,14 @@ export function clearSpike(root: string, slug?: string | null): void {
  * TURN: the human-turn count the UserPromptSubmit hook maintains.
  */
 export function turnPath(root: string): string {
-  return join(sidecarRoot(root), 'TURN')
+  return join(controlDir(root), 'TURN')
 }
 
 /**
  * GRANT: the one-turn self-approval minted from the human's literal prompt.
  */
 export function grantPath(root: string): string {
-  return join(sidecarRoot(root), 'GRANT')
+  return join(controlDir(root), 'GRANT')
 }
 
 /**
@@ -854,7 +968,7 @@ export function setGrant(root: string, grant: string | null): void {
   if (grant === null) {
     rmSync(grantPath(root), { force: true })
   } else {
-    writeFileSync(grantPath(root), `${grant}\n`)
+    writeControl(grantPath(root), `${grant}\n`)
   }
 }
 
@@ -864,7 +978,7 @@ export function setGrant(root: string, grant: string | null): void {
  * run landed it. The latch never reads it.
  */
 export function runPath(root: string): string {
-  return join(sidecarRoot(root), 'RUN')
+  return join(controlDir(root), 'RUN')
 }
 
 /**
@@ -889,7 +1003,7 @@ export function setRun(root: string, item: number | null): void {
   if (item === null) {
     rmSync(runPath(root), { force: true })
   } else {
-    writeFileSync(runPath(root), `${item}\n`)
+    writeControl(runPath(root), `${item}\n`)
   }
 }
 
@@ -901,7 +1015,7 @@ export type TypedSkill = 'build' | 'run'
  * this turn, as the turn hook read it from the prompt.
  */
 function invokedPath(root: string): string {
-  return join(sidecarRoot(root), 'INVOKED')
+  return join(controlDir(root), 'INVOKED')
 }
 
 /**
@@ -917,7 +1031,7 @@ export function noteInvoked(root: string, typed: { readonly skill: TypedSkill; r
     if (typed === null) {
       rmSync(invokedPath(root), { force: true })
     } else {
-      writeFileSync(invokedPath(root), `${turn} ${typed.skill}\n${typed.args}\n`)
+      writeControl(invokedPath(root), `${turn} ${typed.skill}\n${typed.args}\n`)
     }
   } catch {
     // A read-only tree: status falls back to the plan's own suggestion.
@@ -944,7 +1058,7 @@ export function readInvoked(root: string, skill: TypedSkill): string | null {
  * PROMPT: the id of the last prompt the turn hook saw, typed or not.
  */
 export function promptPath(root: string): string {
-  return join(sidecarRoot(root), 'PROMPT')
+  return join(controlDir(root), 'PROMPT')
 }
 
 /**
@@ -972,7 +1086,7 @@ export function notePrompt(root: string, id: string | null): void {
   if (id === null) {
     rmSync(promptPath(root), { force: true })
   } else {
-    writeFileSync(promptPath(root), `${id}\n`)
+    writeControl(promptPath(root), `${id}\n`)
   }
 }
 
@@ -985,7 +1099,7 @@ export function notePrompt(root: string, id: string | null): void {
  * intervened across the entry→checkpoint span.
  */
 export function tickPath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'TICK')
+  return join(markerDir(root, slug), 'TICK')
 }
 
 /**
@@ -997,7 +1111,7 @@ export function tickPath(root: string, slug?: string | null): string {
 export function stampTick(root: string, slug?: string | null): void {
   const turn = readTurn(root)
   if (turn === null) return
-  writeFileSync(tickPath(root, slug), `${turn}\n`)
+  writeControl(tickPath(root, slug), `${turn}\n`)
 }
 
 /**
@@ -1010,7 +1124,7 @@ export function clearTick(root: string, slug?: string | null): void {
   rmSync(tickPath(root, slug), { force: true })
 }
 
-// --- The plan mark: `builds/<slug>/MARK`, the plan as the CLI last knew it to
+// --- The plan mark: `.state/builds/<slug>/MARK`, the plan as the CLI last knew it to
 // be sanctioned. A snapshot of intent.md's text under the TURN it was taken in
 // and the step whose entry settled it, so a later read can say whether the
 // plan changed since, show the change, and tell whether a human turn stood
@@ -1024,7 +1138,7 @@ export function clearTick(root: string, slug?: string | null): void {
  * MARK: the plan as the CLI last knew it sanctioned, beside TICK.
  */
 export function markPath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'MARK')
+  return join(markerDir(root, slug), 'MARK')
 }
 
 /**
@@ -1073,7 +1187,7 @@ export function readMark(root: string, slug?: string | null): PlanMark | null {
 export function writeMark(root: string, slug: string | null | undefined, mark: PlanMark): void {
   try {
     const seen = mark.seen === undefined ? '' : `seen ${mark.seen}\n`
-    writeFileSync(markPath(root, slug), `turn ${mark.turn ?? '-'}\nstep ${mark.step ?? '-'}\n${seen}\n${mark.text}`)
+    writeControl(markPath(root, slug), `turn ${mark.turn ?? '-'}\nstep ${mark.step ?? '-'}\n${seen}\n${mark.text}`)
   } catch {
     // A read-only tree or a vanished build folder: the verb goes on.
   }
@@ -1087,7 +1201,7 @@ export function clearMark(root: string, slug?: string | null): void {
   rmSync(markPath(root, slug), { force: true })
 }
 
-// --- The run's plan base: `builds/<slug>/BASE`, the plan as it stood when the
+// --- The run's plan base: `.state/builds/<slug>/BASE`, the plan as it stood when the
 // human typed a grant that allows plan edits (`--plan-edits`). Its presence
 // under the turn it names is the allowance; its snapshot is what the next
 // card measures the run's edits against. In-flight control like MARK:
@@ -1098,7 +1212,7 @@ export function clearMark(root: string, slug?: string | null): void {
  * BASE: the plan as it stood when a grant allowing plan edits was typed.
  */
 export function basePath(root: string, slug?: string | null): string {
-  return join(artifactDir(root, slug), 'BASE')
+  return join(markerDir(root, slug), 'BASE')
 }
 
 /**
@@ -1156,7 +1270,7 @@ export function writeBase(root: string, slug: string | null | undefined, base: P
     const steps = base.steps.length === 0 ? '-' : base.steps.join(',')
     const frozen = base.after === undefined ? '-' : String(base.text.length)
     const head = `turn ${base.turn}\nsteps ${steps}\ncli ${base.cli ? 'yes' : 'no'}\nshown ${base.shown ? 'yes' : 'no'}\nfrozen ${frozen}\n\n`
-    writeFileSync(basePath(root, slug), `${head}${base.text}${base.after ?? ''}`)
+    writeControl(basePath(root, slug), `${head}${base.text}${base.after ?? ''}`)
   } catch {
     // A read-only tree or a vanished build folder: the run stays strict.
   }
@@ -1187,7 +1301,7 @@ export const TURN_HOOK_ENV = 'PLUMBBOB_TURN_HOOK'
 export function seedTurn(root: string): void {
   if (process.env[TURN_HOOK_ENV] !== '1' || readTurn(root) !== null) return
   try {
-    writeFileSync(turnPath(root), '0\n')
+    writeControl(turnPath(root), '0\n')
   } catch {
     // A read-only tree: the ledger stays dormant, as on a host with no hook.
   }
@@ -1208,7 +1322,7 @@ export function readTurn(root: string): number | null {
   }
 }
 
-// --- The relay record: `.plumbbob/RELAY`, the ending the CLI printed last, so a
+// --- The relay record: `.state/RELAY`, the ending the CLI printed last, so a
 // Stop hook can check that the turn closed on it. The verb that prints an
 // ending records it here: it knows what it printed, where a hook scraping
 // stdout would have to guess which command ran. Flat like TURN, because the
@@ -1282,10 +1396,10 @@ export type Owed = { readonly range: number; readonly count: number; readonly st
 export type RelayRecord = Relay & { readonly turn: number; readonly held?: number }
 
 /**
- * RELAY: the ending the CLI printed last, at the flat sidecar root.
+ * RELAY: the ending the CLI printed last, at the top of `.state/`.
  */
 export function relayPath(root: string): string {
-  return join(sidecarRoot(root), 'RELAY')
+  return join(controlDir(root), 'RELAY')
 }
 
 /**
@@ -1304,7 +1418,7 @@ export function writeRelay(root: string, relay: Relay): void {
   // reprints, or a turn whose retry missed again would be held a second time.
   const held = readRelay(root)?.held === turn ? { held: turn } : {}
   try {
-    writeFileSync(relayPath(root), formatRelay({ ...relay, turn, ...held }))
+    writeControl(relayPath(root), formatRelay({ ...relay, turn, ...held }))
   } catch {
     // A read-only tree or a directory in the way: the ending already printed.
   }
@@ -1330,7 +1444,7 @@ export function clearRelay(root: string): void {
  */
 export function holdRelay(root: string, record: RelayRecord): boolean {
   try {
-    writeFileSync(relayPath(root), formatRelay({ ...record, held: record.turn }))
+    writeControl(relayPath(root), formatRelay({ ...record, held: record.turn }))
     return true
   } catch {
     return false
@@ -1397,7 +1511,8 @@ function count(field: string | undefined): number | null {
 
 /**
  * Walk up from `cwd` to the nearest ancestor with an active session (a
- * `.plumbbob/STATE` file), or null when there is none.
+ * STATE file, at the new path or the old), or null when there is none. The
+ * root it finds has its sidecar moved to the current layout before it returns.
  *
  * The turn hook runs on every human prompt in every repo; this is the cheap,
  * git-free probe that keeps it a silent no-op outside a live plumbbob session:
@@ -1407,11 +1522,21 @@ export function findSessionRoot(cwd: string): string | null {
   let dir = cwd
   let parent = dirname(dir)
   while (dir !== parent) {
-    if (hasSession(dir)) return dir
+    if (hasSession(dir)) return settled(dir)
     dir = parent
     parent = dirname(dir)
   }
-  return hasSession(dir) ? dir : null
+  return hasSession(dir) ? settled(dir) : null
+}
+
+/**
+ * A session root with its sidecar moved to the current layout: the turn hook,
+ * the relay check and the ACP proxy find their root here rather than through
+ * git, so this is where their move runs.
+ */
+function settled(root: string): string {
+  migrateLayout(root)
+  return root
 }
 
 /**
@@ -1448,6 +1573,10 @@ function addExcludes(root: string, patterns: ReadonlyArray<string>): ReadonlyArr
  * added here is one the writer and the reader both learn at once.
  */
 const CONTROL_EXCLUDES: ReadonlyArray<string> = [
+  // The machine's folder: every control file only the CLI and the hooks touch.
+  // The flat names below it are the layout before it, kept so a file an older
+  // plumbbob writes there still never rides a commit.
+  `${DIRNAME}/${CONTROL_DIRNAME}/`,
   `${DIRNAME}/STATE`,
   `${DIRNAME}/settings.local.json`,
   // The turn ledger and its one-turn grant: per-worktree control the model

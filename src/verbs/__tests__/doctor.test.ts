@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { doctor, inspectLegacy, migrateSidecar } from '../doctor.ts'
 import type { GateEnv } from '../doctor.ts'
-import { activeBuild, buildDir, excludeControl, intentPath, turnPath } from '../../lib/sidecar.ts'
+import { activeBuild, buildDir, excludeControl, intentPath, stepPath, turnPath, writeControl } from '../../lib/sidecar.ts'
 import { setLocalSetting, settingsPath } from '../../lib/settings.ts'
 import { gitPath, headSha } from '../../lib/git.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
@@ -395,6 +395,11 @@ describe('doctor — the verb', () => {
     expect(stdout).toContain('migrated')
     expect(existsSync(intentPath(dir, 'my-legacy-build'))).toBe(true)
     expect(existsSync(join(dir, '.plumbbob', 'archive'))).toBe(false)
+    // The step in flight follows its build into the marker folder under .state/.
+    expect(readFileSync(stepPath(dir, 'my-legacy-build'), 'utf8')).toBe('1\n')
+    expect(existsSync(join(dir, '.plumbbob', 'STEP'))).toBe(false)
+    expect(existsSync(join(dir, '.plumbbob', 'STATE'))).toBe(false)
+    expect(activeBuild(dir)).toBe('my-legacy-build')
   })
 
   it('says nothing about the sidecar when the repo is not legacy', async () => {
@@ -975,7 +980,7 @@ describe('doctor — repo setup — D126 (setup-before-start)', () => {
     expect(stdout).toContain(
       '\n\nplumbbob doctor — repo setup\n' +
         '  ○ repo: no .plumbbob/ folder yet\n' +
-        '  ○ repo: 21 control files not ignored by git (.plumbbob/STATE, .plumbbob/settings.local.json, and 19 others)\n' +
+        '  ○ repo: 22 control files not ignored by git (.plumbbob/.state/, .plumbbob/STATE, and 20 others)\n' +
         '      → plumbbob setup (or /plumbbob:setup) adds what is missing; a setup by hand works too\n',
     )
     expect(stdout).not.toContain('✓ repo')
@@ -1060,7 +1065,7 @@ describe('doctor — approval latch — D64 (approval-latch)', () => {
     const home = makeTempDir()
     seedMarketplace(home, ['plumbbob@robmclarty'])
     const dir = overrideRepo()
-    writeFileSync(turnPath(dir), '42\n') // the UserPromptSubmit hook has ticked
+    writeControl(turnPath(dir), '42\n') // the UserPromptSubmit hook has ticked
     const { code, stdout } = await doctorWithHome(home, dir)
     expect(code).toBe(0)
     expect(stdout).toContain('plumbbob doctor — approval latch — D64 (approval-latch)')
@@ -1083,7 +1088,7 @@ describe('doctor — approval latch — D64 (approval-latch)', () => {
     const home = makeTempDir()
     seedMarketplace(home, ['plumbbob@robmclarty'])
     const dir = overrideRepo()
-    writeFileSync(turnPath(dir), 'not a number\n')
+    writeControl(turnPath(dir), 'not a number\n')
     const { code, stdout } = await doctorWithHome(home, dir)
     expect(code).toBe(0)
     expect(stdout).toContain('○ latch: dormant')

@@ -11,8 +11,7 @@
 // straight onto checkride's run flags. Only this verb takes them: the
 // checkpoint gate is always full-fat.
 
-import { findRepoRoot } from '../lib/git.ts'
-import { hasSession } from '../lib/sidecar.ts'
+import { findRoot, hasSession } from '../lib/sidecar.ts'
 import { runCheck } from '../lib/check.ts'
 import type { CheckFlags } from '../lib/check.ts'
 
@@ -23,7 +22,7 @@ import type { CheckFlags } from '../lib/check.ts'
  * caller can branch on green (0), red (1), or a broken gate (2) directly.
  */
 export async function check(cwd: string, args: ReadonlyArray<string> = []): Promise<number> {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write('plumbbob: no active session. Run `plumbbob start "<title>"` first.\n')
     return 1

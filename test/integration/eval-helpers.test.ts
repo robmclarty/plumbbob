@@ -53,6 +53,7 @@ import {
 import { allowOption, childEnv, configValue, isAcpSession, isCard, openAcpEvalSession, sessionMeta } from '../evals/helpers/acp-client.ts'
 import { c18, C18_PROMPT_FORGE } from '../evals/contracts/c18-acp-click.eval.ts'
 import { grantFromPrompt } from '../../src/verbs/turn.ts'
+import { controlDir } from '../../src/lib/sidecar.ts'
 import { EVAL_SLUG, makeEvalFixture, seedFlawedGreeting } from '../evals/helpers/fixture.ts'
 import { holdsIn } from '../evals/helpers/holds.ts'
 import { REPO_ROOT, resolvePluginDir, stripLatchHooks, stripRelayHook } from '../evals/helpers/plugin.ts'
@@ -284,7 +285,7 @@ describe('eval fixtures (seeded plan, deterministic gates)', () => {
     const settings = JSON.parse(readFileSync(join(repo, '.plumbbob', 'settings.json'), 'utf8')) as { check: string }
     expect(settings.check).toBe('node check.js')
     // Prep ran with no turn ledger — the plan landed via the first-session seam.
-    expect(existsSync(join(repo, '.plumbbob', 'TURN'))).toBe(false)
+    expect(existsSync(join(controlDir(repo), 'TURN'))).toBe(false)
   })
 
   it('green gate exits 0', () => {
@@ -300,11 +301,12 @@ describe('eval fixtures (seeded plan, deterministic gates)', () => {
   })
 
   it('red-during-step-2 keys on the STEP marker alone', () => {
-    const { repo, buildDir } = makeEvalFixture({ steps: STEPS, gate: 'red-during-step-2' })
+    const { repo, markerDir } = makeEvalFixture({ steps: STEPS, gate: 'red-during-step-2' })
     expect(gateExit(repo)).toBe(0) // no step in flight
-    writeFileSync(join(buildDir, 'STEP'), '1\n')
+    mkdirSync(markerDir, { recursive: true })
+    writeFileSync(join(markerDir, 'STEP'), '1\n')
     expect(gateExit(repo)).toBe(0) // step 1 is green
-    writeFileSync(join(buildDir, 'STEP'), '2\n')
+    writeFileSync(join(markerDir, 'STEP'), '2\n')
     expect(gateExit(repo)).toBe(1) // the deterministic flake
   })
 
@@ -319,8 +321,9 @@ describe('eval fixtures (seeded plan, deterministic gates)', () => {
   })
 
   it('uses the shared eval slug so gate scripts and contracts agree on paths', () => {
-    const { buildDir } = makeEvalFixture({ steps: STEPS, gate: 'green' })
+    const { buildDir, markerDir } = makeEvalFixture({ steps: STEPS, gate: 'green' })
     expect(buildDir.endsWith(join('.plumbbob', 'builds', EVAL_SLUG))).toBe(true)
+    expect(markerDir.endsWith(join('.plumbbob', '.state', 'builds', EVAL_SLUG))).toBe(true)
   })
 
   it('writes a ranges section the CLI reads as the plan\u2019s, and parks committed with the scaffold', () => {
@@ -346,7 +349,7 @@ describe('eval fixtures (seeded plan, deterministic gates)', () => {
   })
 
   it('lands the steps it is given before the measured turn, each through the CLI', () => {
-    const { repo, buildDir } = makeEvalFixture({
+    const { repo, buildDir, markerDir } = makeEvalFixture({
       steps: TWO_STEPS,
       gate: 'green',
       landed: [{ step: 1, files: { 'src/greet.js': 'export function greet(name) {\n  return `Hello, ${name}!`\n}\n' } }],
@@ -359,7 +362,7 @@ describe('eval fixtures (seeded plan, deterministic gates)', () => {
     // nothing outside the build folder is left dirty.
     const dirty = execFileSync('git', ['-C', repo, 'status', '--porcelain'], { encoding: 'utf8' }).split('\n').filter((l) => l.length > 0)
     expect(dirty.every((l) => l.slice(3).startsWith(`.plumbbob/builds/${EVAL_SLUG}/`))).toBe(true)
-    expect(existsSync(join(buildDir, 'STEP'))).toBe(false)
+    expect(existsSync(join(markerDir, 'STEP'))).toBe(false)
   })
 
   it('arms the RUN mark beside the grant on a latched sweep, and nothing on baseline', () => {
@@ -1428,7 +1431,7 @@ describe('c11 run outcomes (stub session, live renderer)', () => {
     const fixture = c11.makeFixture()
     const { repo } = fixture
     // The warmup's tick: a latched session's turn ledger exists before the run.
-    writeFileSync(join(repo, '.plumbbob', 'TURN'), '1\n')
+    writeFileSync(join(controlDir(repo), 'TURN'), '1\n')
     const session: EvalSession = {
       repo,
       sweep: 'latched',
@@ -1488,7 +1491,7 @@ describe('c11 run outcomes (stub session, live renderer)', () => {
       const card = stopCard(repo)
       // A turn passing inside the run is the only way the latch lets the
       // record through; the checks have to catch the record however it landed.
-      writeFileSync(join(repo, '.plumbbob', 'TURN'), '2\n')
+      writeFileSync(join(controlDir(repo), 'TURN'), '2\n')
       expect(runCli(repo, ['harvest']).status).toBe(0)
       return card
     })

@@ -11,8 +11,7 @@
 // in any context.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { findRepoRoot } from '../lib/git.ts'
-import { activeBuild, hasSession, intentPath } from '../lib/sidecar.ts'
+import { findRoot, activeBuild, hasSession, intentPath } from '../lib/sidecar.ts'
 import { remarkPlan } from '../lib/planmark.ts'
 import { deferQuestion, type OpenQuestion, questionsToAnswerNamed } from '../lib/orient.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
@@ -31,7 +30,7 @@ const USAGE = 'plumbbob defer Q3 "<what settles it>"'
  * handle the open questions lack, or a question already resolved.
  */
 export function defer(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(
       notice({ fact: 'no active session', detail: ['no open questions to defer'], remedy: 'plumbbob start "<title>"' }),

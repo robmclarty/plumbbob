@@ -7,7 +7,7 @@ import { revert } from '../revert.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
 import { settingsPath } from '../../lib/settings.ts'
 import { start } from '../start.ts'
-import { bumpStepStat, checkpointsPath, grantPath, hasSession, intentPath, reportPath, sidecarRoot, stampStepStat, tickPath } from '../../lib/sidecar.ts'
+import { bumpStepStat, checkpointsPath, grantPath, hasSession, intentPath, reportPath, sidecarRoot, stampStepStat, tickPath, writeControl, statePath } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 import { cleanupFixtures, makeFixtureRepo, runCli } from '../../../test/helpers/fixture-repo.ts'
@@ -62,7 +62,7 @@ describe('finish', () => {
     // Cursor and session share the STATE file, so one delete both closes the session
     // and clears the cursor: there is no separate settings.local.json write to undo.
     expect(hasSession(dir)).toBe(false)
-    expect(existsSync(join(sidecarRoot(dir), 'STATE'))).toBe(false)
+    expect(existsSync(statePath(dir))).toBe(false)
     expect(execFileSync('git', ['-C', dir, 'status', '--porcelain'], { encoding: 'utf8' }).trim()).toBe('')
   })
 
@@ -71,8 +71,8 @@ describe('finish', () => {
     await captureIoAsync(() => start(dir, ['Latch state gone', '--slug', 'latch-state-gone']))
     // The session's last tick minted a grant and a build stamped its entry; neither
     // may survive into the next session.
-    writeFileSync(grantPath(dir), 'auto\n')
-    writeFileSync(tickPath(dir, 'latch-state-gone'), '4\n')
+    writeControl(grantPath(dir), 'auto\n')
+    writeControl(tickPath(dir, 'latch-state-gone'), '4\n')
     captureIo(() => finish(dir))
     expect(existsSync(grantPath(dir))).toBe(false)
     expect(existsSync(tickPath(dir, 'latch-state-gone'))).toBe(false)
@@ -156,7 +156,7 @@ describe('finish (subprocess) — --body on a socket stdin', () => {
     expect(stderr).toContain('--body refuses')
     expect(stderr).toContain("<<'BODY'")
     // The session never closed: STATE (the session sentinel finish clears last) is still there.
-    expect(existsSync(join(sidecarRoot(dir), 'STATE'))).toBe(true)
+    expect(existsSync(statePath(dir))).toBe(true)
   })
 })
 

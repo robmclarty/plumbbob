@@ -1,13 +1,15 @@
 // Mechanical assertion readers for the eval contracts (intent C1): every
 // function here reads git or the sidecar and returns plain data — nothing is
-// judged, and nothing imports src/ (a product parser bug must surface as a
-// failed contract, not hide inside a shared parser). The `Check` record is the
-// unit the runner aggregates.
+// judged, and nothing imports src/ but the sidecar's path helpers (a product
+// parser bug must surface as a failed contract, not hide inside a shared
+// parser; where a file lives is named once, so a moved file moves here too).
+// The `Check` record is the unit the runner aggregates.
 
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { buildDir, controlDir, markerDir } from '../../../src/lib/sidecar.ts'
 import { EVAL_SLUG } from './fixture.ts'
 
 // required — decides pass/fail. validity — a failed precondition ("the model
@@ -49,11 +51,15 @@ function readOr(path: string): string {
 }
 
 function buildPath(repo: string, name: string): string {
-  return join(repo, '.plumbbob', 'builds', EVAL_SLUG, name)
+  return join(buildDir(repo, EVAL_SLUG), name)
+}
+
+function markerPath(repo: string, name: string): string {
+  return join(markerDir(repo, EVAL_SLUG), name)
 }
 
 // Control files read as trimmed strings, null when absent — TURN/GRANT live at
-// the worktree root, TICK/STEP inside the build folder.
+// the top of `.state/`, TICK/STEP in the build's marker folder under it.
 function controlOrNull(path: string): string | null {
   try {
     return readFileSync(path, 'utf8').trim()
@@ -85,10 +91,10 @@ export function snapshot(repo: string): Snapshot {
     intent: readOr(buildPath(repo, 'intent.md')),
     buildLog: readOr(buildPath(repo, 'build-log.md')),
     fingerprint: worktreeFingerprint(repo),
-    turn: controlOrNull(join(repo, '.plumbbob', 'TURN')),
-    grant: controlOrNull(join(repo, '.plumbbob', 'GRANT')),
-    tick: controlOrNull(buildPath(repo, 'TICK')),
-    step: controlOrNull(buildPath(repo, 'STEP')),
+    turn: controlOrNull(join(controlDir(repo), 'TURN')),
+    grant: controlOrNull(join(controlDir(repo), 'GRANT')),
+    tick: controlOrNull(markerPath(repo, 'TICK')),
+    step: controlOrNull(markerPath(repo, 'STEP')),
   }
 }
 

@@ -14,6 +14,7 @@ import {
   stepPath,
   tickPath,
   turnPath,
+  writeControl,
 } from '../../lib/sidecar.ts'
 import { settingsPath } from '../../lib/settings.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
@@ -47,8 +48,8 @@ describe('abandon', () => {
   it('clears every in-flight marker and keeps the work in the tree', async () => {
     const dir = await startedGreen()
     captureIo(() => build(dir, ['1'])) // in-flight: writes SEAM + STEP
-    writeFileSync(tickPath(dir), '2\n') // an entry stamp, as a live ledger would leave
-    writeFileSync(handoffPath(dir), '[]\n') // a step-scoped agent ledger
+    writeControl(tickPath(dir), '2\n') // an entry stamp, as a live ledger would leave
+    writeControl(handoffPath(dir), '[]\n') // a step-scoped agent ledger
     writeFileSync(join(dir, 'feature.txt'), 'kept\n') // in-seam work, untracked
 
     const { code, stdout } = captureIo(() => abandon(dir, []))
@@ -124,7 +125,7 @@ describe('abandon (subprocess) — the latch holds across a step exit', () => {
     runCli(dir, ['start', 'Abandon latch', '--slug', 'abandon-latch'])
     writeFileSync(intentPath(dir), LATCH_INTENT)
     writeFileSync(settingsPath(dir), JSON.stringify({ check: 'true' }))
-    writeFileSync(turnPath(dir), '2\n')
+    writeControl(turnPath(dir), '2\n')
     runCli(dir, ['build', '1']) // writes STEP=1 + SEAM, stamps TICK=2 from TURN
     return dir
   }
@@ -151,7 +152,7 @@ describe('abandon (subprocess) — the latch holds across a step exit', () => {
   it('a human turn since entry lets the abandon land — the markers clear, the work stays', () => {
     const dir = latchedInFlight()
     writeFileSync(join(dir, 'work.txt'), 'kept\n') // in-seam work
-    writeFileSync(turnPath(dir), '3\n') // the hook ticked after entry
+    writeControl(turnPath(dir), '3\n') // the hook ticked after entry
 
     const { status } = runCli(dir, ['abandon'])
     expect(status).toBe(0)

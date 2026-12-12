@@ -16,7 +16,7 @@ import { start } from '../start.ts'
 import { askAtis } from '../../lib/check.ts'
 import { parseStoredReach, serializeReach } from '../../lib/reach.ts'
 import { atisVersion, reachJsonPath, readReach, refreshReach } from '../../lib/reachfile.ts'
-import { detailPath, intentPath, readStats, seamPath, stepPath } from '../../lib/sidecar.ts'
+import { detailPath, intentPath, readStats, seamPath, stepPath, writeControl } from '../../lib/sidecar.ts'
 import { settingsPath } from '../../lib/settings.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
@@ -273,7 +273,7 @@ describe('the pause splits the diff once a reach is stored', () => {
 
   it('falls back to the seam row when the stored answer was asked for another seam', async () => {
     const dir = await paused(['src/a.ts', 'src/server.ts'])
-    writeFileSync(seamPath(dir), 'src/a.ts\n') // the seam in flight is no longer what atis was asked
+    writeControl(seamPath(dir), 'src/a.ts\n') // the seam in flight is no longer what atis was asked
     const { stdout } = captureIo(() => handoff(dir, []))
     expect(stdout).not.toContain('\nplumb        ')
     expect(stdout).toContain('\nseam         strayed: 1 path outside the seam\n             → src/server.ts\n')
@@ -303,8 +303,8 @@ describe('the pause splits the diff once a reach is stored', () => {
 describe('with no reach stored, the pause is byte for byte what it was', () => {
   it('renders the same card whether or not an atis is on PATH', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '1\n')
-    writeFileSync(seamPath(dir), 'src/a.ts\nsrc/lib/\n')
+    writeControl(stepPath(dir), '1\n')
+    writeControl(seamPath(dir), 'src/a.ts\nsrc/lib/\n')
     work(dir, 'src/a.ts')
     work(dir, 'src/routes/admin.ts')
     writeFileSync(detailPath(dir), DETAIL)
@@ -321,8 +321,8 @@ describe('with no reach stored, the pause is byte for byte what it was', () => {
 
   it('reads a reach.json that does not parse as no reach at all', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '1\n')
-    writeFileSync(seamPath(dir), 'src/a.ts\n')
+    writeControl(stepPath(dir), '1\n')
+    writeControl(seamPath(dir), 'src/a.ts\n')
     work(dir, 'src/a.ts')
     writeFileSync(detailPath(dir), DETAIL)
     const without = captureIo(() => handoff(dir, ['--full']))

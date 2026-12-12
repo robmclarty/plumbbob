@@ -17,6 +17,7 @@ import {
   stepPath,
   turnPath,
   writeRelay,
+  writeControl,
 } from '../../lib/sidecar.ts'
 import { ending, transition } from '../../lib/notice.ts'
 import { formatHelp } from '../../cli-core.ts'
@@ -64,11 +65,11 @@ async function paused(): Promise<string> {
   const dir = makeTempRepo()
   await captureIoAsync(() => start(dir, ['Relay test']))
   writeFileSync(intentPath(dir), INTENT)
-  writeFileSync(stepPath(dir), '2\n')
-  writeFileSync(seamPath(dir), 'README.md\n')
+  writeControl(stepPath(dir), '2\n')
+  writeControl(seamPath(dir), 'README.md\n')
   writeFileSync(join(dir, 'README.md'), '# fixture\nchanged\n')
   writeFileSync(detailPath(dir), DETAIL)
-  writeFileSync(turnPath(dir), '4\n')
+  writeControl(turnPath(dir), '4\n')
   return dir
 }
 
@@ -158,7 +159,7 @@ describe('relay — a decision ending has to close the turn', () => {
 
   it('names the step a verify pause was asked about in the command', async () => {
     const dir = await paused()
-    writeFileSync(stepPath(dir), '')
+    writeControl(stepPath(dir), '')
     printed(dir, ['2'])
     expect(held(relayCheck(dir, stop(dir, { last: 'Approve?' })))).toContain('Run `plumbbob handoff --full 2`')
   })
@@ -194,7 +195,7 @@ describe('relay — a decision ending has to close the turn', () => {
   it('lets an answer followed by the reminder end the turn', async () => {
     const dir = await paused()
     printed(dir)
-    writeFileSync(turnPath(dir), '5\n') // the human asked a question
+    writeControl(turnPath(dir), '5\n') // the human asked a question
     const reminder = printed(dir)
     expect(reminder).toBe('**Next Up**: Back to **Step 2** - Second\n\n')
     const last = `The limiter runs first because a miss has to count.\n\n${reminder}`
@@ -232,7 +233,7 @@ describe('relay — an orientation ending has to appear in the turn', () => {
     const path = transcript(dir, ['Landing it now.'])
     expect(held(relayCheck(dir, stop(dir, { last: 'Step 2 is in.', transcript: path })))).toBe(
       'plumbbob: the turn did not relay the block `plumbbob checkpoint` printed. ' +
-        'Paste that block whole, exactly as it printed (it is stored below the header in `.plumbbob/RELAY`).',
+        'Paste that block whole, exactly as it printed (it is stored below the header in `.plumbbob/.state/RELAY`).',
     )
   })
 
@@ -281,7 +282,7 @@ describe('relay — what it never judges', () => {
   it('ignores a RELAY from an earlier turn', async () => {
     const dir = await paused()
     printed(dir)
-    writeFileSync(turnPath(dir), '5\n') // a new human turn that printed nothing
+    writeControl(turnPath(dir), '5\n') // a new human turn that printed nothing
     expect(relayCheck(dir, stop(dir, { last: 'Sure, here is the answer.' }))).toBeNull()
   })
 
@@ -357,7 +358,7 @@ describe('relay — it holds a turn open once', () => {
     const dir = await paused()
     printed(dir)
     relayCheck(dir, stop(dir, { last: 'Approve?' }))
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     printed(dir, ['--full'])
     expect(readRelay(dir)?.held).toBeUndefined()
     expect(held(relayCheck(dir, stop(dir, { last: 'Approve?' })))).not.toBeNull()
@@ -444,7 +445,7 @@ describe('relay — the holds the 2026-10-17 A/B made, replayed — D19 (facts-e
     expect(verdict).not.toBeNull()
     const laundered = card.replace(verdict?.[0] ?? '', '| **Verdict** | ✗ Not standing (proof drifted) |')
     expect(held(relayCheck(dir, stop(dir, { last: laundered })))).not.toBeNull()
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     printed(dir, ['--full'])
     const respaced = card.replace(verdict?.[0] ?? '', `|**Verdict**|${verdict?.[1] ?? ''}|`)
     expect(held(relayCheck(dir, stop(dir, { last: respaced })))).toBeNull()
@@ -463,7 +464,7 @@ describe('relay — the holds the 2026-10-17 A/B made, replayed — D19 (facts-e
     writeRelay(dir, { tier: 'orientation', render: 'checkpoint', text })
     const path = transcript(dir, ['Landing it now.'])
     expect(held(relayCheck(dir, stop(dir, { last: text, transcript: path })))).toBeNull()
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     writeRelay(dir, { tier: 'orientation', render: 'checkpoint', text })
     const dropped = text.replace(/\| Stop \|.*\n/, '')
     expect(dropped).not.toContain('| Stop |')
@@ -475,7 +476,7 @@ describe('relay — the holds the 2026-10-17 A/B made, replayed — D19 (facts-e
     const block = recordBoundary(dir)
     const path = transcript(dir, ['Landing it now.'])
     expect(held(relayCheck(dir, stop(dir, { last: block.replace('Step 2 complete', 'Step 2 landed'), transcript: path })))).toBeNull()
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     recordBoundary(dir)
     expect(held(relayCheck(dir, stop(dir, { last: block.replace('● Plumb', '○ Out of plumb'), transcript: path })))).not.toBeNull()
   })
@@ -592,7 +593,7 @@ describe('relay — a run owes its stop card — D103 (stop-latched)', () => {
     const reminder = "**Next Up**: Back to Range 2 of 2's stop - review the parser\n\n"
     writeRelay(dir, { tier: 'decision', render: 'stop-reminder', command: 'plumbbob handoff --stop', text: reminder })
     expect(held(relayCheck(dir, stop(dir, { last: `It parses first.\n\n${reminder}` })))).toBeNull()
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     writeRelay(dir, { tier: 'decision', render: 'stop-reminder', command: 'plumbbob handoff --stop', text: reminder })
     expect(held(relayCheck(dir, stop(dir, { last: 'It parses first.' })))).toContain(
       'the stop reminder it printed. Run `plumbbob handoff --stop` and',
@@ -606,7 +607,7 @@ describe('relay — a reply above a tool call is held once — D121 (reply-after
   /** Step 2's reminder, printed in the reply's turn, after the card printed in an earlier one. */
   function reminderTurn(dir: string): string {
     printed(dir)
-    writeFileSync(turnPath(dir), '5\n') // the human asked a question
+    writeControl(turnPath(dir), '5\n') // the human asked a question
     return printed(dir)
   }
 

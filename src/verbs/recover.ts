@@ -18,9 +18,9 @@
 // deleting them is a gamble the human should take by hand.
 
 import { existsSync, readFileSync } from 'node:fs'
-import { findRepoRoot } from '../lib/git.ts'
 import { parseBuildOrder, parseBuildRanges, parseOrderedSteps, parseSteps, rangeStanding } from '../lib/orient.ts'
 import {
+  findRoot,
   activeBuild,
   clearHandoff,
   clearTick,
@@ -64,7 +64,7 @@ type Finding = {
  * "clean" from "you still have to look at this".
  */
 export function recover(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) {
     process.stderr.write('plumbbob: not a git repository — recover reads a repo\'s control plane.\n')
     return 1

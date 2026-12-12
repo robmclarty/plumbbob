@@ -28,6 +28,7 @@ import {
   stampStepStat,
   stepPath,
   turnPath,
+  writeControl,
 } from '../../lib/sidecar.ts'
 import { settingsPath } from '../../lib/settings.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
@@ -192,9 +193,9 @@ describe('generated markdown lints clean under a consumer-strict gate', () => {
         '',
       ].join('\n'),
     )
-    writeFileSync(turnPath(dir), '4\n')
+    writeControl(turnPath(dir), '4\n')
     expect(captureIo(() => handoff(dir, ['--stop'])).code).toBe(0)
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     expect(captureIo(() => harvest(dir, [])).code).toBe(0)
     const log = readFileSync(buildLogPath(dir), 'utf8')
     // With no title, the park's own text names it, linked to the list's heading, which the lint below resolves.
@@ -206,7 +207,7 @@ describe('generated markdown lints clean under a consumer-strict gate', () => {
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['Settle the detail', '--slug', 'settle-the-detail']))
     writeFileSync(intentPath(dir), '# Settle the detail\n\n## Steps\n\n1. [ ] First — **done when:** a works.\n   - seam: `src/a.ts`\n')
-    writeFileSync(stepPath(dir, 'settle-the-detail'), '1\n')
+    writeControl(stepPath(dir, 'settle-the-detail'), '1\n')
     // The shape a model produces when it skips the template's blank lines.
     writeFileSync(
       detailPath(dir),

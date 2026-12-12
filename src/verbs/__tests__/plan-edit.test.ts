@@ -32,6 +32,8 @@ import {
   stepPath,
   tickPath,
   turnPath,
+  writeControl,
+  controlDir,
 } from '../../lib/sidecar.ts'
 import { planEditHeldMessage, planEditMessage } from '../../lib/latch.ts'
 import { advisory } from '../../lib/notice.ts'
@@ -81,7 +83,7 @@ async function planned(): Promise<string> {
   await captureIoAsync(() => start(dir, ['Plan edit test', '--slug', 'plan-edit-test']))
   writeFileSync(intentPath(dir), INTENT)
   writeFileSync(settingsPath(dir), JSON.stringify({ check: 'true' }))
-  writeFileSync(turnPath(dir), '1\n')
+  writeControl(turnPath(dir), '1\n')
   const landed = await captureIoAsync(() => checkpoint(dir, ['--plan']))
   expect(landed.code).toBe(0)
   return dir
@@ -131,10 +133,11 @@ describe('the plan mark', () => {
     // A host with no turn hook yet: the mark has no turn to carry.
     expect(readMark(dir)).toEqual({ turn: null, step: null, text: scaffold })
     writeFileSync(intentPath(dir), INTENT)
-    writeFileSync(turnPath(dir), '1\n')
+    writeControl(turnPath(dir), '1\n')
     await captureIoAsync(() => checkpoint(dir, ['--plan']))
     expect(readMark(dir)).toEqual({ turn: 1, step: null, text: INTENT })
-    expect(git(dir, ['status', '--porcelain', '--ignored'])).toContain(`!! ${relative(dir, markPath(dir))}`)
+    expect(markPath(dir).startsWith(controlDir(dir))).toBe(true)
+    expect(git(dir, ['status', '--porcelain', '--ignored'])).toContain(`!! ${relative(dir, controlDir(dir))}/`)
     expect(git(dir, ['ls-files'])).not.toContain('MARK')
   })
 
@@ -164,7 +167,7 @@ describe('a mark taken before the host counted turns', () => {
     expect(readMark(dir)?.turn).toBeNull()
     writeFileSync(intentPath(dir), INTENT)
     writeFileSync(settingsPath(dir), JSON.stringify({ check: 'true' }))
-    writeFileSync(turnPath(dir), '4\n') // the hook arrives, with the mark still holding the scaffold
+    writeControl(turnPath(dir), '4\n') // the hook arrives, with the mark still holding the scaffold
     built(dir, 1)
     expect(readMark(dir)).toEqual({ turn: 4, step: 1, text: INTENT })
     expect(card(dir)).not.toContain('plan  ')
@@ -330,7 +333,7 @@ describe('a plan edited between steps', () => {
 
   it('is not laundered by abandoning the step and entering it again under the grant', async () => {
     const dir = await planned()
-    writeFileSync(grantPath(dir), 'auto\n')
+    writeControl(grantPath(dir), 'auto\n')
     built(dir, 1)
     appendFileSync(intentPath(dir), EDIT)
     expect(captureIo(() => abandon(dir, [])).code).toBe(0)
@@ -344,7 +347,7 @@ describe('a plan edited between steps', () => {
 describe('a granted checkpoint over an edited plan', () => {
   it('refuses in the latch\'s voice and records nothing', async () => {
     const dir = await planned()
-    writeFileSync(grantPath(dir), 'auto\n') // the human typed /plumbbob:build --auto
+    writeControl(grantPath(dir), 'auto\n') // the human typed /plumbbob:build --auto
     built(dir, 1)
     appendFileSync(intentPath(dir), EDIT)
     const head = git(dir, ['rev-parse', 'HEAD'])
@@ -368,20 +371,20 @@ describe('a granted checkpoint over an edited plan', () => {
 
   it('refuses under a typed range the same way, and lands the same step when the plan is as approved', async () => {
     const edited = await planned()
-    writeFileSync(grantPath(edited), 'steps 1-2\n')
+    writeControl(grantPath(edited), 'steps 1-2\n')
     built(edited, 1)
     appendFileSync(intentPath(edited), EDIT)
     expect((await captureIoAsync(() => checkpoint(edited, ['1']))).stderr).toBe(planEditMessage(1, 2, 0))
 
     const clean = await planned()
-    writeFileSync(grantPath(clean), 'steps 1-2\n')
+    writeControl(grantPath(clean), 'steps 1-2\n')
     built(clean, 1)
     expect((await captureIoAsync(() => checkpoint(clean, ['1']))).code).toBe(0)
   })
 
   it('refuses a step that carried an edit in from between two steps of the run', async () => {
     const dir = await planned()
-    writeFileSync(grantPath(dir), 'auto\n')
+    writeControl(grantPath(dir), 'auto\n')
     built(dir, 1)
     expect((await captureIoAsync(() => checkpoint(dir, ['1']))).code).toBe(0)
     appendFileSync(intentPath(dir), EDIT)
@@ -393,7 +396,7 @@ describe('a granted checkpoint over an edited plan', () => {
 
   it('lands once the human has replied, and the Log, the boundary and the stats keep the edit', async () => {
     const dir = await planned()
-    writeFileSync(grantPath(dir), 'auto\n')
+    writeControl(grantPath(dir), 'auto\n')
     built(dir, 1)
     appendFileSync(intentPath(dir), EDIT)
     expect((await captureIoAsync(() => checkpoint(dir, ['1']))).code).toBe(1)
@@ -637,7 +640,7 @@ async function plannedWith(intent: string): Promise<string> {
   await captureIoAsync(() => start(dir, ['Plan edit test', '--slug', 'plan-edit-test']))
   writeFileSync(intentPath(dir), intent)
   writeFileSync(settingsPath(dir), JSON.stringify({ check: 'true' }))
-  writeFileSync(turnPath(dir), '1\n')
+  writeControl(turnPath(dir), '1\n')
   expect((await captureIoAsync(() => checkpoint(dir, ['--plan']))).code).toBe(0)
   return dir
 }
@@ -669,7 +672,7 @@ describe('a grant typed with --plan-edits — D163 (plan-edits-grant)', () => {
     expect(existsSync(basePath(dir))).toBe(false)
     expect(applyTurn(dir, JSON.stringify({ prompt: '<task-notification>/plumbbob:build 1-2 --plan-edits</task-notification>' }))).toBe(false)
     expect(existsSync(basePath(dir))).toBe(false)
-    writeFileSync(grantPath(dir), 'steps 1-2\n') // a grant with no base beside it stays strict
+    writeControl(grantPath(dir), 'steps 1-2\n') // a grant with no base beside it stays strict
     built(dir, 1)
     appendFileSync(intentPath(dir), EDIT)
     expect((await captureIoAsync(() => checkpoint(dir, ['1']))).stderr).toBe(planEditMessage(1, 2, 0))
@@ -765,7 +768,8 @@ describe('a grant typed with --plan-edits — D163 (plan-edits-grant)', () => {
     expect((await captureIoAsync(() => checkpoint(dir, ['1']))).code).toBe(0)
     built(dir, 2)
     expect(card(dir)).not.toContain('**Plan Edits**:')
-    expect(git(dir, ['status', '--porcelain', '--ignored'])).toContain('BASE')
+    expect(existsSync(basePath(dir))).toBe(true)
+    expect(git(dir, ['status', '--porcelain', '--ignored'])).toContain(`!! ${relative(dir, controlDir(dir))}/`)
     expect(git(dir, ['ls-files'])).not.toContain('BASE')
   })
 

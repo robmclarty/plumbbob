@@ -8,10 +8,10 @@
 // nothing and says so.
 
 import { existsSync, mkdirSync } from 'node:fs'
-import { findRepoRoot, hasCommit } from '../lib/git.ts'
+import { hasCommit } from '../lib/git.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { scaffoldSettings } from '../lib/settings.ts'
-import { buildFolderIgnored, excludeControl, sidecarRoot, sidecarExcluded, unignoredControl } from '../lib/sidecar.ts'
+import { findRoot, buildFolderIgnored, excludeControl, sidecarRoot, sidecarExcluded, unignoredControl } from '../lib/sidecar.ts'
 import { inspectLegacy } from './doctor.ts'
 
 /**
@@ -33,7 +33,7 @@ const PROBE_SLUG = 'example'
  * same, with an advisory, since `start` needs a baseline commit to record.
  */
 export function setup(cwd: string): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) {
     process.stderr.write(
       notice({

@@ -15,8 +15,7 @@
 // every seam.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { findRepoRoot } from '../lib/git.ts'
-import { activeBuild, hasSession, intentPath } from '../lib/sidecar.ts'
+import { findRoot, activeBuild, hasSession, intentPath } from '../lib/sidecar.ts'
 import { remarkPlan } from '../lib/planmark.ts'
 import {
   clearBuildOrder,
@@ -46,7 +45,7 @@ import { driverPointer } from './handoff.ts'
  * step already checkpointed.
  */
 export function order(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(
       notice({ fact: 'no active session', detail: ['no plan to order'], remedy: 'plumbbob start "<title>"' }),

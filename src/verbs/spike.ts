@@ -19,8 +19,8 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
-import { findRepoRoot } from '../lib/git.ts'
 import {
+  findRoot,
   buildFolder,
   clearSpike,
   hasSession,
@@ -51,7 +51,7 @@ const VERDICT_PLACEHOLDER = '*(viable | not viable | partial'
  * spike belongs to before dispatching.
  */
 export function spike(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || !hasSession(root)) {
     process.stderr.write(notice({ fact: 'no active session', remedy: 'plumbbob start "<title>"' }))
     return 1

@@ -8,11 +8,10 @@
 
 import { existsSync, writeFileSync } from 'node:fs'
 import { relative, sep } from 'node:path'
-import { findRepoRoot } from '../lib/git.ts'
 import { notice, transition } from '../lib/notice.ts'
 import { formatStamp, readStamp, shortHash, fitsStamp, withStamp, type Staleness } from '../lib/research.ts'
 import { freshStamp, readResearch, researchPath, staleSince } from '../lib/researchfile.ts'
-import { buildFolder, hasSession, listBuilds, resolveBuild } from '../lib/sidecar.ts'
+import { findRoot, buildFolder, hasSession, listBuilds, resolveBuild } from '../lib/sidecar.ts'
 
 /**
  * Stamp the resolved build's research.md, or report its stamp.
@@ -31,7 +30,7 @@ import { buildFolder, hasSession, listBuilds, resolveBuild } from '../lib/sideca
  * cannot hold.
  */
 export function research(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) {
     process.stderr.write(notice({ fact: 'not inside a git repository', remedy: 'run plumbbob from inside the repo' }))
     return 1

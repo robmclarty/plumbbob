@@ -20,6 +20,7 @@ import {
   tickPath,
   turnPath,
   writeStop,
+  writeControl,
 } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
@@ -161,26 +162,26 @@ describe('build', () => {
     expect(stderr).toContain('no active session')
   })
 
-  it('targets a non-cursor build with --build, landing SEAM/STEP in that folder', async () => {
+  it('targets a non-cursor build with --build, landing SEAM/STEP in its marker folder', async () => {
     const dir = await startedWithSteps() // cursor build is `build-test`
     const alt = buildDir(dir, 'alt-build')
     mkdirSync(alt, { recursive: true })
     writeFileSync(join(alt, 'intent.md'), INTENT)
-    writeFileSync(turnPath(dir), '6\n') // the ledger is per-worktree; the stamp follows the build
+    writeControl(turnPath(dir), '6\n') // the ledger is per-worktree; the stamp follows the build
 
     const { code } = captureIo(() => build(dir, ['--build', 'alt-build', '2']))
     expect(code).toBe(0)
     // the slug is a bare token after --build; it must not be read as the step number
-    expect(readFileSync(join(alt, 'SEAM'), 'utf8')).toBe('src/b.ts\nsrc/c.ts\n')
-    expect(readFileSync(join(alt, 'STEP'), 'utf8').trim()).toBe('2')
-    expect(readFileSync(join(alt, 'TICK'), 'utf8')).toBe('6\n')
+    expect(readFileSync(seamPath(dir, 'alt-build'), 'utf8')).toBe('src/b.ts\nsrc/c.ts\n')
+    expect(readFileSync(stepPath(dir, 'alt-build'), 'utf8').trim()).toBe('2')
+    expect(readFileSync(tickPath(dir, 'alt-build'), 'utf8')).toBe('6\n')
     expect(existsSync(seamPath(dir))).toBe(false) // the cursor build was not touched
     expect(existsSync(tickPath(dir))).toBe(false)
   })
 
   it('stamps TICK = TURN at entry — the span the checkpoint latch measures — D64 (approval-latch)', async () => {
     const dir = await startedWithSteps()
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     const { code } = captureIo(() => build(dir, ['2']))
     expect(code).toBe(0)
     expect(readFileSync(tickPath(dir), 'utf8')).toBe('5\n')
@@ -201,7 +202,7 @@ describe('build — the last step a grant reaches — D85 (range-top-lands)', ()
   it('names the top step as it enters it, between the entry line and the seam', async () => {
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), INTENT.replace('1. [ ]', '1. [x]'))
-    writeFileSync(grantPath(dir), 'range 2\n')
+    writeControl(grantPath(dir), 'range 2\n')
     const { code, stdout } = captureIo(() => build(dir, ['2']))
     expect(code).toBe(0)
     // The step still lands like the rest; the line only says where the range
@@ -214,7 +215,7 @@ describe('build — the last step a grant reaches — D85 (range-top-lands)', ()
   it('names it on a bare build too, since the grant speaks to the step and not to how it was picked', async () => {
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), INTENT.replace('1. [ ]', '1. [x]'))
-    writeFileSync(grantPath(dir), 'range 2\n')
+    writeControl(grantPath(dir), 'range 2\n')
     const { stdout } = captureIo(() => build(dir, []))
     expect(stdout).toContain(notice({ fact: 'building step 2', detail: ['next undone'] }) + TOP)
   })
@@ -224,7 +225,7 @@ describe('build — the last step a grant reaches — D85 (range-top-lands)', ()
     // halt even though the range's own top is never reached.
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), INTENT.replace('1. [ ]', '1. [x]'))
-    writeFileSync(grantPath(dir), 'range 9\n')
+    writeControl(grantPath(dir), 'range 9\n')
     const { stdout } = captureIo(() => build(dir, ['2']))
     expect(stdout).toContain(
       notice({ fact: 'step 2 is the last undone step in the range you granted', remedy: REMEDY }),
@@ -234,7 +235,7 @@ describe('build — the last step a grant reaches — D85 (range-top-lands)', ()
   it("names the plan's last undone step under `--auto`, the other clean halt", async () => {
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), INTENT.replace('1. [ ]', '1. [x]'))
-    writeFileSync(grantPath(dir), 'auto\n')
+    writeControl(grantPath(dir), 'auto\n')
     const { stdout } = captureIo(() => build(dir, ['2']))
     expect(stdout).toContain(notice({ fact: 'step 2 is the last undone step in the plan', remedy: REMEDY }))
   })
@@ -245,7 +246,7 @@ describe('build — the last step a grant reaches — D85 (range-top-lands)', ()
       if (grant === null) {
         rmSync(grantPath(dir), { force: true })
       } else {
-        writeFileSync(grantPath(dir), `${grant}\n`)
+        writeControl(grantPath(dir), `${grant}\n`)
       }
       expect(captureIo(() => build(dir, [step])).stdout).not.toContain(REMEDY)
     }
@@ -267,7 +268,7 @@ describe('build — the last step a step-list grant reaches — D91 (step-list-g
     // so the walk would take it next and the line would stay quiet.
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), REORDERED.replace('1. [ ]', '1. [x]'))
-    writeFileSync(grantPath(dir), 'steps 2-3\n')
+    writeControl(grantPath(dir), 'steps 2-3\n')
     expect(captureIo(() => build(dir, ['3'])).stdout).not.toContain(REMEDY)
     rmSync(stepPath(dir), { force: true })
     writeFileSync(intentPath(dir), REORDERED.replace('1. [ ]', '1. [x]').replace('3. [ ]', '3. [x]'))
@@ -281,7 +282,7 @@ describe('build — the last step a step-list grant reaches — D91 (step-list-g
     // and the detail says so.
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), REORDERED)
-    writeFileSync(grantPath(dir), 'steps 1-2\n')
+    writeControl(grantPath(dir), 'steps 1-2\n')
     expect(captureIo(() => build(dir, ['1'])).stdout).toContain(
       notice({
         fact: 'step 1 is the last undone step in the range you granted',
@@ -293,7 +294,7 @@ describe('build — the last step a step-list grant reaches — D91 (step-list-g
 
   it('reaches past a step the plan ends on, and stays quiet for a step the list does not hold', async () => {
     const dir = await startedWithSteps() // two steps, both undone
-    writeFileSync(grantPath(dir), 'steps 1-9\n')
+    writeControl(grantPath(dir), 'steps 1-9\n')
     expect(captureIo(() => build(dir, ['1'])).stdout).not.toContain(REMEDY)
     rmSync(stepPath(dir), { force: true })
     writeFileSync(intentPath(dir), INTENT.replace('1. [ ]', '1. [x]')) // step 1 landed
@@ -301,7 +302,7 @@ describe('build — the last step a step-list grant reaches — D91 (step-list-g
       notice({ fact: 'step 2 is the top of the range you granted', remedy: REMEDY }),
     )
     rmSync(stepPath(dir), { force: true })
-    writeFileSync(grantPath(dir), 'steps 2\n')
+    writeControl(grantPath(dir), 'steps 2\n')
     expect(captureIo(() => build(dir, ['1'])).stdout).not.toContain(REMEDY)
   })
 })
@@ -381,7 +382,7 @@ describe('build — the build order', () => {
     // so step 1 is the last the range reaches, though step 2 is undone.
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), REORDERED)
-    writeFileSync(grantPath(dir), 'range 2\n')
+    writeControl(grantPath(dir), 'range 2\n')
     const { stdout } = captureIo(() => build(dir, ['1']))
     expect(stdout).toContain(
       notice({
@@ -425,7 +426,7 @@ describe('build — a range typed above an earlier undone step', () => {
     // the range does not name, so the walk halts there and never reaches 2.
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), JUMPED)
-    writeFileSync(grantPath(dir), 'steps 1-2\n')
+    writeControl(grantPath(dir), 'steps 1-2\n')
     const { code, stdout } = captureIo(() => build(dir, ['1']))
     expect(code).toBe(0)
     expect(stdout).toContain(
@@ -437,7 +438,7 @@ describe('build — a range typed above an earlier undone step', () => {
     // `range 2` covers steps 1 and 2; step 3 is next in build order and above it.
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), JUMPED)
-    writeFileSync(grantPath(dir), 'range 2\n')
+    writeControl(grantPath(dir), 'range 2\n')
     expect(captureIo(() => build(dir, ['1'])).stdout).toContain(HALT)
   })
 
@@ -445,10 +446,10 @@ describe('build — a range typed above an earlier undone step', () => {
     // `steps 1-3` and `range 3` both name step 3, so the walk goes on to it.
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), JUMPED)
-    writeFileSync(grantPath(dir), 'steps 1-3\n')
+    writeControl(grantPath(dir), 'steps 1-3\n')
     expect(captureIo(() => build(dir, ['1'])).stdout).not.toContain(REMEDY)
     rmSync(stepPath(dir), { force: true })
-    writeFileSync(grantPath(dir), 'range 3\n')
+    writeControl(grantPath(dir), 'range 3\n')
     expect(captureIo(() => build(dir, ['1'])).stdout).not.toContain(REMEDY)
   })
 })
@@ -473,7 +474,7 @@ describe('build — a call the plan reserves halts --auto — D94 (auto-and-stop
   async function rangedAt(done: ReadonlyArray<number>, grant: string | null, intent = RANGED): Promise<string> {
     const dir = await startedWithSteps()
     writeFileSync(intentPath(dir), done.reduce((text, n) => text.replace(`${n}. [ ]`, `${n}. [x]`), intent))
-    if (grant !== null) writeFileSync(grantPath(dir), `${grant}\n`)
+    if (grant !== null) writeControl(grantPath(dir), `${grant}\n`)
     return dir
   }
 
@@ -546,7 +547,7 @@ describe('build — a stop card waiting for its reply — D103 (stop-latched)', 
     // file it reviews is what tells a card still waiting from one recorded.
     writeFileSync(detailPath(dir), RANGE_DETAIL)
     writeStop(dir, undefined, { range, turn: 4 })
-    writeFileSync(turnPath(dir), '5\n')
+    writeControl(turnPath(dir), '5\n')
     return dir
   }
 

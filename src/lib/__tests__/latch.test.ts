@@ -1,8 +1,8 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { checkLatch, checkStopLatch, evaluateLatch, evaluateStopLatch, parseGrant, type LatchInput } from '../latch.ts'
-import { grantPath, tickPath, turnPath } from '../sidecar.ts'
+import { grantPath, tickPath, turnPath, writeControl } from '../sidecar.ts'
 import { setLocalSetting } from '../settings.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 
@@ -181,8 +181,8 @@ describe('checkLatch — gathering from the worktree', () => {
   function latchedRepo(): string {
     const dir = makeTempRepo()
     mkdirSync(join(dir, '.plumbbob'), { recursive: true })
-    writeFileSync(turnPath(dir), '2\n')
-    writeFileSync(tickPath(dir), '2\n')
+    writeControl(turnPath(dir), '2\n')
+    writeControl(tickPath(dir), '2\n')
     return dir
   }
 
@@ -204,19 +204,19 @@ describe('checkLatch — gathering from the worktree', () => {
 
   it('a garbage TURN reads as dormant — the latch never wedges on a mangled ledger', () => {
     const dir = latchedRepo()
-    writeFileSync(turnPath(dir), 'not a number\n')
+    writeControl(turnPath(dir), 'not a number\n')
     expect(withoutTty(() => checkLatch(dir, 1)).allow).toBe(true)
   })
 
   it('reads the one-turn GRANT', () => {
     const dir = latchedRepo()
-    writeFileSync(grantPath(dir), 'auto\n')
+    writeControl(grantPath(dir), 'auto\n')
     expect(withoutTty(() => checkLatch(dir, 1)).allow).toBe(true)
   })
 
   it('reads a step-list GRANT, landing its members only', () => {
     const dir = latchedRepo()
-    writeFileSync(grantPath(dir), 'steps 2-4\n')
+    writeControl(grantPath(dir), 'steps 2-4\n')
     expect(withoutTty(() => checkLatch(dir, 3)).allow).toBe(true)
     expect(withoutTty(() => checkLatch(dir, 1)).allow).toBe(false)
   })
@@ -245,9 +245,9 @@ describe('evaluateStopLatch — the stop record waits for a human turn after its
   it('opens to no grant: a typed range or --auto in the turn the card printed still refuses', () => {
     const dir = makeTempRepo()
     mkdirSync(join(dir, '.plumbbob'), { recursive: true })
-    writeFileSync(turnPath(dir), '6\n')
+    writeControl(turnPath(dir), '6\n')
     for (const grant of ['auto\n', 'steps 1-9\n']) {
-      writeFileSync(grantPath(dir), grant)
+      writeControl(grantPath(dir), grant)
       expect(checkStopLatch(dir, 6)).toBe(false)
     }
     expect(checkStopLatch(dir, 5)).toBe(true)

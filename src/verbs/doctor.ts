@@ -73,8 +73,12 @@ import { gateDetectsTools } from '../lib/check.ts'
 import { contractIssues, contractPaths } from '../lib/contract.ts'
 import { atisVersion } from '../lib/reachfile.ts'
 import { marketplacePlumbbob } from '../lib/plugins.ts'
-import { findRepoRoot, gitPath, hasCommit, stagePath } from '../lib/git.ts'
+import { gitPath, hasCommit, stagePath } from '../lib/git.ts'
 import {
+  findRoot,
+  controlDir,
+  markerDir,
+  migrateLayout,
   activeBuild,
   DIRNAME,
   buildDir,
@@ -304,13 +308,14 @@ function uniqueSlug(base: string, taken: Set<string>): string {
 }
 
 /**
- * Move whichever of `names` exist from `from/` into `to/`.
+ * Move whichever of `names` exist from `from/` into `to/`, never over a file
+ * already there.
  */
 function moveInto(from: string, to: string, names: ReadonlyArray<string>): void {
   mkdirSync(to, { recursive: true })
   for (const name of names) {
     const src = join(from, name)
-    if (existsSync(src)) renameSync(src, join(to, name))
+    if (existsSync(src) && !existsSync(join(to, name))) renameSync(src, join(to, name))
   }
 }
 
@@ -349,6 +354,9 @@ function narrowExcludes(root: string): void {
  * actions.
  */
 export function migrateSidecar(root: string): string[] {
+  // The control files first, so STATE and the step's markers are read from
+  // `.state/` like every other verb reads them.
+  migrateLayout(root)
   const dir = sidecarRoot(root)
   const actions: string[] = []
   const taken = new Set<string>(listBuilds(root))
@@ -370,13 +378,18 @@ export function migrateSidecar(root: string): string[] {
   }
 
   // The flat active session → its own build folder, and the active-build cursor
-  // (.plumbbob/STATE) points at it: it is the one in-flight build. Migrate it first
+  // (.plumbbob/.state/STATE) points at it: it is the one in-flight build. Migrate it first
   // so it keeps the slug from its title.
   const flatIntent = join(dir, 'intent.md')
   if (existsSync(flatIntent)) {
     const slug = uniqueSlug(slugify(titleFromIntent(flatIntent)), taken)
     taken.add(slug)
-    moveInto(dir, buildDir(root, slug), ['intent.md', 'build-log.md', 'checkpoints', 'STEP', 'SEAM', 'SPIKE'])
+    moveInto(dir, buildDir(root, slug), ['intent.md', 'build-log.md', 'checkpoints'])
+    // The step's markers follow the session into its build's marker folder:
+    // from `.state/`, where the first verb moved them, or from the flat top
+    // when nothing has moved them yet.
+    moveInto(controlDir(root), markerDir(root, slug), ['STEP', 'SEAM', 'SPIKE'])
+    moveInto(dir, markerDir(root, slug), ['STEP', 'SEAM', 'SPIKE'])
     setActiveBuild(root, slug)
     actions.push(`active session → builds/${slug} (the cursor)`)
   }
@@ -411,7 +424,7 @@ export function migrateSidecar(root: string): string[] {
  * layout counts as one, so the exit code flags it).
  */
 function sidecarReport(cwd: string, migrate: boolean): { readonly lines: string[]; readonly failed: number } {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   const legacy = root === null ? null : inspectLegacy(root)
   if (root === null || legacy === null) return { lines: [], failed: 0 }
 
@@ -443,7 +456,7 @@ function sidecarReport(cwd: string, migrate: boolean): { readonly lines: string[
  * sidecar, whose own section already names the move that comes first.
  */
 function setupReport(cwd: string): { readonly lines: string[]; readonly failed: number } {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null || inspectLegacy(root) !== null) return { lines: [], failed: 0 }
 
   const lines = ['', 'plumbbob doctor — repo setup']
@@ -658,7 +671,7 @@ function pathRow(bound: BoundPath, resolution: BindingResolution, root: string):
  * that does not parse is a failing row too, since no bound agent runs until it does.
  */
 function agentReport(cwd: string, tiers: AgentTiers): { readonly lines: string[]; readonly failed: number } {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) return { lines: [], failed: 0 }
   const listings = listAgents(root, tiers)
   const bound = boundPaths(root)
@@ -698,7 +711,7 @@ function agentReport(cwd: string, tiers: AgentTiers): { readonly lines: string[]
  * vacuous run.
  */
 async function gateReport(cwd: string, env?: GateEnv): Promise<{ readonly lines: string[]; readonly failed: number }> {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) return { lines: [], failed: 0 }
 
   const lines = ['', 'plumbbob doctor — check gate — D32 (checkride-gate)']
@@ -758,7 +771,7 @@ function toolRow(c: DoctorCheck): string {
  * The approval-latch health probe: is the turn ledger live?
  *
  * The latch is `checkpoint`'s refusal to land a step until the harness has recorded
- * a human turn since the step was entered. `.plumbbob/TURN` holds a count once the
+ * a human turn since the step was entered. `.plumbbob/.state/TURN` holds a count once the
  * UserPromptSubmit hook has ticked at least once, so a present count means the latch
  * is armed; its absence means the tick is guidance-only. Dormant is a legitimate
  * state (a host with no hooks simply has no ledger), never a failure, so this
@@ -769,7 +782,7 @@ function toolRow(c: DoctorCheck): string {
  * entirely.
  */
 function latchReport(cwd: string): { readonly lines: string[]; readonly failed: number } {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) return { lines: [], failed: 0 }
   const turn = readTurn(root)
   const line =
@@ -797,7 +810,7 @@ function latchReport(cwd: string): { readonly lines: string[]; readonly failed: 
  * there is no build to store a reach for, so the section is skipped.
  */
 function reachReport(cwd: string): { readonly lines: string[]; readonly failed: number } {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) return { lines: [], failed: 0 }
   const version = atisVersion(root)
   const line =
@@ -821,7 +834,7 @@ function reachReport(cwd: string): { readonly lines: string[]; readonly failed: 
  * nothing, and outside a repo.
  */
 function contractReport(cwd: string): { readonly lines: string[]; readonly failed: number } {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   const contract = root === null ? [] : contractPaths(root)
   if (root === null || contract.length === 0) return { lines: [], failed: 0 }
   const issues = contractIssues(contract, {

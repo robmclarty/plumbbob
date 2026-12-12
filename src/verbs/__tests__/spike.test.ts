@@ -6,7 +6,7 @@ import { spike } from '../spike.ts'
 import { driverPointer } from '../handoff.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
 import { start } from '../start.ts'
-import { activeBuild, buildFolder, inSpike, listSpikeReports, stepPath } from '../../lib/sidecar.ts'
+import { activeBuild, buildFolder, inSpike, listSpikeReports, stepPath, writeControl } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 
@@ -95,7 +95,7 @@ describe('spike', () => {
 
   it('refuses to start while a step is in flight', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '1\n')
+    writeControl(stepPath(dir), '1\n')
     const { code, stderr } = captureIo(() => spike(dir, ['auth']))
     expect(code).toBe(1)
     expect(stderr).toContain('a step is in flight')
@@ -140,7 +140,7 @@ describe('spike reports — D70 (spike-reports)', () => {
 
   it('`spike report` scaffolds without worktrees, stamping `step <n>` when a step is in flight', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '3\n') // a step in flight (the spike-as-step case)
+    writeControl(stepPath(dir), '3\n') // a step in flight (the spike-as-step case)
     const { code, stdout } = captureIo(() => spike(dir, ['report', 'auth-store']))
     expect(code).toBe(0)
     expect(inSpike(dir)).toBe(false) // no SPIKE marker, no worktrees

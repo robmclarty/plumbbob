@@ -27,6 +27,7 @@ import {
   tickPath,
   turnPath,
   writePause,
+  writeControl,
 } from '../../lib/sidecar.ts'
 import { localSettingsPath, settingsPath } from '../../lib/settings.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
@@ -136,8 +137,8 @@ describe('handoff', () => {
     // The canonical pause, asserted whole: this is the shape every other test
     // here only checks one part of.
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'README.md\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'README.md\n')
     writeFileSync(join(dir, 'README.md'), `# fixture\n${Array.from({ length: 25 }, (_, i) => `line ${i + 1}`).join('\n')}\n`)
     writeFileSync(detailPath(dir), `${GREEN_RECAP}${SUMMARY}\n## recommendation\n\nApprove it. The seam held and the gate is green.\n`)
     writeCheckSummary(dir, true, [{ name: 'lint', ok: true }, { name: 'types', ok: true }, { name: 'test', ok: true }], 63_000)
@@ -185,7 +186,7 @@ describe('handoff', () => {
 
   it('names the step in flight in the Now row, with the count Next Up counts by, and nowhere else — D88 (current-step-shown)', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), `${GREEN_RECAP}${SUMMARY}`)
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -200,7 +201,7 @@ describe('handoff', () => {
     // Step 4 is built ahead of step 3; both lines still count out of the four
     // steps the plan holds, by number, because a step keeps its number for life.
     const dir = await started(REORDERED)
-    writeFileSync(stepPath(dir), '4\n')
+    writeControl(stepPath(dir), '4\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(stdout).toContain(stateRow('Now', '**Step 4** - Fourth'))
@@ -209,7 +210,7 @@ describe('handoff', () => {
 
   it('names a step the plan no longer holds by its number alone on the Now line', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '9\n')
+    writeControl(stepPath(dir), '9\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(stdout).toContain(stateRow('Now', '**Step 9**')) // no "of 3": the count would be a lie
@@ -219,7 +220,7 @@ describe('handoff', () => {
     // The sections stay the model's, under the handles `expand 2` opens; the
     // card is read for the Verdict, the lead, and the call.
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), '## Summary\n\nOne line.\n\n## 1 First move\n\nthe story\n\n## 2 Second move\n\nthe rest\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -231,7 +232,7 @@ describe('handoff', () => {
 
   it('unwraps a hard-wrapped Summary lead, keeping its paragraph breaks', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), '## Summary\n\nThe limiter runs first,\nand nothing else moved.\n\nThe step needed the extra breath.\n\n## 1 A move\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -242,7 +243,7 @@ describe('handoff', () => {
 
   it('renders the lead alone when the step has no numbered sections', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), '## Summary\n\nOne line covers it.\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -252,7 +253,7 @@ describe('handoff', () => {
   it('vanishes the Summary block when the detail file carries no lead', async () => {
     // A label over nothing is worse than no label; the rest of the ending stands.
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), `${GREEN_RECAP}\n## 1 A move\n\nthe story\n`)
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -275,7 +276,7 @@ describe('handoff', () => {
 
   it('keeps every readout line inside 80 columns', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP)
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     const { stdout } = captureIo(() => handoff(dir, []))
@@ -288,7 +289,7 @@ describe('handoff', () => {
 
   it('at the pause, with nothing measured yet, renders no readout and omits the looks-good move', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n') // step 2 in flight, no detail.md, no .check/summary.json
+    writeControl(stepPath(dir), '2\n') // step 2 in flight, no detail.md, no .check/summary.json
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(stdout).toContain(stateHead('Verdict', '● Plumb'))
@@ -311,7 +312,7 @@ describe('handoff', () => {
 
   it('names the worst component in the verdict parenthetical, with no step segment', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP)
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     writeFileSync(statsPath(dir), JSON.stringify({ '2': { redChecks: 2 } }))
@@ -323,7 +324,7 @@ describe('handoff', () => {
 
   it('leads the advisory rung with the seam stray, uncounted, ahead of red runs — D43 (verb-prints-its-ending)', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP)
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     // Both accrued; the stray outranks the red runs, and its rung carries no
@@ -336,7 +337,7 @@ describe('handoff', () => {
 
   it('folds a strayed seam row to a hair off, never out of plumb, and keeps looks good on the card', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(
       detailPath(dir),
       GREEN_RECAP.replace('seam         held: 1 file, all inside', 'seam         strayed: src/other.ts outside the seam'),
@@ -353,7 +354,7 @@ describe('handoff', () => {
 
   it('folds a drifted done-when row into a not-standing verdict', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(
       detailPath(dir),
       GREEN_RECAP.replace('proof        met: b works', 'proof        drift: the plan no longer matches reality'),
@@ -366,7 +367,7 @@ describe('handoff', () => {
 
   it('still reads a detail file whose proof row rides its older done-when label', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP.replace('proof        met: b works', 'done-when    not met: b is still broken'))
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     const { stdout } = captureIo(() => handoff(dir, []))
@@ -387,7 +388,7 @@ describe('handoff', () => {
     async function paused(): Promise<string> {
       expect(PROVEN).not.toBe(INTENT)
       const dir = await started(PROVEN)
-      writeFileSync(stepPath(dir), '2\n')
+      writeControl(stepPath(dir), '2\n')
       writeFileSync(detailPath(dir), GREEN_RECAP)
       writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
       return dir
@@ -436,7 +437,7 @@ describe('handoff', () => {
 
   it('measures a red check over a green attested row, pointing at the failing slot output', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP) // the model attested green...
     writeCheckSummary(dir, false, [
       { name: 'lint', ok: true },
@@ -451,7 +452,7 @@ describe('handoff', () => {
 
   it('collapses two or more failing slots to a count, listing them under the row', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeCheckSummary(dir, false, [
       { name: 'lint', ok: false, output_file: 'lint.json' },
       { name: 'types', ok: true },
@@ -468,7 +469,7 @@ describe('handoff', () => {
 
   it('measures an override gate the same way: a one-check summary reads green: 1 of 1 checks and offers looks good', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP)
     writeCheckSummary(dir, true, [{ name: 'npm test', ok: true, output_file: 'check.stdout.txt' }])
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -480,7 +481,7 @@ describe('handoff', () => {
   it('omits the model clause when the next step has no recommendation, keeping the details pointer', async () => {
     const noModel = INTENT.replace('   - model: sonnet — mechanical\n', '')
     const dir = await started(noModel)
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(stdout).toContain(stateRow('Next Up', `**Step 3** - Third (details: ${thirdStepPointer(dir)})`))
@@ -498,7 +499,7 @@ describe('handoff', () => {
 
   it('lets an explicit step number override the derived current step', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n') // in-flight is 2…
+    writeControl(stepPath(dir), '2\n') // in-flight is 2…
     writeFileSync(detailPath(dir), GREEN_RECAP)
     const { code, stdout } = captureIo(() => handoff(dir, ['1'])) // …but ask about 1
     expect(code).toBe(0)
@@ -548,7 +549,7 @@ describe('handoff', () => {
     // token guard must read that as "no recommendation", not print an empty clause.
     const blankModel = INTENT.replace('   - model: sonnet — mechanical\n', '   - model:   \n')
     const dir = await started(blankModel)
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(stdout).toContain('| Next Up | **Step 3** - Third (details:')
@@ -557,7 +558,7 @@ describe('handoff', () => {
 
   it('ends every ending with a trailing blank line, so the next output cannot clobber it', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(stdout.endsWith('\n\n')).toBe(true)
@@ -757,7 +758,7 @@ describe('handoff', () => {
     )
     expect(stdout).not.toContain('| Questions |') // the table says it
     // A step pause still counts them in its row, and a plan with none tables nothing.
-    writeFileSync(stepPath(dir), '1\n')
+    writeControl(stepPath(dir), '1\n')
     expect(captureIo(() => handoff(dir, [])).stdout).toContain(stateRow('Questions', '**2** to answer'))
     const none = await started(INTENT.replace('1. [x] First', '1. [ ] First'))
     const plain = captureIo(() => handoff(none, ['--plan'])).stdout
@@ -827,7 +828,7 @@ describe('handoff', () => {
     expect(stdout).toContain(
       '- `defer Q3 until <what settles it>` → I mark Q3 deferred on its opener line, with what will settle it, and show this card again\n',
     )
-    writeFileSync(stepPath(dir), '1\n')
+    writeControl(stepPath(dir), '1\n')
     expect(captureIo(() => handoff(dir, [])).stdout).toContain(stateRow('Questions', '**1** to answer · 1 deferred'))
   })
 
@@ -860,7 +861,7 @@ describe('handoff', () => {
     expect(stdout).not.toContain('Open questions')
     expect(stdout).not.toContain('yes to all leans')
     expect(stdout).not.toContain('defer Q3')
-    writeFileSync(stepPath(dir), '1\n')
+    writeControl(stepPath(dir), '1\n')
     expect(captureIo(() => handoff(dir, [])).stdout).toContain(stateRow('Questions', '2 deferred'))
   })
 
@@ -890,7 +891,7 @@ describe('handoff', () => {
 
   it('points --plan at the first undone step, so a mid-build refine names where the build resumes', async () => {
     const dir = await started() // step 1 done, 2 and 3 planned
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { code, stdout } = captureIo(() => handoff(dir, ['--plan']))
     expect(code).toBe(0)
     expect(stdout).toContain('| **Next Up** | **Step 2** - Second')
@@ -899,7 +900,7 @@ describe('handoff', () => {
 
   it('renders the driver next-up line under --driver, pointing back at the step still in flight', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { code, stdout } = captureIo(() => handoff(dir, ['--driver']))
     expect(code).toBe(0)
     expect(stdout.trim()).toBe('**Next Up**: Back to **Step 2** - Second') // no seam rule: nothing of the model's precedes a driver pointer
@@ -916,8 +917,8 @@ describe('handoff', () => {
 
   it('points at closing the spike under --driver, with the interrupted step as the trailing clause', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(spikePath(dir), 'active\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(spikePath(dir), 'active\n')
     const { code, stdout } = captureIo(() => handoff(dir, ['--driver']))
     expect(code).toBe(0)
     // The spike outranks the step it interrupted, so it is the move the pointer names.
@@ -926,7 +927,7 @@ describe('handoff', () => {
 
   it('names closing the spike alone when one was opened at the boundary', async () => {
     const dir = await started()
-    writeFileSync(spikePath(dir), 'active\n')
+    writeControl(spikePath(dir), 'active\n')
     const { code, stdout } = captureIo(() => handoff(dir, ['--driver']))
     expect(code).toBe(0)
     expect(stdout.trim()).toBe('**Next Up**: Close the spike - /plumbbob:spike done') // nothing in flight to come back to
@@ -946,7 +947,7 @@ describe('handoff', () => {
 
   it('names the step number alone when the plan no longer holds the in-flight step', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '9\n') // a step the plan does not contain
+    writeControl(stepPath(dir), '9\n') // a step the plan does not contain
     const { code, stdout } = captureIo(() => handoff(dir, ['--driver']))
     expect(code).toBe(0)
     expect(stdout.trim()).toBe('**Next Up**: Back to **Step 9**') // no "of 3": the count would be a lie
@@ -954,8 +955,8 @@ describe('handoff', () => {
 
   it('computes the diff row from numstat and rides a small change inline', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'README.md\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'README.md\n')
     writeFileSync(join(dir, 'README.md'), '# fixture\nchanged\n') // one added line against the initial commit
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -966,8 +967,8 @@ describe('handoff', () => {
 
   it('measures a step whose product is a new file, seam row and fence included', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'src/new.ts\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'src/new.ts\n')
     mkdirSync(join(dir, 'src'), { recursive: true })
     writeFileSync(join(dir, 'src', 'new.ts'), 'const a = 1\nconst b = 2\nconst c = 3\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -980,8 +981,8 @@ describe('handoff', () => {
 
   it('sees a change that has already been staged', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'README.md\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'README.md\n')
     writeFileSync(join(dir, 'README.md'), '# fixture\nchanged\n')
     git(dir, ['add', 'README.md'])
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -993,8 +994,8 @@ describe('handoff', () => {
 
   it('counts a file staged and then edited again once', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'README.md\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'README.md\n')
     writeFileSync(join(dir, 'README.md'), '# fixture\none\n')
     git(dir, ['add', 'README.md'])
     writeFileSync(join(dir, 'README.md'), '# fixture\none\ntwo\n')
@@ -1005,8 +1006,8 @@ describe('handoff', () => {
 
   it('counts an untracked binary at 0/0, so no fence is promised', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'logo.png\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'logo.png\n')
     writeFileSync(join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x00, 0x4e, 0x47]))
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -1019,8 +1020,8 @@ describe('handoff', () => {
     // The artifact-plane filter, now that untracked files count: the build's own
     // tracked artifacts are untracked until the plan commit, and they are not work.
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'README.md\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'README.md\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(stdout).not.toContain('diff  ')
@@ -1029,8 +1030,8 @@ describe('handoff', () => {
 
   it('keeps a diff past 20 lines out of the block, behind its counted row', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'README.md\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'README.md\n')
     const lines = Array.from({ length: 25 }, (_, i) => `line ${i + 1}`).join('\n')
     writeFileSync(join(dir, 'README.md'), `# fixture\n${lines}\n`)
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -1042,8 +1043,8 @@ describe('handoff', () => {
 
   it('sizes the seam row by the declared tokens the diff actually touched', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'README.md\nsrc/b.ts\n') // two declared, one touched
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'README.md\nsrc/b.ts\n') // two declared, one touched
     writeFileSync(join(dir, 'README.md'), '# fixture\nchanged\n')
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -1052,8 +1053,8 @@ describe('handoff', () => {
 
   it('replaces an attested seam row with its own stray measurement, pointing at the one path', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'src/b.ts\n') // the granted seam…
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'src/b.ts\n') // the granted seam…
     writeFileSync(join(dir, 'README.md'), '# fixture\nchanged\n') // …and a change outside it
     writeFileSync(detailPath(dir), GREEN_RECAP) // the model attested `held`
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
@@ -1065,8 +1066,8 @@ describe('handoff', () => {
 
   it('lists two or more strays under the row instead of naming one', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
-    writeFileSync(seamPath(dir), 'src/b.ts\n')
+    writeControl(stepPath(dir), '2\n')
+    writeControl(seamPath(dir), 'src/b.ts\n')
     writeFileSync(join(dir, 'other.md'), '# other\n')
     git(dir, ['add', '-A'])
     git(dir, ['commit', '-q', '-m', 'add other'])
@@ -1079,7 +1080,7 @@ describe('handoff', () => {
 
   it('carries the gate verdict in the check row as a count, naming a narrowed gate', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeCheckSummary(dir, true, [
       { name: 'lint', ok: true },
       { name: 'types', ok: true },
@@ -1093,7 +1094,7 @@ describe('handoff', () => {
 
   it('collapses a long list of deselected slots to its count, keeping the row inside its budget', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const skipped = ['struct', 'dead', 'links', 'refs', 'types', 'docs', 'prose', 'mutation', 'coverage']
     writeCheckSummary(dir, true, [{ name: 'lint', ok: true }, ...skipped.map((name) => ({ name, ok: true, skipped: true }))])
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -1105,7 +1106,7 @@ describe('handoff', () => {
 
   it('collapses the judgment rows the model wrote, reading the constraint count from intent.md', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP)
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -1117,7 +1118,7 @@ describe('handoff', () => {
 
   it('carries a judgment row\'s continuation lines through the detail file into the readout', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(
       detailPath(dir),
       GREEN_RECAP.replace(
@@ -1140,7 +1141,7 @@ describe('handoff', () => {
 
   it('renders the spent row from stats.json and the last gate', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(
       statsPath(dir),
       JSON.stringify({ '2': { startedAt: '2026-09-02T10:00:00.000Z', landedAt: '2026-09-02T11:28:00.000Z', redChecks: 2, driftWarnings: 1 } }),
@@ -1153,7 +1154,7 @@ describe('handoff', () => {
 
   it('vanishes the spent row when there is nothing to count', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP)
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -1162,7 +1163,7 @@ describe('handoff', () => {
 
   it('leaves plumbbob\'s own plan commits out of the out-of-band count', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), GREEN_RECAP)
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     const anchor = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
@@ -1177,7 +1178,7 @@ describe('handoff', () => {
 
   it('leaves the detail file with a blank line around each heading after a step pause', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const tight = `${GREEN_RECAP}## Summary\nThe limiter runs first.\n## 1 It limits.\nThe full story.\n## Recommendation\nApprove it. The gate is green.\n`
     writeFileSync(detailPath(dir), tight)
     const { code, stdout } = captureIo(() => handoff(dir, []))
@@ -1203,7 +1204,7 @@ describe('handoff', () => {
 
   it('writes nothing when the detail file is already clean or absent', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { code } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(() => readFileSync(detailPath(dir), 'utf8')).toThrow() // no file made out of nothing
@@ -1215,7 +1216,7 @@ describe('handoff', () => {
 
   it.skipIf(process.getuid?.() === 0)('renders the same pause when the normalized detail cannot be written back', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const tight = `${GREEN_RECAP}## Summary\nThe limiter runs first.\n## Recommendation\nApprove it.\n`
     // `--full`: the second render is the same pause, which would otherwise print the reminder.
     const render = (): { code: number; stdout: string } => captureIo(() => handoff(dir, ['--full']))
@@ -1231,7 +1232,7 @@ describe('handoff', () => {
 
   it('unwraps a hard-wrapped recommendation so it flows at the renderer width', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(
       detailPath(dir),
       `${GREEN_RECAP}\n## recommendation\n\nApprove it. The gate is green\nand the seam held,\nso nothing blocks the land.\n`,
@@ -1243,7 +1244,7 @@ describe('handoff', () => {
 
   it('keeps each command fence in the recommendation line for line, between blank lines, while the prose around it unwraps', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(
       detailPath(dir),
       [
@@ -1293,7 +1294,7 @@ describe('handoff', () => {
 
   it('closes a command fence left open, so the link beneath it still renders as a link', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(detailPath(dir), `${GREEN_RECAP}\n## Recommendation\n\nRun it:\n~~~~sh\nnpx atis --version\n`)
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -1356,7 +1357,7 @@ function fourthStepPointer(dir: string): string {
 describe('handoff — the rows beneath Next Up in the state table', () => {
   it('names each step bold, on the model its plan line names, with no count and no model row — D115 (card-weights)', async () => {
     const dir = await started()
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { stdout } = captureIo(() => handoff(dir, []))
     // Step 2 declares no model, so it is its number alone; step 3 declares sonnet.
     expect(stdout).toContain(
@@ -1372,7 +1373,7 @@ describe('handoff — the rows beneath Next Up in the state table', () => {
 
   it('names no model for a step still holding the template fill-in — D115 (card-weights)', async () => {
     const dir = await started(INTENT.replace('- model: sonnet — mechanical', '- model: <smallest that can carry it>'))
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { stdout } = captureIo(() => handoff(dir, []))
     expect(stdout).toContain(stateRow('Next Up', `**Step 3** - Third (details: ${thirdStepPointer(dir)})`))
     expect(stdout).not.toContain('<smallest')
@@ -1382,7 +1383,7 @@ describe('handoff — the rows beneath Next Up in the state table', () => {
     const dir = await started()
     writeFileSync(buildLogPath(dir), PARKS)
     expect(captureIo(() => handoff(dir, [])).stdout).toContain(stateRow('Parked', '**2** of 3 open: /plumbbob:harvest'))
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     expect(captureIo(() => handoff(dir, [])).stdout).toContain(
       stateRow('Parked', '**2** of 3 open: /plumbbob:harvest once this step lands'),
     )
@@ -1392,7 +1393,7 @@ describe('handoff — the rows beneath Next Up in the state table', () => {
 
   it('rides the build order and the park count as rows beneath Next Up, each under its own label — D111 (state-table)', async () => {
     const dir = await started(REORDERED)
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(buildLogPath(dir), PARKS)
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
@@ -1408,7 +1409,7 @@ describe('handoff — the rows beneath Next Up in the state table', () => {
 
   it('omits the Order row when the sequence is the numbering, keeping the parks', async () => {
     const dir = await started(REORDERED.replace('4, 3', '3, 4'))
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeFileSync(buildLogPath(dir), PARKS)
     const { stdout } = captureIo(() => handoff(dir, []))
     expect(stdout).toContain('| Next Up | **Step 3** - Third')
@@ -1418,7 +1419,7 @@ describe('handoff — the rows beneath Next Up in the state table', () => {
 
   it('renders Next Up alone beneath the Verdict and Now with nothing re-sequenced and nothing parked', async () => {
     const dir = await started(REORDERED.replace('4, 3', '3, 4'))
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     const { stdout } = captureIo(() => handoff(dir, []))
     expect(stdout).toContain('| Next Up | **Step 3** - Third (details: [intent.md:')
     expect(stdout).not.toContain('| Order |')
@@ -1440,7 +1441,7 @@ describe('handoff — the rows beneath Next Up in the state table', () => {
       '',
     ].join('\n')
     const dir = await started(eight)
-    writeFileSync(stepPath(dir), '1\n')
+    writeControl(stepPath(dir), '1\n')
     const { stdout } = captureIo(() => handoff(dir, []))
     expect(stdout).toContain('| Next Up | **Step 8** - Step 8 (details: [intent.md:')
     expect(stdout).toContain(`\n${stateRow('Order', '8, 7, 6, 5, 4 (and 2 more)')}\n`)
@@ -1540,7 +1541,7 @@ describe('handoff — the range line beneath Next Up', () => {
 
   it('names the run that lands the step in flight and the rest of its range at a step pause, and offers it as a move', async () => {
     const dir = await started(rangedWith([1]))
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }])
     const { stdout } = captureIo(() => handoff(dir, []))
     expect(stdout).toContain(
@@ -1557,7 +1558,7 @@ describe('handoff — the range line beneath Next Up', () => {
 
   it('offers no run while the check is red, since the step could not land', async () => {
     const dir = await started(rangedWith([1]))
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     writeCheckSummary(dir, false, [{ name: 'test', ok: false }])
     const { stdout } = captureIo(() => handoff(dir, []))
     expect(stdout).toContain(`\n${stateRow('', '**Range 2** on Fable: /plumbbob:run (steps 2-3)')}\n`)
@@ -1566,7 +1567,7 @@ describe('handoff — the range line beneath Next Up', () => {
 
   it("names the next range's run once the step lands at the pause on a range's last step, or a bare range's, and keeps the four moves — D122 (next-range-under-next-up)", async () => {
     const last = await started(rangedWith([1, 2]))
-    writeFileSync(stepPath(last), '3\n')
+    writeControl(stepPath(last), '3\n')
     writeCheckSummary(last, true, [{ name: 'test', ok: true }])
     const atLast = captureIo(() => handoff(last, [])).stdout
     // Next Up is the next range's step, on its own model; the line beneath names that range, on its model, and when its run opens.
@@ -1575,7 +1576,7 @@ describe('handoff — the range line beneath Next Up', () => {
     )
     expect(atLast).not.toContain('`/plumbbob:run` →')
     const bare = await started(RANGED)
-    writeFileSync(stepPath(bare), '1\n')
+    writeControl(stepPath(bare), '1\n')
     writeCheckSummary(bare, true, [{ name: 'test', ok: true }])
     const atBare = captureIo(() => handoff(bare, [])).stdout
     expect(atBare).toContain(
@@ -1683,8 +1684,8 @@ const REMINDER = '**Next Up**: Back to **Step 2** - Second\n\n'
 /** Step 2 at its pause: a one-line change in its seam, a detail file, and a green gate. */
 async function paused(): Promise<string> {
   const dir = await started()
-  writeFileSync(stepPath(dir), '2\n')
-  writeFileSync(seamPath(dir), 'README.md\n')
+  writeControl(stepPath(dir), '2\n')
+  writeControl(seamPath(dir), 'README.md\n')
   writeFileSync(join(dir, 'README.md'), '# fixture\nchanged\n')
   writeFileSync(detailPath(dir), `${GREEN_RECAP}${SUMMARY}\n## Recommendation\n\nApprove it.\n`)
   writeCheckSummary(dir, true, [{ name: 'test', ok: true }], 63_000)
@@ -1748,8 +1749,8 @@ describe('handoff — a card shown once', () => {
     const dir = await paused()
     render(dir)
     // Turns ticked and the gate re-ran green in a different time: spent moves, the pause does not.
-    writeFileSync(turnPath(dir), '5\n')
-    writeFileSync(tickPath(dir), '2\n')
+    writeControl(turnPath(dir), '5\n')
+    writeControl(tickPath(dir), '2\n')
     writeCheckSummary(dir, true, [{ name: 'test', ok: true }], 64_000)
     expect(render(dir).stdout).toBe(REMINDER)
     const full = render(dir, ['--full'])
@@ -1767,7 +1768,7 @@ describe('handoff — a card shown once', () => {
 
   it('names the step a verify pause was asked about, with nothing in flight', async () => {
     const dir = await paused()
-    writeFileSync(stepPath(dir), '') // a hand-built diff: no STEP marker, the step named instead
+    writeControl(stepPath(dir), '') // a hand-built diff: no STEP marker, the step named instead
     expect(isCard(render(dir, ['2']).stdout)).toBe(true)
     expect(render(dir, ['2']).stdout).toBe(REMINDER)
   })
@@ -1820,7 +1821,7 @@ describe('handoff — a card shown once', () => {
     writePause(dir, undefined, { kind: 'landed', step: 2, answered: true })
     expect(readFileSync(pausePath(dir), 'utf8')).toBe('landed 2 answered\n')
     expect(readPause(dir)).toEqual({ kind: 'landed', step: 2, answered: true })
-    writeFileSync(pausePath(dir), '2 answered\n') // a pause cannot answer itself
+    writeControl(pausePath(dir), '2 answered\n') // a pause cannot answer itself
     expect(readPause(dir)).toEqual({ kind: 'pause', step: 2 })
     // A landing whose own pause card never showed carries no mark.
     const clean = await paused()
@@ -1831,7 +1832,7 @@ describe('handoff — a card shown once', () => {
 
   it('reads a stamp written before the reminder held, a step and a hash, as that step\'s pause', async () => {
     const dir = await paused()
-    writeFileSync(pausePath(dir), `2 ${'a'.repeat(64)}\n`)
+    writeControl(pausePath(dir), `2 ${'a'.repeat(64)}\n`)
     expect(render(dir).stdout).toBe(REMINDER)
   })
 
@@ -1854,7 +1855,7 @@ describe('handoff — a card shown once', () => {
 
 /** Tick the turn ledger to `turn`, the way the UserPromptSubmit hook would. */
 function atTurn(dir: string, turn: number): void {
-  writeFileSync(turnPath(dir), `${turn}\n`)
+  writeControl(turnPath(dir), `${turn}\n`)
 }
 
 describe('handoff — the ending it records for the relay check', () => {
@@ -1889,7 +1890,7 @@ describe('handoff — the ending it records for the relay check', () => {
 
   it('carries the step number a verify pause was named by, so the retry lands on the same pause', async () => {
     const dir = await paused()
-    writeFileSync(stepPath(dir), '') // a hand-built diff: nothing in flight, the step named instead
+    writeControl(stepPath(dir), '') // a hand-built diff: nothing in flight, the step named instead
     atTurn(dir, 3)
     const card = render(dir, ['2'])
     expect(readRelay(dir)).toMatchObject({ render: 'card', command: 'plumbbob handoff --full 2', text: card.stdout })
@@ -1988,11 +1989,11 @@ describe('handoff — the ending it records for the relay check', () => {
 
   it('reads a record whose header does not parse as no record', async () => {
     const dir = await started()
-    writeFileSync(relayPath(dir), 'turn seven\ntier decision\nrender card\n\n**Next Up**: x\n\n')
+    writeControl(relayPath(dir), 'turn seven\ntier decision\nrender card\n\n**Next Up**: x\n\n')
     expect(readRelay(dir)).toBeNull()
-    writeFileSync(relayPath(dir), 'turn 7\ntier loud\nrender card\n\n**Next Up**: x\n\n')
+    writeControl(relayPath(dir), 'turn 7\ntier loud\nrender card\n\n**Next Up**: x\n\n')
     expect(readRelay(dir)).toBeNull()
-    writeFileSync(relayPath(dir), 'turn 7\ntier decision\nrender card') // no blank line, no text
+    writeControl(relayPath(dir), 'turn 7\ntier decision\nrender card') // no blank line, no text
     expect(readRelay(dir)).toBeNull()
   })
 })
@@ -2156,7 +2157,7 @@ describe("handoff --stop — the stop card that closes a run's range", () => {
     // Step 3 halted at its pause, the card showed, and `looks good` landed it:
     // the human read its Summary, Readout, and recommendation a moment ago.
     const { dir, shas } = await stopped()
-    writeFileSync(pausePath(dir), 'landed 3 answered\n')
+    writeControl(pausePath(dir), 'landed 3 answered\n')
     const { code, stdout } = render(dir, ['--stop'])
     expect(code).toBe(0)
     expect(stdout).toBe(shortStopCardOf(dir, shas))
@@ -2171,7 +2172,7 @@ describe("handoff --stop — the stop card that closes a run's range", () => {
   it('prints the card whole after a landing that answered no pause card — D119 (short-stop-after-a-halt)', async () => {
     for (const stamp of ['landed 3\n', '3\n', 'landed 2 answered\n']) {
       const { dir, shas } = await stopped()
-      writeFileSync(pausePath(dir), stamp)
+      writeControl(pausePath(dir), stamp)
       expect(render(dir, ['--stop']).stdout).toBe(stopCardOf(dir, shas))
     }
   })
@@ -2179,7 +2180,7 @@ describe("handoff --stop — the stop card that closes a run's range", () => {
   it('prints the short card as Your Call, the table, and the link when no park is open — D119 (short-stop-after-a-halt)', async () => {
     const { dir } = await stopped()
     writeFileSync(buildLogPath(dir), PARKS.replace(/- \[ \]/g, '- [x]'))
-    writeFileSync(pausePath(dir), 'landed 3 answered\n')
+    writeControl(pausePath(dir), 'landed 3 answered\n')
     const { stdout } = render(dir, ['--stop'])
     expect(stdout.startsWith('**Your Call**:\n')).toBe(true)
     expect(stdout).not.toContain('**Harvested**')
@@ -2327,7 +2328,7 @@ describe("handoff --stop — the stop card that closes a run's range", () => {
     writeFileSync(checkpointsPath(bare), 'step 1 abc1234\n')
     expect(captureIo(() => handoff(bare, ['--stop'])).stderr).toContain("(range 1 of 3 is bare, and its stop was step 1's pause)")
     const { dir } = await stopped()
-    writeFileSync(stepPath(dir), '4\n')
+    writeControl(stepPath(dir), '4\n')
     expect(captureIo(() => handoff(dir, ['--stop'])).stderr).toBe(
       'plumbbob: no stop card to render (step 4 is in flight)\n  → plumbbob handoff renders its pause\n',
     )
@@ -2557,7 +2558,7 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
     const dir = await started()
     writeFileSync(detailPath(dir), READ)
     // What a CLI before the stamp left: the hash of a plan, and nothing of the read.
-    writeFileSync(pausePath(dir), 'plan 0123456789abcdef\n')
+    writeControl(pausePath(dir), 'plan 0123456789abcdef\n')
     expect(card(dir).endsWith(FRESH)).toBe(true)
     writeFileSync(intentPath(dir), INTENT.replace('b works', 'the b test passes'))
     expect(card(dir).endsWith(STALE)).toBe(true)
@@ -2574,7 +2575,7 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
 
   it("shows nothing of a step's, a range's or a harvest's detail under the plan card, since none is a read of the plan", async () => {
     const dir = await started() // step 1 done, 2 and 3 planned
-    writeFileSync(stepPath(dir), '2\n')
+    writeControl(stepPath(dir), '2\n')
     for (const header of ['# Detail · Step 2 · Second', '# Detail · Range 1 · the review', '# Detail · Harvest']) {
       writeFileSync(detailPath(dir), `${header}\n\n## Recommendation\n\nApprove the step. The gate is green.\n`)
       const out = card(dir)

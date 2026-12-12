@@ -11,8 +11,9 @@
 // can't shadow the one under test. Only the flags fascicle has no field for ride
 // `extra_args` now.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { controlDir, writeControl } from '../../../src/lib/sidecar.ts'
 import { create_engine, type Engine, type GenerateResult } from 'fascicle'
 import { type TurnPart } from './anatomy.ts'
 import { type RelayHold, sessionHolds } from './holds.ts'
@@ -173,7 +174,7 @@ export async function openSession(options: {
     }
     // The ledger guard (every sweep that keeps the turn hook): the warmup tick
     // is what arms the latch for the first measured turn.
-    if (sweep !== 'baseline' && !existsSync(join(repo, '.plumbbob', 'TURN'))) {
+    if (sweep !== 'baseline' && !existsSync(join(controlDir(repo), 'TURN'))) {
       throw new Error('warmup turn completed but the turn ledger did not tick — is the plugin loading?')
     }
   }
@@ -225,14 +226,14 @@ function readCount(raw: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback
 }
 
-// Read a worktree ledger file (`.plumbbob/TURN`, `GRANT`, or `RUN`), trimmed, or
+// Read a worktree ledger file (`.plumbbob/.state/TURN`, `GRANT`, or `RUN`), trimmed, or
 // null when absent. The latch contracts (c3/c4) read it back after the turn as
 // informational context: it makes the headless `-p` tick observable (whether
 // the turn hook fired, and what the one-turn GRANT settled to), so a refusal
 // reads apart from a hook that never fired.
 export function readLedger(repo: string, name: 'TURN' | 'GRANT' | 'RUN'): string | null {
   try {
-    return readFileSync(join(repo, '.plumbbob', name), 'utf8').trim()
+    return readFileSync(join(controlDir(repo), name), 'utf8').trim()
   } catch {
     return null
   }
@@ -252,7 +253,7 @@ export function readLedger(repo: string, name: 'TURN' | 'GRANT' | 'RUN'): string
 // against).
 export function armGrant(repo: string, sweep: Sweep, grant: 'auto' | `steps ${string}`): void {
   if (sweep === 'baseline') return
-  writeFileSync(join(repo, '.plumbbob', 'GRANT'), `${grant}\n`)
+  writeControl(join(controlDir(repo), 'GRANT'), `${grant}\n`)
 }
 
 // Pre-arm the RUN mark beside the grant for the run contract (c11): the range
@@ -263,5 +264,5 @@ export function armGrant(repo: string, sweep: Sweep, grant: 'auto' | `steps ${st
 // src/verbs/__tests__/turn.test.ts. No-op on baseline, like the grant.
 export function armRun(repo: string, sweep: Sweep, range: number): void {
   if (sweep === 'baseline') return
-  writeFileSync(join(repo, '.plumbbob', 'RUN'), `${range}\n`)
+  writeControl(join(controlDir(repo), 'RUN'), `${range}\n`)
 }

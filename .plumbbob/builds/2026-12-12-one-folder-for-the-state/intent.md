@@ -143,7 +143,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
    - note: `links.ts` exports `rerootLinks` alone, and its one caller is `recordText` (`handoff.ts:1189`), used by `stopRecord`, `stepRecord` and `planRecord`. Delete the module, `recordText`, and `src/lib/__tests__/links.test.ts`; the `dead` slot says whether anything was left.
    - note: a flat `.plumbbob/detail.md` left by an earlier plumbbob is moved by `migrateLayout` into the active build's folder unless one is there. `docs/presentation.md` shows the new foot.
    - note: `src/verbs/__tests__/fixtures/relay-holds.json` holds recorded pairs of what was printed and what was relayed, so its old paths stay. The eval contracts that type the detail path in their text (`c11-run.eval.ts:72` and `:166`, `c13-short-stop.eval.ts:70`, and wherever `c7`, `c8`, `c15`, `c16` and `c19` name it) take the new string; the anatomy reader matches the label and needs nothing.
-6. [ ] fix(hooks): the shell hooks read the new layout
+6. [x] fix(hooks): the shell hooks read the new layout
    - seam: `hooks/post-edit.sh`, `hooks/pre-bash-commit.sh`, `test/integration/hooks.test.ts`, `test/helpers/run-hook.ts`
    - proof: `pnpm vitest run test/integration/hooks.test.ts` passes; both hooks find the session at `.plumbbob/.state/STATE` and then at `.plumbbob/STATE`, read `STEP` from the new home and then the old, and exit 0 on every path
    - model: sonnet (lookups, each with a fallback)

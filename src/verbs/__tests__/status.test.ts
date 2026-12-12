@@ -5,7 +5,7 @@ import { status, statusOutput } from '../status.ts'
 import { handoff } from '../handoff.ts'
 import { start } from '../start.ts'
 import { applyTurn } from '../turn.ts'
-import { buildDir, checkpointsPath, detailPath, grantPath, intentPath, markSpike, pausePath, sidecarRoot, stepPath, stopPath } from '../../lib/sidecar.ts'
+import { buildDir, checkpointsPath, detailPath, grantPath, intentPath, markSpike, pausePath, sidecarRoot, stepPath, stopPath, writeControl, statePath, relayPath } from '../../lib/sidecar.ts'
 import { localSettingsPath, settingsPath } from '../../lib/settings.ts'
 import { formatVerbHelp } from '../../cli-core.ts'
 import { commit, headSha, stageAll } from '../../lib/git.ts'
@@ -75,7 +75,7 @@ describe('status', () => {
     // a second build folder + no cursor → activeBuild cannot resolve one
     mkdirSync(buildDir(dir, 'second-build'), { recursive: true })
     writeFileSync(join(buildDir(dir, 'second-build'), 'intent.md'), '# Second\n')
-    writeFileSync(join(sidecarRoot(dir), 'STATE'), '') // clear the cursor (empty STATE content)
+    writeControl(statePath(dir), '') // clear the cursor (empty STATE content)
 
     const { code, stdout } = captureIo(() => status(dir))
     expect(code).toBe(0)
@@ -255,7 +255,7 @@ describe('status — --run prints the run a /plumbbob:run invocation names — D
 
   it('prints the header above the dashboard, naming the grant the hook minted', async () => {
     const dir = await runSession()
-    writeFileSync(grantPath(dir), 'steps 2-3\n')
+    writeControl(grantPath(dir), 'steps 2-3\n')
     const { code, stdout } = captureIo(() => status(dir, ['--run', '']))
     expect(code).toBe(0)
     expect(stdout.startsWith([...HEADER, '     grant: steps 2-3', '', 'PlumbBob — Runs   [DESIGN]'].join('\n'))).toBe(true)
@@ -266,10 +266,10 @@ describe('status — --run prints the run a /plumbbob:run invocation names — D
   it('names range N, and says when the grant is missing or unlike the run', async () => {
     const dir = await runSession()
     expect(captureIo(() => status(dir, ['--run', '2'])).stdout).toContain([...HEADER, '     grant: none'].join('\n'))
-    writeFileSync(grantPath(dir), 'range 3\n') // a hook from before step lists
+    writeControl(grantPath(dir), 'range 3\n') // a hook from before step lists
     expect(captureIo(() => status(dir, ['--run', '2'])).stdout).toContain('     grant: range 3, unlike the run')
     // The typed number never reached the injection: the header resolved the next range, the hook the typed one.
-    writeFileSync(grantPath(dir), 'steps 4\n')
+    writeControl(grantPath(dir), 'steps 4\n')
     expect(captureIo(() => status(dir, ['--run', '$ARGUMENTS'])).stdout).toContain('     grant: steps 4, unlike the run')
     rmSync(grantPath(dir), { force: true })
     const bare = captureIo(() => status(dir, ['--run', '3'])).stdout
@@ -290,7 +290,7 @@ describe('status — --run prints the run a /plumbbob:run invocation names — D
     expect(landed).toContain('next → run range 2 of 3 — `/plumbbob:run` (steps 2-3; range 1 of 3 has landed)')
     expect(captureIo(() => status(dir, ['--run', '9'])).stdout).toContain('(steps 2-3; the plan has no range 9)')
     expect(captureIo(() => status(dir, ['--run', '2-3'])).stdout).toContain('(steps 2-3; a run names one range)')
-    writeFileSync(stepPath(dir, 'runs'), '4\n')
+    writeControl(stepPath(dir, 'runs'), '4\n')
     expect(captureIo(() => status(dir, ['--run', '2'])).stdout).toContain(
       'next → finish step 4 — `/plumbbob:verify` (or `/plumbbob:abandon` it; a run names range 3 of 3, which holds it)',
     )
@@ -308,7 +308,7 @@ describe('status — --run prints the run a /plumbbob:run invocation names — D
 
   it('renders exactly as before without the flag, and with --invoked', async () => {
     const dir = await runSession()
-    writeFileSync(grantPath(dir), 'steps 2-3\n')
+    writeControl(grantPath(dir), 'steps 2-3\n')
     const plain = captureIo(() => status(dir)).stdout
     expect(plain).not.toContain('run  range')
     expect(plain).toContain('next → run range 2 of 3 — `/plumbbob:run` (steps 2-3)')
@@ -542,12 +542,12 @@ describe('status --json prints the state as data', () => {
 
   it('reads a step in flight, and its pause once the card has shown', async () => {
     const dir = await dataSession()
-    writeFileSync(stepPath(dir, 'data'), '2\n')
+    writeControl(stepPath(dir, 'data'), '2\n')
     const building = read(dir)
     expect(building.state).toBe('in-flight')
     expect(building.moves[0]).toMatchObject({ id: 'verify', typed: false })
     expect(building.tasks.map((t) => t.status)).toEqual(['in_flight', 'pending'])
-    writeFileSync(pausePath(dir, 'data'), '2\n')
+    writeControl(pausePath(dir, 'data'), '2\n')
     writeGate(dir, true)
     const paused = read(dir)
     expect(paused.state).toBe('paused')
@@ -556,8 +556,8 @@ describe('status --json prints the state as data', () => {
 
   it('statusOutput returns what status prints and writes nothing, since plumbbob acp reads it over the protocol', async () => {
     const dir = await dataSession()
-    writeFileSync(stepPath(dir, 'data'), '2\n')
-    writeFileSync(pausePath(dir, 'data'), '2\n')
+    writeControl(stepPath(dir, 'data'), '2\n')
+    writeControl(pausePath(dir, 'data'), '2\n')
     for (const where of [dir, makeTempDir()]) {
       for (const args of [[], ['--json'], ['--questions']]) {
         let out = ''
@@ -581,16 +581,16 @@ describe('status --json prints the state as data', () => {
   it('carries the pause card on the table: the step, its Verdict, Summary and Readout, under a hash the work moves', async () => {
     const dir = await dataSession()
     expect(read(dir).card).toBeNull()
-    writeFileSync(stepPath(dir, 'data'), '2\n')
+    writeControl(stepPath(dir, 'data'), '2\n')
     expect(read(dir).card).toBeNull()
-    writeFileSync(pausePath(dir, 'data'), '2\n')
+    writeControl(pausePath(dir, 'data'), '2\n')
     writeGate(dir, true)
     // No blank line under the heading: the card reads it as handoff does, and leaves the file as it lies.
     const detail = '# Detail\n## Summary\n\nThe parser reads the header.\n'
     writeFileSync(detailPath(dir), detail)
     mkdirSync(join(dir, 'src'), { recursive: true })
     writeFileSync(join(dir, 'src', 'b.ts'), 'export const b = 1\n')
-    const relay = join(sidecarRoot(dir), 'RELAY')
+    const relay = relayPath(dir)
     const before = { pause: readFileSync(pausePath(dir, 'data'), 'utf8'), relay: readOr(relay) }
     const card = read(dir).card
     expect(card).toMatchObject({ kind: 'pause', step: 2, range: null, hash: expect.stringMatching(/^[0-9a-f]{16}$/) })
@@ -635,8 +635,8 @@ describe('status --json prints the state as data', () => {
 
   it('withholds the approval at a pause while the measured check is red, as the card does', async () => {
     const dir = await dataSession()
-    writeFileSync(stepPath(dir, 'data'), '2\n')
-    writeFileSync(pausePath(dir, 'data'), '2\n')
+    writeControl(stepPath(dir, 'data'), '2\n')
+    writeControl(pausePath(dir, 'data'), '2\n')
     writeGate(dir, false)
     const red = read(dir).moves.map((m) => m.id)
     expect(red).not.toContain('approve')
@@ -657,7 +657,7 @@ describe('status --json prints the state as data', () => {
     const dir = await dataSession()
     mkdirSync(buildDir(dir, 'second'), { recursive: true })
     writeFileSync(join(buildDir(dir, 'second'), 'intent.md'), '# Second\n')
-    writeFileSync(join(sidecarRoot(dir), 'STATE'), '')
+    writeControl(statePath(dir), '')
     const state = read(dir)
     expect(state.state).toBe('no-build')
     expect(state.moves.map((m) => [m.id, m.command, m.typed, m.primary])).toEqual([
@@ -752,7 +752,7 @@ describe('status — out-of-band receipts — D66 (oob-commits-surfaced)', () =>
     expect(stdout).toContain("1 commit since the last checkpoint landed outside plumbbob's ledger.")
 
     // The Verdict counts that same one commit: both surfaces drop the marker.
-    writeFileSync(stepPath(dir), '1\n')
+    writeControl(stepPath(dir), '1\n')
     writeFileSync(detailPath(dir), '# Detail · Step 1 · Plan Marker\n\n## Summary\n\nDone.\n')
     const { stdout: pause } = captureIo(() => handoff(dir, []))
     expect(pause).toContain('(1 commit outside the ledger)')
@@ -817,7 +817,7 @@ describe('status — the grain line — D165 (grain)', () => {
     const dir = await grained()
     mkdirSync(buildDir(dir, 'second-build'), { recursive: true })
     writeFileSync(join(buildDir(dir, 'second-build'), 'intent.md'), '# Second\n')
-    writeFileSync(join(sidecarRoot(dir), 'STATE'), '')
+    writeControl(statePath(dir), '')
     return dir
   }
 

@@ -167,10 +167,10 @@ describe('git-commit ask-hook — D66 (oob-commits-surfaced), checkpoint owns th
     expect(result.stdout).toContain('"permissionDecision": "ask"')
   })
 
-  it('guards a --local session too (flat STEP, no activeBuild cursor)', () => {
+  it('guards a --local session too (STEP at the top of .state/, no activeBuild cursor)', () => {
     const dir = makeFixtureRepo()
     runCli(dir, ['start', 'Latch', '--local'])
-    writeFileSync(join(dir, '.plumbbob', 'STEP'), '2\n')
+    writeSidecar(dir, 'STEP', '2\n')
     const result = preBashCommit(dir, 'git commit -m "wip"')
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('"permissionDecision": "ask"')

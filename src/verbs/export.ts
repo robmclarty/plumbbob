@@ -8,10 +8,9 @@
 
 import { existsSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { findRepoRoot } from '../lib/git.ts'
 import { notice, transition } from '../lib/notice.ts'
 import { freshPlan, planJsonPath } from '../lib/planfile.ts'
-import { activeBuild, buildDir } from '../lib/sidecar.ts'
+import { findRoot, activeBuild, buildDir } from '../lib/sidecar.ts'
 
 /**
  * Derive, check, and write `.plumbbob/builds/<slug>/plan.json` for the named
@@ -22,7 +21,7 @@ import { activeBuild, buildDir } from '../lib/sidecar.ts'
  * build folder with no intent.md.
  */
 export function exportPlan(cwd: string, args: ReadonlyArray<string>): number {
-  const root = findRepoRoot(cwd)
+  const root = findRoot(cwd)
   if (root === null) {
     process.stderr.write(notice({ fact: 'not inside a git repository', remedy: 'run plumbbob from inside the repo' }))
     return 1
