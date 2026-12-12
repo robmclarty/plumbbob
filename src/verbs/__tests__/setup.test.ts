@@ -107,13 +107,15 @@ describe('setup', () => {
     expect(excludeFile(dir)).toBe(oldLines) // an earlier plumbbob's lines stay where they are
   })
 
-  it('tells a clone an earlier --local start kept local that it is, and leaves its blanket line alone', () => {
+  it('tells a clone whose info/exclude ignores .plumbbob/ whole which verb removes the line, and leaves it alone', () => {
     const dir = makeTempRepo()
     writeFileSync(gitPath(dir, 'info/exclude'), '.plumbbob/\n')
     const { code, stdout } = captureIo(() => setup(dir))
     expect(code).toBe(0)
     expect(excludeFile(dir)).toBe('.plumbbob/\n')
-    expect(stdout).toContain('.plumbbob/ kept local in this clone')
+    expect(stdout).toContain('The shared info/exclude ignores .plumbbob/ whole')
+    expect(stdout).toContain('plumbbob doctor --migrate removes that one line')
+    expect(stdout).not.toContain('kept local')
     expect(stdout).not.toContain('gitignores')
   })
 

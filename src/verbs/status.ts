@@ -39,6 +39,7 @@ import {
   readInvoked,
   readPause,
   resolveBuild,
+  localSession,
   stepPath,
   type TypedSkill,
 } from '../lib/sidecar.ts'
@@ -164,8 +165,9 @@ export function statusOutput(cwd: string, args: ReadonlyArray<string> = []): str
   // A session with builds but no resolvable cursor (finish cleared it, or the repo
   // holds several builds and none is active) has no single dashboard to show, so
   // list the builds and point at `use` instead of rendering a broken, empty one.
+  // A local session has one: its record in `local/`, beside any builds.
   const { build: slug } = resolveBuild(root, rest)
-  if (slug === null) {
+  if (slug === null && !localSession(root)) {
     const builds = listBuilds(root)
     if (builds.length > 0 && json) {
       return stateJson('no-build', [...builds.map(useMove), { ...PLAN_MOVE, primary: false }], [], [])

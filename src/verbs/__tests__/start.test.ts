@@ -1,12 +1,30 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { start } from '../start.ts'
 import { status } from '../status.ts'
 import { parseStepFields } from '../../lib/intent.ts'
 import { parseBuildRanges } from '../../lib/orient.ts'
-import { activeBuild, buildDir, grantPath, hasSession, ignorePath, sidecarRoot, tickPath, TURN_HOOK_ENV, turnPath, writeControl, writeIgnores } from '../../lib/sidecar.ts'
+import {
+  activeBuild,
+  buildDir,
+  controlDir,
+  grantPath,
+  hasSession,
+  ignorePath,
+  intentPath,
+  localDir,
+  markPath,
+  sidecarRoot,
+  statePath,
+  stepPath,
+  tickPath,
+  TURN_HOOK_ENV,
+  turnPath,
+  writeControl,
+  writeIgnores,
+} from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
@@ -202,22 +220,77 @@ describe('start', () => {
     expect(hasSession(dir)).toBe(false)
   })
 
-  it('--local scaffolds the fully-untracked flat layout with no cursor — D26 (build-folders)', async () => {
+  it('--local writes its record to local/ and its markers to .state/, seeding no settings', async () => {
     const dir = makeTempRepo()
     const { code, stdout } = await captureIoAsync(() => start(dir, ['My Feature', '--local']))
     expect(code).toBe(0)
-    expect(existsSync(join(dir, '.plumbbob', 'intent.md'))).toBe(true)
-    expect(existsSync(join(dir, '.plumbbob', 'builds'))).toBe(false)
-    expect(activeBuild(dir)).toBeNull() // STATE present but empty; no builds/ to fall back to
-    expect(stdout).toContain('.plumbbob/intent.md')
-    // The flat record and its seeded settings are listed in this worktree's
-    // ignore file, and nothing goes to the shared info/exclude.
+    for (const name of ['intent.md', 'build-log.md', 'checkpoints']) expect(existsSync(join(localDir(dir), name))).toBe(true)
+    expect(existsSync(join(sidecarRoot(dir), 'intent.md'))).toBe(false) // nothing flat at the top
+    expect(existsSync(join(sidecarRoot(dir), 'builds'))).toBe(false)
+    expect(existsSync(join(sidecarRoot(dir), 'settings.json'))).toBe(false)
+    expect(activeBuild(dir)).toBeNull()
+    expect(intentPath(dir)).toBe(join(localDir(dir), 'intent.md'))
+    expect(stdout).toContain('.plumbbob/local/intent.md')
+    // The markers sit flat at the top of .state/, where the shell hooks look
+    // for a session with no build named.
+    expect(existsSync(markPath(dir))).toBe(true)
+    expect(markPath(dir)).toBe(join(controlDir(dir), 'MARK'))
+    expect(stepPath(dir)).toBe(join(controlDir(dir), 'STEP'))
+    // One line ignores the record, in this worktree's own ignore file; the
+    // shared info/exclude is untouched.
     const lines = readFileSync(ignorePath(dir), 'utf8').split('\n')
-    for (const line of ['/intent.md', '/build-log.md', '/checkpoints', '/settings.json', '/.state/']) {
-      expect(lines).toContain(line)
-    }
+    expect(lines).toContain('/local/')
+    expect(lines).not.toContain('/intent.md')
+    expect(lines).not.toContain('/settings.json')
     expect(readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8')).not.toContain('.plumbbob')
-    expect(execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })).toBe('')
+    expect(gitStatus(dir)).toBe('')
+  })
+
+  it('--local beside a lone tracked build leaves that build byte for byte and the tree clean', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Tracked one', '--slug', 'tracked-one']))
+    rmSync(statePath(dir)) // the tracked session finished
+    git(dir, ['add', '-A'])
+    git(dir, ['commit', '-q', '-m', 'the tracked build'])
+    const before = snapshot(buildDir(dir, 'tracked-one'))
+    const { code } = await captureIoAsync(() => start(dir, ['Local beside it', '--local']))
+    expect(code).toBe(0)
+    expect(activeBuild(dir)).toBeNull() // the lone build is never borrowed
+    expect(readFileSync(intentPath(dir), 'utf8')).toContain('Local beside it')
+    expect(snapshot(buildDir(dir, 'tracked-one'))).toEqual(before)
+    expect(gitStatus(dir)).toBe('')
+  })
+
+  it('a tracked start beside a finished local record opens a tracked session', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Local first', '--local']))
+    rmSync(statePath(dir)) // the local session finished; its record stays in local/
+    const local = snapshot(localDir(dir))
+    const { code } = await captureIoAsync(() => start(dir, ['Tracked next', '--slug', 'tracked-next']))
+    expect(code).toBe(0)
+    expect(activeBuild(dir)).toBe('tracked-next')
+    expect(intentPath(dir)).toBe(join(buildDir(dir, 'tracked-next'), 'intent.md'))
+    expect(readFileSync(intentPath(dir), 'utf8')).toContain('Tracked next')
+    expect(snapshot(localDir(dir))).toEqual(local)
+  })
+
+  it('a second --local start writes its scaffold over a finished local record, and a tracked build beside it stays byte for byte', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Tracked one', '--slug', 'tracked-one']))
+    rmSync(statePath(dir))
+    git(dir, ['add', '-A'])
+    git(dir, ['commit', '-q', '-m', 'the tracked build'])
+    const tracked = snapshot(buildDir(dir, 'tracked-one'))
+    await captureIoAsync(() => start(dir, ['First local', '--local']))
+    rmSync(statePath(dir))
+    const { code } = await captureIoAsync(() => start(dir, ['Second local', '--local']))
+    expect(code).toBe(0)
+    const intent = readFileSync(join(localDir(dir), 'intent.md'), 'utf8')
+    expect(intent).toContain('Second local')
+    expect(intent).not.toContain('First local')
+    expect(activeBuild(dir)).toBeNull()
+    expect(snapshot(buildDir(dir, 'tracked-one'))).toEqual(tracked)
+    expect(gitStatus(dir)).toBe('')
   })
 
   it('an untracked sidecar ignore file left from before does not trip the clean-tree refusal, per D22 (clean-baseline)', async () => {
@@ -406,3 +479,25 @@ describe('start', () => {
     expect(stderr).toContain('plumbbob finish')
   })
 })
+
+/** The tree's status, untracked files listed one by one: empty when clean. */
+function gitStatus(dir: string): string {
+  return execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })
+}
+
+/** Run git in `dir`, quietly. */
+function git(dir: string, args: ReadonlyArray<string>): void {
+  execFileSync('git', ['-C', dir, ...args], { stdio: 'ignore' })
+}
+
+/** Every file under `dir`, by path relative to it, with its bytes as text. */
+function snapshot(dir: string): Record<string, string> {
+  const files: Record<string, string> = {}
+  for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (entry.isFile()) {
+      const path = join(entry.parentPath, entry.name)
+      files[path.slice(dir.length + 1)] = readFileSync(path, 'utf8')
+    }
+  }
+  return files
+}

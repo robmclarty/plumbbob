@@ -11,17 +11,17 @@ import { readTemplate, stampTemplate } from '../lib/templates.ts'
 import { hasCommit, headSha, isDirtyBeyond } from '../lib/git.ts'
 import {
   findRoot,
+  DIRNAME,
+  IGNORE_FILE,
   sidecarRoot,
   buildDir,
+  localDir,
   listBuilds,
   slugify,
-  checkpointsPath,
-  intentPath,
-  buildLogPath,
   beginSession,
   hasSession,
   writeIgnores,
-  LOCAL_IGNORE_LINES,
+  LOCAL_IGNORE_LINE,
   buildDirIgnoreLine,
   buildFolderIgnored,
   planCommitted,
@@ -52,8 +52,8 @@ const CHECK_ECHO = 'checkride (set a "check" key in .plumbbob/settings.json to o
  * session is already active, and on a dirty tree (`--allow-dirty` records the
  * current HEAD anyway, with a data-loss warning). The default layout is a
  * tracked `.plumbbob/builds/<slug>/` folder that rides the branch into the PR;
- * `--local` keeps the whole sidecar untracked for repos that won't carry tool
- * folders. Ends with a plan-time probe of the check gate so an unconfigured
+ * `--local` keeps the record in an untracked `.plumbbob/local/` for repos that
+ * won't carry tool folders, and leaves every tracked build beside it alone. Ends with a plan-time probe of the check gate so an unconfigured
  * repo hears about it while the human is still deciding.
  */
 export async function start(cwd: string, args: ReadonlyArray<string>): Promise<number> {
@@ -163,34 +163,28 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
   beginSession(root, local ? null : slug)
   // Scaffold the tracked settings.json ONLY when absent, and seed it EMPTY: the
   // human owns this file once it exists, so a re-start must never touch it
-  // (see scaffoldSettings).
-  scaffoldSettings(root)
+  // (see scaffoldSettings). A local session seeds none: a file it wrote at
+  // the sidecar's top would show in a repo that tracks the folder.
+  if (!local) scaffoldSettings(root)
 
-  // `--local` keeps a fully untracked flat layout (the record at the
-  // sidecar's top, each flat file listed in the sidecar's ignore file); the
-  // default plants a tracked `builds/<slug>/` folder (the build's record
-  // [intent, build-log, checkpoints] rides its branch into the PR) and the
-  // ignore file covers only the machine's folder and a person's own files.
-  // Either way the lines go in the worktree's own file, never in the shared
-  // info/exclude, so no other checkout is touched. The slug is date-prefixed
-  // when derived (see datedSlug) and validated unique above; the CLI refuses
-  // a collision, never auto-suffixes.
-  let intentLocation: string
-  if (local) {
-    writeFileSync(checkpointsPath(root), `baseline ${sha}\n`)
-    writeFileSync(intentPath(root), stampBuild(readTemplate('intent.md'), title))
-    writeFileSync(buildLogPath(root), stampBuild(readTemplate('build-log.md'), title))
-    writeIgnores(root, LOCAL_IGNORE_LINES)
-    intentLocation = '.plumbbob/intent.md'
-  } else {
-    const dir = buildDir(root, slug)
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'checkpoints'), `baseline ${sha}\n`)
-    writeFileSync(join(dir, 'intent.md'), stampBuild(readTemplate('intent.md'), title))
-    writeFileSync(join(dir, 'build-log.md'), stampBuild(readTemplate('build-log.md'), title))
-    writeIgnores(root)
-    intentLocation = `.plumbbob/builds/${slug}/intent.md`
-  }
+  // `--local` writes its record into `local/`, named explicitly rather than
+  // resolved, so it can never land in a tracked build's folder, and adds the
+  // one line that ignores that folder; a finished local record there is
+  // written over, since its finish commit's body carries it. The default
+  // plants a tracked `builds/<slug>/` folder (the build's record [intent,
+  // build-log, checkpoints] rides its branch into the PR) and the ignore file
+  // covers only the machine's folder and a person's own files. Either way the
+  // lines go in the worktree's own file, never in the shared info/exclude, so
+  // no other checkout is touched. The slug is date-prefixed when derived (see
+  // datedSlug) and validated unique above; the CLI refuses a collision, never
+  // auto-suffixes.
+  const dir = local ? localDir(root) : buildDir(root, slug)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'checkpoints'), `baseline ${sha}\n`)
+  writeFileSync(join(dir, 'intent.md'), stampBuild(readTemplate('intent.md'), title))
+  writeFileSync(join(dir, 'build-log.md'), stampBuild(readTemplate('build-log.md'), title))
+  writeIgnores(root, local ? [LOCAL_IGNORE_LINE] : [])
+  const intentLocation = local ? '.plumbbob/local/intent.md' : `.plumbbob/builds/${slug}/intent.md`
 
   // The plan's entry stamp for the checkpoint latch: set TICK to the current
   // TURN, so `checkpoint --plan` only lands once the harness ledger records a
@@ -215,10 +209,21 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
   // an explicit `git add` of an ignored folder is a hard error. Detect it here,
   // once, so the record-only mode (plan/finish commits land empty; their bodies
   // carry the record, the files stay untracked) is a known mode from the start
-  // rather than a surprise at the first `checkpoint --plan`. `--local` already
-  // excludes the whole sidecar by design and says so, so skip the probe there.
-  // Guidance only, and the session is already open: a probe hiccup stays silent
-  // rather than half-crashing a scaffolded session.
+  // rather than a surprise at the first `checkpoint --plan`. A local record is
+  // ignored by design, so there the probe runs the other way: a repo that
+  // tracks the sidecar's ignore file keeps it untouched, and if it lacks the
+  // local line git sees the record. Guidance only, and the session is already
+  // open: a probe hiccup stays silent rather than half-crashing a scaffolded
+  // session.
+  if (local && !buildFolderIgnored(root, null)) {
+    advisories.push(
+      advisory({
+        fact: `git sees ${DIRNAME}/local/`,
+        detail: [`the tracked ${DIRNAME}/${IGNORE_FILE} has no local line`, 'plumbbob never edits a tracked copy'],
+        remedy: `add ${LOCAL_IGNORE_LINE} to ${DIRNAME}/${IGNORE_FILE} and commit it, so the local record stays out of git`,
+      }),
+    )
+  }
   if (!local && buildFolderIgnored(root, slug)) {
     advisories.push(
       advisory({
@@ -305,7 +310,7 @@ function keepLocal(root: string): number {
     return 1
   }
   const slug = activeBuild(root)
-  writeIgnores(root, slug === null ? LOCAL_IGNORE_LINES : [buildDirIgnoreLine(slug)])
+  writeIgnores(root, [slug === null ? LOCAL_IGNORE_LINE : buildDirIgnoreLine(slug)])
   printEnding(root, {
     tier: 'driver',
     render: 'start',

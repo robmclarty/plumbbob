@@ -22,6 +22,7 @@ import { parseBuildOrder, parseBuildRanges, parseOrderedSteps, parseSteps, range
 import {
   findRoot,
   activeBuild,
+  localSession,
   clearHandoff,
   clearTick,
   grantPath,
@@ -120,6 +121,12 @@ function sessionFindings(root: string): ReadonlyArray<Finding> {
     return [{ name: 'session', ok: true, detail: 'none open — nothing in flight to reconcile' }]
   }
 
+  // A local session names no build on purpose, so there is no cursor to
+  // repair: re-pointing it at a tracked build would put the session's next
+  // writes in that build's folder.
+  if (localSession(root)) {
+    return [{ name: 'cursor', ok: true, detail: 'a local session, on no build, its record in .plumbbob/local/' }]
+  }
   const slug = activeBuild(root)
   const findings: Finding[] = []
 

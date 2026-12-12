@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { recover } from '../recover.ts'
+import { commit, stageAll } from '../../lib/git.ts'
 import { start } from '../start.ts'
 import {
   activeBuild,
@@ -18,6 +19,7 @@ import {
   intentPath,
   markSpike,
   seamPath,
+  statePath,
   stepPath,
   tickPath,
   turnPath,
@@ -63,6 +65,19 @@ describe('recover — a consistent control plane', () => {
     expect(stdout).toContain('✓ phase: at the boundary')
     expect(stdout).toContain('control plane consistent — nothing to recover.')
     expect(stdout).not.toContain('✗')
+  })
+
+  it('offers no cursor repair for a local session beside a lone tracked build', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Tracked one']))
+    rmSync(statePath(dir))
+    stageAll(dir)
+    commit(dir, 'the tracked build')
+    await captureIoAsync(() => start(dir, ['Local beside', '--local']))
+    const { code, stdout } = captureIo(() => recover(dir, []))
+    expect(code).toBe(0)
+    expect(stdout).toContain('✓ cursor: a local session, on no build, its record in .plumbbob/local/')
+    expect(stdout).not.toContain('re-points the cursor')
   })
 
   it('says there is nothing to reconcile with no session, rather than refusing', () => {

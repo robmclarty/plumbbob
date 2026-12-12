@@ -17,7 +17,10 @@
 //    `git worktree remove`. doctor detects it and, with `--migrate`, moves it into the
 //    tracked `builds/<slug>/` layout: archive entries and the active session become
 //    build folders, `config` becomes `settings.json`, and the whole move is STAGED but
-//    never committed: the human owns that commit.
+//    never committed: the human owns that commit. The section also names an older
+//    `--local` session's record left flat in `.plumbbob/` and the blanket `.plumbbob/`
+//    line in info/exclude, which `--migrate` moves into `local/` and takes out, and
+//    control files present in both layouts, which it only reports.
 //
 // 3. Repo setup. Whether the repo is ready for a first build: the `.plumbbob/`
 //    folder, its settings.json, every control file ignored by git (by whatever
@@ -74,7 +77,7 @@ import { gateDetectsTools } from '../lib/check.ts'
 import { contractIssues, contractPaths } from '../lib/contract.ts'
 import { atisVersion } from '../lib/reachfile.ts'
 import { marketplacePlumbbob } from '../lib/plugins.ts'
-import { gitPath, hasCommit, stagePath } from '../lib/git.ts'
+import { gitPath, hasCommit, isTracked, stagePath } from '../lib/git.ts'
 import {
   findRoot,
   controlDir,
@@ -85,8 +88,12 @@ import {
   buildDir,
   buildFolder,
   buildFolderIgnored,
+  controlInBothLayouts,
+  flatRecord,
   IGNORE_FILE,
   listBuilds,
+  LOCAL_IGNORE_LINE,
+  moveFlatRecord,
   missingIgnores,
   readTurn,
   setActiveBuild,
@@ -266,6 +273,37 @@ export function inspectLegacy(root: string): Legacy | null {
 }
 
 /**
+ * The record an older plumbbob's `--local` start left flat at the sidecar's
+ * top, by name, or none.
+ *
+ * Told apart from the layout from before `builds/` by the same guard
+ * `inspectLegacy` keeps: a flat record that layout does not claim as its
+ * session (because `builds/` or `settings.json` sits beside it) is a local
+ * one. The two detections stay separate so a repo with no legacy layout still
+ * hears about its flat local session.
+ */
+export function inspectFlatLocal(root: string): ReadonlyArray<string> {
+  if (inspectLegacy(root)?.session === true) return []
+  return flatRecord(root)
+}
+
+/**
+ * Whether info/exclude carries the blanket `.plumbbob/` line an earlier
+ * plumbbob's `start --local` wrote there. Nothing writes it now; it hides
+ * every tracked build in every checkout of the repo, so `doctor` reports it
+ * and `doctor --migrate` takes it out.
+ */
+export function blanketExcluded(root: string): boolean {
+  try {
+    return readFileSync(gitPath(root, 'info/exclude'), 'utf8')
+      .split('\n')
+      .some((line) => line.trim() === `${DIRNAME}/` || line.trim() === DIRNAME)
+  } catch {
+    return false
+  }
+}
+
+/**
  * The first `# Heading` in a flat intent.md: the build title the slug derives from.
  */
 function titleFromIntent(path: string): string {
@@ -419,32 +457,97 @@ export function migrateSidecar(root: string): string[] {
 }
 
 /**
- * The sidecar section: legacy detection plus the migrate offer, or the migration
- * report under `--migrate`.
+ * Move an old flat local session into `local/` and take out the blanket
+ * `info/exclude` line, returning what moved for doctor to print.
  *
- * Returns the lines to print and how many problems it found (an un-migrated legacy
- * layout counts as one, so the exit code flags it).
+ * The record moves file by file, never over a file already in `local/`, so a
+ * name that stays behind is reported rather than lost. The ignore file gains
+ * the local line first, so the moved record is never visible to git, even
+ * for the moment between the two. Nothing is staged: a local record never
+ * rides a commit.
+ */
+function migrateFlatLocal(root: string): string[] {
+  const actions: string[] = []
+  const flat = inspectFlatLocal(root)
+  if (flat.length > 0) {
+    writeIgnores(root, [LOCAL_IGNORE_LINE])
+    const moved = moveFlatRecord(root)
+    if (moved.length > 0) actions.push(`the local session's record → ${DIRNAME}/local/ (${named(moved)})`)
+    const left = flat.filter((name) => !moved.includes(name))
+    if (left.length > 0) actions.push(`left in place, ${DIRNAME}/local/ already holds a file of the same name: ${named(left)}`)
+  }
+  if (blanketExcluded(root)) {
+    narrowExcludes(root)
+    actions.push(`removed the blanket ${DIRNAME}/ line from info/exclude`)
+    const settings = settingsPath(root)
+    if (existsSync(settings) && !isTracked(root, settings)) {
+      actions.push(`git now sees ${DIRNAME}/settings.json, which an earlier --local start seeded: commit it or delete it`)
+    }
+  }
+  return actions
+}
+
+/**
+ * The sidecar section: the layout from before `builds/` with its migrate
+ * offer, an old flat local session, the blanket `info/exclude` line, and
+ * control files present in both layouts; or, under `--migrate`, the report of
+ * what moved.
+ *
+ * Returns the lines to print and how many problems it found. An un-migrated
+ * legacy layout counts as one, and so do the blanket line and control files
+ * in both layouts; a flat local session still works where it is, so it is a
+ * ○ line. Control files in both layouts are only reported: nothing merges
+ * them, even under `--migrate`.
  */
 function sidecarReport(cwd: string, migrate: boolean): { readonly lines: string[]; readonly failed: number } {
   const root = findRoot(cwd)
-  const legacy = root === null ? null : inspectLegacy(root)
-  if (root === null || legacy === null) return { lines: [], failed: 0 }
+  if (root === null) return { lines: [], failed: 0 }
+  const legacy = inspectLegacy(root)
+  const flatLocal = inspectFlatLocal(root)
+  const blanket = blanketExcluded(root)
+  const both = controlInBothLayouts(root)
+  if (legacy === null && flatLocal.length === 0 && !blanket && both.length === 0) return { lines: [], failed: 0 }
 
   const lines = ['', 'plumbbob doctor — sidecar layout']
+  let failed = 0
   if (migrate) {
-    for (const action of migrateSidecar(root)) lines.push(`  ✓ ${action}`)
-    lines.push('  migrated. Review with `git status`, then commit the staged move yourself.')
-    return { lines, failed: 0 }
+    // The local session moves first, so the legacy pass cannot take its
+    // record for the pre-builds/ session and file it under builds/.
+    const local = migrateFlatLocal(root)
+    for (const action of local) lines.push(`  ✓ ${action}`)
+    if (legacy !== null) {
+      for (const action of migrateSidecar(root)) lines.push(`  ✓ ${action}`)
+      lines.push('  migrated. Review with `git status`, then commit the staged move yourself.')
+    } else if (local.length > 0) {
+      lines.push('  migrated. Nothing was staged: a local record never rides a commit.')
+    }
+  } else {
+    if (legacy !== null) {
+      const parts: string[] = []
+      if (legacy.session) parts.push('an active session')
+      if (legacy.archive.length > 0) parts.push(`${legacy.archive.length} archived build(s)`)
+      if (legacy.config) parts.push('a config file')
+      lines.push(`  ✗ legacy flat sidecar detected at .plumbbob/ (${parts.join(', ')}) — the pre-builds/ layout`)
+      lines.push('      → move it into the tracked builds/ layout: plumbbob doctor --migrate')
+      lines.push('        (archive/ + the active session → builds/, config → settings.json; staged, never committed)')
+      failed += 1
+    }
+    if (flatLocal.length > 0) {
+      lines.push(`  ○ an older --local session's record sits flat in ${DIRNAME}/ (${named(flatLocal)}); it still reads where it is`)
+      lines.push(`      → move it into ${DIRNAME}/local/: plumbbob doctor --migrate (never over a file already there)`)
+    }
+    if (blanket) {
+      lines.push(`  ✗ info/exclude ignores ${DIRNAME}/ whole, a line an earlier --local start wrote; it hides every build folder in every checkout`)
+      lines.push(`      → plumbbob doctor --migrate removes that one line; the sidecar's own ${IGNORE_FILE} keeps the control files ignored`)
+      failed += 1
+    }
   }
-
-  const parts: string[] = []
-  if (legacy.session) parts.push('an active session')
-  if (legacy.archive.length > 0) parts.push(`${legacy.archive.length} archived build(s)`)
-  if (legacy.config) parts.push('a config file')
-  lines.push(`  ✗ legacy flat sidecar detected at .plumbbob/ (${parts.join(', ')}) — the pre-builds/ layout`)
-  lines.push('      → move it into the tracked builds/ layout: plumbbob doctor --migrate')
-  lines.push('        (archive/ + the active session → builds/, config → settings.json; staged, never committed)')
-  return { lines, failed: 1 }
+  if (both.length > 0) {
+    lines.push(`  ✗ control files in both layouts: ${named(both)} beside their copies in ${DIRNAME}/.state/; this plumbbob reads ${DIRNAME}/.state/`)
+    lines.push('      → an older plumbbob wrote the others, likely on another host: check the plumbbob plugin version there. Nothing merges them.')
+    failed += 1
+  }
+  return { lines, failed }
 }
 
 // --- repo setup ---

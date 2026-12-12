@@ -11,8 +11,8 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { hasCommit } from '../lib/git.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { scaffoldSettings } from '../lib/settings.ts'
-import { findRoot, buildFolderIgnored, sidecarRoot, sidecarExcluded, unignoredControl, writeIgnores } from '../lib/sidecar.ts'
-import { inspectLegacy } from './doctor.ts'
+import { findRoot, buildFolderIgnored, sidecarRoot, unignoredControl, writeIgnores } from '../lib/sidecar.ts'
+import { blanketExcluded, inspectLegacy } from './doctor.ts'
 
 /**
  * A build slug that names no real build, for probing whether git would ignore
@@ -27,8 +27,9 @@ const PROBE_SLUG = 'example'
  * Refuses outside a git repo (the ignores and the baseline both need one) and
  * over a legacy flat sidecar, whose `config` the migration still has to carry
  * into settings.json; a scaffold written first would make the migration skip
- * it. A clone that keeps the whole sidecar untracked (the blanket `.plumbbob/`
- * line an earlier `start --local` wrote to info/exclude) is told so. A repo
+ * it. A clone whose info/exclude still carries the blanket `.plumbbob/` line
+ * an earlier `start --local` wrote is told that the line hides its build
+ * folders, and which verb takes it out; setup leaves it alone. A repo
  * that tracks the sidecar's ignore file keeps it untouched, and an advisory
  * names what it leaves uncovered. A repo with no commits yet is set up all the
  * same, with an advisory, since `start` needs a baseline commit to record.
@@ -66,7 +67,6 @@ export function setup(cwd: string): number {
   if (scaffoldSettings(root)) {
     added.push('settings.json')
   }
-  const local = sidecarExcluded(root)
   const ignored = writeIgnores(root).length
   if (ignored > 0) {
     added.push(`${ignored} ignore line${ignored === 1 ? '' : 's'}`)
@@ -80,10 +80,10 @@ export function setup(cwd: string): number {
       lead: transition({
         label: 'Setup',
         fact: added.length === 0 ? 'already in place, nothing added' : 'ready to plan',
-        detail: local ? ['.plumbbob/ kept local in this clone', ...detail] : detail,
+        detail,
         remedy: '/plumbbob:plan frames the first build',
       }),
-      advisories: setupAdvisories(root, local),
+      advisories: setupAdvisories(root),
     }),
   })
   return 0
@@ -95,12 +95,14 @@ export function setup(cwd: string): number {
  *
  * A control file git still does not ignore is one the setup could not cover:
  * it is tracked already, a negated pattern brings it back, or the repo tracks
- * the sidecar's ignore file and that file lacks the line. A sidecar git
- * ignores whole by the repo's own rules (not this clone's `--local` line) means
- * build folders cannot ride the branch, which `start` warns about too. A repo
+ * the sidecar's ignore file and that file lacks the line. The blanket line an
+ * earlier `--local` start left in info/exclude hides every build folder, and
+ * `doctor --migrate` removes it. A sidecar git ignores whole by the repo's own
+ * rules means build folders cannot ride the branch, which `start` warns about
+ * too. A repo
  * with no commits has nothing for `start` to record as its baseline.
  */
-function setupAdvisories(root: string, local: boolean): ReadonlyArray<string> {
+function setupAdvisories(root: string): ReadonlyArray<string> {
   const advisories: string[] = []
   const unignored = unignoredControl(root)
   if (unignored.length > 0) {
@@ -112,7 +114,15 @@ function setupAdvisories(root: string, local: boolean): ReadonlyArray<string> {
       }),
     )
   }
-  if (!local && buildFolderIgnored(root, PROBE_SLUG)) {
+  if (blanketExcluded(root)) {
+    advisories.push(
+      advisory({
+        fact: 'the shared info/exclude ignores .plumbbob/ whole',
+        detail: ['an earlier --local start wrote the line', 'it hides build folders in every checkout'],
+        remedy: 'plumbbob doctor --migrate removes that one line',
+      }),
+    )
+  } else if (buildFolderIgnored(root, PROBE_SLUG)) {
     advisories.push(
       advisory({
         fact: 'this repo gitignores .plumbbob/',

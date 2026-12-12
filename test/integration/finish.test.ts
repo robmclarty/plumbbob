@@ -118,8 +118,11 @@ describe('plumbbob finish — the close-out, D9 (finish-no-gate)/D29 (finish-rep
     expect(runCli(dir, ['finish']).status).toBe(0)
     // --local resolves no build, so no scope: a bare `chore: finish` — D68 (conventional-subjects).
     expect(headSubject(dir)).toBe('chore: finish')
-    // --local excludes the whole sidecar, so nothing under .plumbbob is tracked.
-    expect(gitTracked(dir, '.plumbbob/report.md')).toBe(false)
+    // --local keeps its record in the ignored local/ folder, so nothing under
+    // .plumbbob is tracked, and the report still got its tail.
+    expect(gitTracked(dir, '.plumbbob')).toBe(false)
+    expect(readSidecar(dir, 'report.md')).toContain('## Checkpoints')
+    expect(existsSync(join(dir, '.plumbbob', 'local', 'report.md'))).toBe(true)
     expect(sidecarExists(dir, 'STATE')).toBe(false)
     expect(runCli(dir, ['status']).stdout).toContain('NO ACTIVE SESSION')
   })

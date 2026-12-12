@@ -25,7 +25,7 @@
 
 import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { findRepoRoot, gitPath, ignoredPaths, isIgnored, isTracked, trackedPaths } from './git.ts'
+import { findRepoRoot, ignoredPaths, isIgnored, isTracked, trackedPaths } from './git.ts'
 
 /**
  * The sidecar folder's name, repo-relative. The one place the name is spelled;
@@ -70,6 +70,76 @@ function buildsDir(root: string): string {
  */
 export function buildDir(root: string, slug: string): string {
   return join(buildsDir(root), slug)
+}
+
+// The folder a `--local` session keeps its record in, beside `builds/`.
+const LOCAL_DIRNAME = 'local'
+
+/**
+ * A `--local` session's record: `.plumbbob/local/`, the same files a build's
+ * folder holds, kept out of git by one ignore line. A session is local because
+ * this folder holds its record while the cursor names no build, so a local
+ * session never resolves to a tracked build beside it, even the only one.
+ */
+export function localDir(root: string): string {
+  return join(sidecarRoot(root), LOCAL_DIRNAME)
+}
+
+/** Whether `dir` holds a build record: its plan or its checkpoints ledger. */
+function holdsRecord(dir: string): boolean {
+  return existsSync(join(dir, 'intent.md')) || existsSync(join(dir, 'checkpoints'))
+}
+
+/**
+ * The record files a `--local` session wrote flat at the sidecar's top before
+ * it had a folder of its own: the names `doctor --migrate` moves into
+ * `local/`. The spike reports and the evidence folder go with them, read from
+ * the listing.
+ */
+const FLAT_RECORD_FILES: ReadonlyArray<string> = [
+  'intent.md',
+  'build-log.md',
+  'checkpoints',
+  'research.md',
+  'plan.json',
+  'stats.json',
+  'report.md',
+  'reach.json',
+  'harness.json',
+  'evidence',
+]
+
+/**
+ * The record files sitting flat at the sidecar's top, by name, in the order
+ * they move: what an old `--local` session (or the layout from before
+ * `builds/`) left there. Empty when none is there.
+ */
+export function flatRecord(root: string): ReadonlyArray<string> {
+  let top: ReadonlyArray<string>
+  try {
+    top = readdirSync(sidecarRoot(root))
+  } catch {
+    return []
+  }
+  const spikes = top.filter((name) => /^spike-\d\d-.+\.md$/.test(name)).sort()
+  return [...FLAT_RECORD_FILES.filter((name) => top.includes(name)), ...spikes]
+}
+
+/**
+ * Move an old `--local` session's flat record into `local/`: each file to the
+ * same name there, only when nothing is there yet. Returns the names that
+ * moved; a name whose destination is taken stays where it is, so nothing is
+ * overwritten and nothing is lost. `doctor --migrate` calls it; no read path
+ * does, since a flat record reads in place until then.
+ */
+export function moveFlatRecord(root: string): ReadonlyArray<string> {
+  const moved: string[] = []
+  for (const name of flatRecord(root)) {
+    const to = join(localDir(root), name)
+    moveIfAbsent(join(sidecarRoot(root), name), to)
+    if (existsSync(to) && !existsSync(join(sidecarRoot(root), name))) moved.push(name)
+  }
+  return moved
 }
 
 // The machine's folder inside the sidecar. Spelled with a leading dot, not
@@ -169,6 +239,28 @@ export function migrateLayout(root: string): boolean {
 }
 
 /**
+ * The control files still at their old paths, repo-relative: each one a file
+ * of the same name already holds the new path for, which `migrateLayout`
+ * leaves where it is. They mean two layouts are live on one repo, most often
+ * an older plumbbob on another host that opened a session the old way; this
+ * CLI reads `.state/` and nothing merges them.
+ */
+export function controlInBothLayouts(root: string): ReadonlyArray<string> {
+  const both = (from: string, to: string): boolean => existsSync(from) && existsSync(to)
+  const found = [...SESSION_FILES, ...MARKER_FILES]
+    .filter((name) => both(join(sidecarRoot(root), name), join(controlDir(root), name)))
+    .map((name) => `${DIRNAME}/${name}`)
+  for (const slug of listBuilds(root)) {
+    for (const name of MARKER_FILES) {
+      if (both(join(buildDir(root, slug), name), join(controlDir(root), 'builds', slug, name))) {
+        found.push(`${DIRNAME}/builds/${slug}/${name}`)
+      }
+    }
+  }
+  return found
+}
+
+/**
  * Rename `from` to `to` when `from` is there and `to` is not. Best-effort: a
  * move that throws leaves the file where it was, which a later pass retries.
  */
@@ -251,8 +343,8 @@ export function listBuilds(root: string): ReadonlyArray<string> {
 
 /**
  * Resolve which build a verb acts on: an explicit `--build <slug>` flag → the
- * cursor in STATE → the sole build in `builds/` → null (the caller then refuses
- * with a hint).
+ * cursor in STATE → null for an open session whose record is local → the sole
+ * build in `builds/` → null (the caller then refuses with a hint).
  *
  * One-active-per-worktree holds by construction: the cursor is STATE's
  * single-line content, so it can never point at two builds.
@@ -261,15 +353,28 @@ export function activeBuild(root: string, flag?: string): string | null {
   if (flag !== undefined && flag.length > 0) return flag
   const cursor = readCursor(root)
   if (cursor !== null) return cursor
+  // A local session is on no build: it never borrows a tracked build beside
+  // it. With no session open the sole build still answers.
+  if (localSession(root)) return null
   const builds = listBuilds(root)
   return builds.length === 1 ? (builds[0] ?? null) : null
+}
+
+/**
+ * Whether the open session is a local one: its cursor names no build and its
+ * record sits in `local/`, or flat at the sidecar's top where an older
+ * plumbbob put it. A verb that would ask which build to act on reads the
+ * local record instead.
+ */
+export function localSession(root: string): boolean {
+  return hasSession(root) && readCursor(root) === null && (holdsRecord(localDir(root)) || holdsRecord(sidecarRoot(root)))
 }
 
 /**
  * STATE's content (the active-build cursor) or null when it names no build.
  *
  * Empty means "no build" (--local, or a session whose cursor is unset), so
- * activeBuild falls through to the sole-build rule. The literal value `active`
+ * activeBuild falls through to the local record, then the sole-build rule. The literal value `active`
  * is reserved and reads as unset: a legacy STATE layout wrote it as a bare
  * sentinel (the cursor lived elsewhere then), and treating it as a cursor would
  * send the tool chasing a build named "active". No derived slug collides with it
@@ -311,24 +416,29 @@ export function statePath(root: string): string {
 }
 
 /**
- * Where a build's record lives: the `builds/<slug>/`
- * folder for the resolved build, else the flat sidecar root.
+ * Where a build's record lives: the `builds/<slug>/` folder for the resolved
+ * build, else the local record's folder.
  *
  * `slug` is the value the verb already resolved via `resolveBuild`/`activeBuild`;
  * omit it and the dir resolves from the cursor (the default the
- * executor-agnostic path reads lean on). Either way a `null` slug falls back to
- * the flat sidecar root, which covers the `--local` layout and any
- * no-cursor/no-build repo: the path reads stay stable even before a tracked
- * build exists or when a "no active session" guard is about to fire.
+ * executor-agnostic path reads lean on). A `null` slug names `local/`, which
+ * covers the `--local` layout and any no-cursor/no-build repo, so the path
+ * reads stay stable even before a record exists or when a "no active session"
+ * guard is about to fire. The one exception is a record an older plumbbob
+ * left flat at the sidecar's top with nothing in `local/`: it is read where
+ * it is, so a session caught mid-step by the upgrade keeps working until
+ * `doctor --migrate` moves it.
  */
 function artifactDir(root: string, slug?: string | null): string {
   const resolved = slug === undefined ? activeBuild(root) : slug
-  return resolved === null ? sidecarRoot(root) : buildDir(root, resolved)
+  if (resolved !== null) return buildDir(root, resolved)
+  const local = localDir(root)
+  return !holdsRecord(local) && holdsRecord(sidecarRoot(root)) ? sidecarRoot(root) : local
 }
 
 /**
  * The resolved build's artifact folder: the `builds/<slug>/` dir for the active
- * build (or the flat sidecar root under `--local`/no-cursor).
+ * build, or `local/` under `--local`/no-cursor.
  *
  * Public so the plan-approval commit can stage exactly this build's scaffold and
  * nothing else; `slug` follows the same resolution as the path helpers above.
@@ -341,19 +451,22 @@ export function buildFolder(root: string, slug?: string | null): string {
  * Whether git ignores the build's record here: the probe `checkpoint --plan`
  * acts on, since an ignored record lands its plan commit record-only.
  *
- * A build's folder is probed as a folder. A `--local` session's record sits
- * flat at the sidecar's top, which the sidecar's own ignore file covers file
- * by file and cannot cover as a folder, so there the probe is the record's
- * `intent.md`. A repo whose own ignore rules cover `.plumbbob/`, or an earlier
- * `--local` start's blanket line in info/exclude, reads as ignored either way.
+ * A build's folder is probed as a folder, which a build kept local after it
+ * opened has its own ignore line for. A `--local` session's record is probed
+ * through its `intent.md`, since `local/` may not exist yet for git to call a
+ * folder, and a record an older plumbbob left flat at the sidecar's top can
+ * only be probed file by file. A repo whose own ignore rules cover
+ * `.plumbbob/`, or the blanket line an earlier `--local` start wrote to
+ * info/exclude, reads as ignored either way.
  *
  * Best-effort: a probe that throws (a fatal `git check-ignore`) reads as not
  * ignored, so a caller only warning about it stays quiet rather than crashing.
  */
 export function buildFolderIgnored(root: string, slug?: string | null): boolean {
-  const folder = buildFolder(root, slug)
+  const resolved = slug === undefined ? activeBuild(root) : slug
+  const folder = artifactDir(root, resolved)
   try {
-    return isIgnored(root, folder === sidecarRoot(root) ? join(folder, 'intent.md') : folder)
+    return isIgnored(root, resolved === null ? join(folder, 'intent.md') : folder)
   } catch {
     return false
   }
@@ -907,7 +1020,7 @@ export function hasSession(root: string): boolean {
  * Open the session and point its cursor at `slug`.
  *
  * Null under --local / no build, which leaves STATE present but empty so
- * activeBuild falls through to the sole-build rule. `finish` removes the file,
+ * activeBuild resolves the local record, never a tracked build beside it. `finish` removes the file,
  * closing the session and clearing the cursor in one delete.
  */
 export function beginSession(root: string, slug: string | null = null): void {
@@ -1602,24 +1715,11 @@ const IGNORE_LINES: ReadonlyArray<string> = [
 ]
 
 /**
- * The extra lines a `--local` session adds: its record still lives flat at the
- * sidecar's top, beside a settings file it seeds, and none of it may ride a
- * commit. Each line names a flat file the tracked layout never writes, so the
- * lines stay harmless once the session is over.
+ * The one line a `--local` session adds: its record folder, which never rides
+ * a commit. Only a local start writes it, so a repo that never ran one carries
+ * no line for a folder it does not have.
  */
-export const LOCAL_IGNORE_LINES: ReadonlyArray<string> = [
-  '/settings.json',
-  '/intent.md',
-  '/build-log.md',
-  '/checkpoints',
-  '/research.md',
-  '/plan.json',
-  '/stats.json',
-  '/report.md',
-  '/reach.json',
-  '/harness.json',
-  '/spike-*.md',
-]
+export const LOCAL_IGNORE_LINE = `/${LOCAL_DIRNAME}/`
 
 /**
  * The ignore line that keeps one build's folder out of git, for a session kept
@@ -1715,30 +1815,4 @@ function coveredBy(pattern: string, path: string): boolean {
     .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
     .join('[^/]+')
   return new RegExp(pattern.endsWith('/') ? `^${body}/` : `^${body}$`).test(path)
-}
-
-/**
- * Whether info/exclude already carries `pattern` verbatim.
- *
- * Absent or unreadable reads as "no": the caller's job is to write it, not to
- * fail on a repo that has never been excluded.
- */
-function hasExclude(root: string, pattern: string): boolean {
-  try {
-    return readFileSync(gitPath(root, 'info/exclude'), 'utf8')
-      .split('\n')
-      .some((line) => line.trim() === pattern)
-  } catch {
-    return false
-  }
-}
-
-/**
- * Whether this clone keeps the whole sidecar untracked: info/exclude carries
- * the blanket `.plumbbob/` line an earlier plumbbob's `start --local` wrote.
- * Nothing writes that line now; it is read so a session that predates the
- * ignore file is still told apart.
- */
-export function sidecarExcluded(root: string): boolean {
-  return hasExclude(root, `${DIRNAME}/`)
 }

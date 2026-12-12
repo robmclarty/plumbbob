@@ -6,7 +6,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildDir, controlDir, markerDir, sidecarRoot } from '../../src/lib/sidecar.ts'
+import { buildFolder, controlDir, markerDir, sidecarRoot } from '../../src/lib/sidecar.ts'
 
 const CLI = fileURLToPath(new URL('../../src/cli.ts', import.meta.url))
 const created: string[] = []
@@ -103,8 +103,8 @@ export function runCli(
 // under `.state/builds/<slug>/`. These helpers mirror that split so a test can name a
 // file without knowing where it lives: record names resolve under the active build
 // folder (named by STATE's content, D28 (state-cursor)), marker names under that
-// build's marker folder, session names in `.state/`, and everything else (settings,
-// the detail file) stays flat. The paths come from src/lib/sidecar.ts, so a test
+// build's marker folder (a `--local` session's record in `local/`), session names in
+// `.state/`, and everything else (settings, the detail file) stays flat. The paths come from src/lib/sidecar.ts, so a test
 // names a file the way the CLI does.
 const RECORD = new Set(['intent.md', 'build-log.md', 'report.md', 'checkpoints'])
 const MARKERS = new Set(['STEP', 'SEAM', 'SPIKE', 'TICK', 'PAUSE', 'STOP', 'MARK', 'BASE', 'handoff.json'])
@@ -125,7 +125,7 @@ function sidecarPath(dir: string, name: string): string {
   const slug = activeBuildSlug(dir)
   if (SESSION.has(name)) return join(controlDir(dir), name)
   if (MARKERS.has(name)) return join(markerDir(dir, slug), name)
-  if (slug !== null && RECORD.has(name)) return join(buildDir(dir, slug), name)
+  if (RECORD.has(name)) return join(buildFolder(dir, slug), name)
   return join(sidecarRoot(dir), name)
 }
 

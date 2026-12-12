@@ -28,7 +28,10 @@ import {
   bumpStepStat,
   clearTick,
   buildDirIgnoreLine,
+  buildFolderIgnored,
   findRoot,
+  LOCAL_IGNORE_LINE,
+  localDir,
   grantPath,
   ignoreFileTracked,
   ignorePath,
@@ -65,9 +68,10 @@ describe('path helpers', () => {
     const root = '/tmp/x'
     expect(sidecarRoot(root)).toBe('/tmp/x/.plumbbob')
     expect(controlDir(root)).toBe('/tmp/x/.plumbbob/.state')
-    expect(checkpointsPath(root)).toBe('/tmp/x/.plumbbob/checkpoints')
-    expect(intentPath(root)).toBe('/tmp/x/.plumbbob/intent.md')
-    expect(buildLogPath(root)).toBe('/tmp/x/.plumbbob/build-log.md')
+    // With no build named, the record is a local session's, in local/.
+    expect(checkpointsPath(root)).toBe('/tmp/x/.plumbbob/local/checkpoints')
+    expect(intentPath(root)).toBe('/tmp/x/.plumbbob/local/intent.md')
+    expect(buildLogPath(root)).toBe('/tmp/x/.plumbbob/local/build-log.md')
     // The session's own files sit at the top of .state/ whichever build is on.
     expect(statePath(root)).toBe('/tmp/x/.plumbbob/.state/STATE')
     expect(turnPath(root)).toBe('/tmp/x/.plumbbob/.state/TURN')
@@ -365,6 +369,54 @@ describe('activeBuild', () => {
   })
 })
 
+describe('the local record', () => {
+  /** A repo with one tracked build and an open session that names no build. */
+  function besideOneBuild(): string {
+    const dir = makeTempRepo()
+    mkdirSync(buildDir(dir, 'only-one'), { recursive: true })
+    writeFileSync(join(buildDir(dir, 'only-one'), 'intent.md'), '# Only one\n')
+    beginSession(dir)
+    return dir
+  }
+
+  it('an open session whose record is in local/ is on no build, even beside the only one', () => {
+    const dir = besideOneBuild()
+    mkdirSync(localDir(dir), { recursive: true })
+    writeFileSync(join(localDir(dir), 'intent.md'), '# Local\n')
+    expect(activeBuild(dir)).toBeNull()
+    expect(intentPath(dir)).toBe(join(localDir(dir), 'intent.md'))
+    expect(stepPath(dir)).toBe(join(controlDir(dir), 'STEP'))
+  })
+
+  it('a record an older plumbbob left flat is read in place, and local/ wins once it holds one', () => {
+    const dir = besideOneBuild()
+    writeFileSync(join(sidecarRoot(dir), 'checkpoints'), 'baseline abc\n')
+    expect(activeBuild(dir)).toBeNull()
+    expect(checkpointsPath(dir)).toBe(join(sidecarRoot(dir), 'checkpoints'))
+    mkdirSync(localDir(dir), { recursive: true })
+    writeFileSync(join(localDir(dir), 'checkpoints'), 'baseline def\n')
+    expect(checkpointsPath(dir)).toBe(join(localDir(dir), 'checkpoints'))
+  })
+
+  it('with no session open, the sole build still answers for the reads made after finish', () => {
+    const dir = makeTempRepo()
+    mkdirSync(buildDir(dir, 'only-one'), { recursive: true })
+    mkdirSync(localDir(dir), { recursive: true })
+    writeFileSync(join(localDir(dir), 'intent.md'), '# Finished local\n')
+    expect(activeBuild(dir)).toBe('only-one')
+  })
+
+  it('reads as ignored for a session in local/ and for a build kept local after it opened', () => {
+    const dir = makeTempRepo()
+    writeIgnores(dir, [LOCAL_IGNORE_LINE, buildDirIgnoreLine('kept')])
+    expect(buildFolderIgnored(dir, null)).toBe(true)
+    mkdirSync(buildDir(dir, 'kept'), { recursive: true })
+    expect(buildFolderIgnored(dir, 'kept')).toBe(true)
+    mkdirSync(buildDir(dir, 'tracked'), { recursive: true })
+    expect(buildFolderIgnored(dir, 'tracked')).toBe(false)
+  })
+})
+
 // The ignore lines plumbbob writes, in the order it writes them.
 const STANDARD_LINES = [
   '/.gitignore',
@@ -546,10 +598,10 @@ describe('per-build stats (research/07 Build 2b)', () => {
     expect(readStats(dir, 'stats-build')['1']?.redChecks).toBe(1)
   })
 
-  it('resolves the flat sidecar under --local (null slug) and is NOT ignored when tracked', () => {
+  it('resolves the local record under --local (null slug) and is NOT ignored when tracked', () => {
     const dir = statsRepo()
     stampStepStat(dir, null, 1, 'startedAt', 'x')
-    expect(existsSync(join(sidecarRoot(dir), 'stats.json'))).toBe(true)
+    expect(existsSync(join(sidecarRoot(dir), 'local', 'stats.json'))).toBe(true)
     // Tracked layout: stats.json must ride the branch; nothing the standard
     // ignore lines hold may match it.
     writeIgnores(dir)

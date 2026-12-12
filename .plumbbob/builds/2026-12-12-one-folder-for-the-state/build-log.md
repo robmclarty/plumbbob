@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 3 — feat(ignore): one self-ignoring file in the sidecar
+**Current step:** 4 — feat(start): a local session in its own folder
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -25,7 +25,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 
 - ☑ 1. refactor(sidecar): one root for every path
 - ☑ 2. feat(sidecar): the machine's files under .state/
-- ☐ 3. feat(ignore): one self-ignoring file in the sidecar
+- ☑ 3. feat(ignore): one self-ignoring file in the sidecar
 - ☐ 4. feat(start): a local session in its own folder
 - ☐ 5. feat(detail): the detail beside its build
 - ☑ 6. fix(hooks): the shell hooks read the new layout
@@ -156,3 +156,4 @@ folder, so it rides the branch into the PR.)*
 - 2026-12-12 — step 6 checkpointed · 22ff9ecc8 — fix(hooks): the shell hooks read the new layout (8m)
 - 2026-12-12 — step 2 checkpointed · 995d52b6c — feat(sidecar): the machine's files under .state/ (1 red, 65m)
 - 2026-12-12 — step 2 checkpointed · 2c23e5e92 — feat(sidecar): the machine's files under .state/ (1 red, 68m)
+- 2026-12-12 — step 3 checkpointed · 56f4a6bf1 — feat(ignore): one self-ignoring file in the sidecar (40m)

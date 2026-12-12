@@ -13,9 +13,9 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSy
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { doctor, inspectLegacy, migrateSidecar } from '../doctor.ts'
+import { doctor, inspectFlatLocal, inspectLegacy, migrateSidecar } from '../doctor.ts'
 import type { GateEnv } from '../doctor.ts'
-import { activeBuild, buildDir, ignorePath, intentPath, stepPath, turnPath, writeControl, writeIgnores } from '../../lib/sidecar.ts'
+import { activeBuild, buildDir, controlDir, ignorePath, intentPath, localDir, sidecarRoot, statePath, stepPath, turnPath, writeControl, writeIgnores } from '../../lib/sidecar.ts'
 import { setLocalSetting, settingsPath } from '../../lib/settings.ts'
 import { gitPath, headSha } from '../../lib/git.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
@@ -380,6 +380,113 @@ describe('doctor — migration', () => {
     expect(lines).not.toContain('.plumbbob/STATE') // nothing new is written to info/exclude
     // The sidecar's own ignore file covers the control plane in its place.
     expect(readFileSync(ignorePath(dir), 'utf8').split('\n')).toContain('/.state/')
+  })
+})
+
+// A repo with an older plumbbob's --local session caught mid-step: the record
+// flat at the sidecar's top beside the settings it seeded, a lone tracked
+// build beside it, and the blanket line that start wrote to info/exclude.
+function flatLocalRepo(): string {
+  const dir = makeTempRepo()
+  const sc = sidecarRoot(dir)
+  mkdirSync(buildDir(dir, 'tracked-one'), { recursive: true })
+  writeFileSync(join(buildDir(dir, 'tracked-one'), 'intent.md'), '# Tracked one\n')
+  writeFileSync(settingsPath(dir), '{}\n')
+  git(dir, ['add', '-A'])
+  git(dir, ['commit', '-q', '-m', 'a tracked build'])
+  writeFileSync(join(sc, 'STATE'), '')
+  writeFileSync(join(sc, 'STEP'), '2\n')
+  writeFileSync(join(sc, 'intent.md'), '# Old local\n')
+  writeFileSync(join(sc, 'build-log.md'), '- parked: keep me\n')
+  writeFileSync(join(sc, 'checkpoints'), `baseline ${headSha(dir)}\n`)
+  writeFileSync(join(sc, 'spike-01-probe.md'), '# probe\n')
+  writeFileSync(join(dir, '.git', 'info', 'exclude'), 'node_modules/\n.plumbbob/\n')
+  return dir
+}
+
+describe('doctor: an older local session and the blanket line', () => {
+  it('reads a flat local session where it is until it moves, on no tracked build', () => {
+    const dir = flatLocalRepo()
+    expect(inspectLegacy(dir)).toBeNull()
+    expect(inspectFlatLocal(dir)).toEqual(['intent.md', 'build-log.md', 'checkpoints', 'spike-01-probe.md'])
+    expect(activeBuild(dir)).toBeNull() // the lone tracked build is never borrowed
+    expect(intentPath(dir)).toBe(join(sidecarRoot(dir), 'intent.md'))
+  })
+
+  it('reports the flat local session and the blanket line, and exits 1 for the line', async () => {
+    const dir = flatLocalRepo()
+    const { code, stdout } = await captureIoAsync(() => doctor(dir, []))
+    expect(code).toBe(1)
+    expect(stdout).not.toContain('legacy flat sidecar')
+    expect(stdout).toContain("○ an older --local session's record sits flat in .plumbbob/ (intent.md, build-log.md, and 2 others); it still reads where it is")
+    expect(stdout).toContain('→ move it into .plumbbob/local/: plumbbob doctor --migrate')
+    expect(stdout).toContain('✗ info/exclude ignores .plumbbob/ whole')
+    // The first verb already moved the step marker to the top of .state/.
+    expect(readFileSync(stepPath(dir), 'utf8')).toBe('2\n')
+    expect(stepPath(dir)).toBe(join(controlDir(dir), 'STEP'))
+  })
+
+  it('--migrate moves the record into local/, removes the blanket line, and keeps the tracked build as it was', async () => {
+    const dir = flatLocalRepo()
+    const tracked = readFileSync(join(buildDir(dir, 'tracked-one'), 'intent.md'), 'utf8')
+    const { stdout } = await captureIoAsync(() => doctor(dir, ['--migrate']))
+    expect(stdout).toContain("✓ the local session's record → .plumbbob/local/")
+    expect(stdout).toContain('✓ removed the blanket .plumbbob/ line from info/exclude')
+    expect(readFileSync(join(localDir(dir), 'build-log.md'), 'utf8')).toBe('- parked: keep me\n')
+    expect(existsSync(join(localDir(dir), 'spike-01-probe.md'))).toBe(true)
+    expect(existsSync(join(sidecarRoot(dir), 'intent.md'))).toBe(false)
+    expect(intentPath(dir)).toBe(join(localDir(dir), 'intent.md'))
+    expect(activeBuild(dir)).toBeNull()
+    expect(readFileSync(gitPath(dir, 'info/exclude'), 'utf8').split('\n')).toEqual(['node_modules/', ''])
+    expect(readFileSync(ignorePath(dir), 'utf8').split('\n')).toContain('/local/')
+    expect(readFileSync(join(buildDir(dir, 'tracked-one'), 'intent.md'), 'utf8')).toBe(tracked)
+    expect(staged(dir)).toEqual([]) // a local record never rides a commit
+    expect(git(dir, ['status', '--porcelain', '--untracked-files=all'])).toBe('')
+    // A second run finds nothing left to say about the layout.
+    const again = await captureIoAsync(() => doctor(dir, []))
+    expect(again.stdout).not.toContain('sidecar layout')
+  })
+
+  it('--migrate never moves a flat file over one already in local/', async () => {
+    const dir = flatLocalRepo()
+    mkdirSync(localDir(dir), { recursive: true })
+    writeFileSync(join(localDir(dir), 'intent.md'), '# Already here\n')
+    const { stdout } = await captureIoAsync(() => doctor(dir, ['--migrate']))
+    expect(stdout).toContain('left in place, .plumbbob/local/ already holds a file of the same name: intent.md')
+    expect(readFileSync(join(localDir(dir), 'intent.md'), 'utf8')).toBe('# Already here\n')
+    expect(readFileSync(join(sidecarRoot(dir), 'intent.md'), 'utf8')).toBe('# Old local\n')
+    expect(readFileSync(join(localDir(dir), 'checkpoints'), 'utf8')).toMatch(/^baseline /)
+  })
+
+  it('names an untracked settings file the blanket line was hiding', async () => {
+    const dir = makeTempRepo()
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(settingsPath(dir), '{}\n')
+    writeFileSync(join(dir, '.git', 'info', 'exclude'), '.plumbbob/\n')
+    const { stdout } = await captureIoAsync(() => doctor(dir, ['--migrate']))
+    expect(stdout).toContain('git now sees .plumbbob/settings.json, which an earlier --local start seeded: commit it or delete it')
+    expect(readFileSync(settingsPath(dir), 'utf8')).toBe('{}\n')
+  })
+
+  it('reports control files present in both layouts, names the one it reads, and moves nothing', async () => {
+    const dir = makeTempRepo()
+    mkdirSync(buildDir(dir, 'b'), { recursive: true })
+    writeControl(statePath(dir), 'b\n')
+    writeControl(turnPath(dir), '4\n')
+    writeFileSync(join(sidecarRoot(dir), 'STATE'), 'other\n')
+    writeFileSync(join(sidecarRoot(dir), 'TURN'), '9\n')
+    writeFileSync(join(buildDir(dir, 'b'), 'STEP'), '1\n')
+    writeControl(stepPath(dir, 'b'), '3\n')
+    for (const args of [[], ['--migrate']]) {
+      const { code, stdout } = await captureIoAsync(() => doctor(dir, args))
+      expect(code).toBe(1)
+      expect(stdout).toContain('✗ control files in both layouts: .plumbbob/STATE, .plumbbob/TURN, .plumbbob/builds/b/STEP beside their copies in .plumbbob/.state/; this plumbbob reads .plumbbob/.state/')
+      expect(stdout).toContain('check the plumbbob plugin version there')
+    }
+    expect(readFileSync(join(sidecarRoot(dir), 'TURN'), 'utf8')).toBe('9\n')
+    expect(readFileSync(turnPath(dir), 'utf8')).toBe('4\n')
+    expect(readFileSync(join(buildDir(dir, 'b'), 'STEP'), 'utf8')).toBe('1\n')
+    expect(readFileSync(stepPath(dir, 'b'), 'utf8')).toBe('3\n')
   })
 })
 

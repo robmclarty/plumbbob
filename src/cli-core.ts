@@ -101,7 +101,7 @@ const VERBS: ReadonlyArray<Verb> = [
     args: [{ name: '<title>', gloss: 'what you are building (quoted)' }],
     flags: [
       { name: '--slug', value: '<name>', gloss: 'use this slug verbatim instead of the derived YYYY-MM-DD-<title-slug>' },
-      { name: '--local', gloss: 'opt into the old fully-untracked flat layout' },
+      { name: '--local', gloss: 'keep the record untracked in .plumbbob/local/' },
       { name: '--allow-dirty', gloss: 'record the current HEAD as baseline despite a dirty tree' },
     ],
     notes: 'Refuses (exit 1) on an empty title, a slug collision, a non-git directory, a repo with no commits, an already-active session, or a dirty tree.',

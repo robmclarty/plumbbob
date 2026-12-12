@@ -4,7 +4,7 @@
 // the sidecar.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { diffLines, planCard, planEditUnseen, planRead, settlePlan, stampPlanCard } from '../planmark.ts'
 import { foldVerdict, measureRange, parseBuildRanges, parseRecap, planRowFromEdit, recapLines, spentRowValue } from '../orient.ts'
@@ -161,7 +161,7 @@ describe('planEditUnseen', () => {
   /** A sidecar holding `plan`, a mark of PLAN taken in turn `marked`, and TURN at `turn` (null for a host with no hook). */
   function held(plan: string, turn: number | null, marked: number | null = turn): string {
     const dir = makeTempRepo()
-    mkdirSync(join(dir, '.plumbbob'), { recursive: true })
+    mkdirSync(dirname(intentPath(dir, null)), { recursive: true })
     writeFileSync(intentPath(dir, null), plan)
     if (turn !== null) writeControl(turnPath(dir), `${turn}\n`)
     writeMark(dir, null, { turn: marked, step: 1, text: PLAN })
@@ -218,7 +218,7 @@ describe('settlePlan', () => {
 
   function sidecar(plan: string, mark: PlanMark, inFlight: number | null): string {
     const dir = makeTempRepo()
-    mkdirSync(join(dir, '.plumbbob'), { recursive: true })
+    mkdirSync(dirname(intentPath(dir, null)), { recursive: true })
     writeFileSync(intentPath(dir, null), plan)
     writeControl(turnPath(dir), '7\n')
     writeMark(dir, null, mark)
@@ -300,7 +300,7 @@ describe('the mark file', () => {
 describe('the plan card stamp and the read it dates', () => {
   function repo(plan: string): string {
     const dir = makeTempRepo()
-    mkdirSync(join(dir, '.plumbbob'), { recursive: true })
+    mkdirSync(dirname(intentPath(dir, null)), { recursive: true })
     writeFileSync(intentPath(dir, null), plan)
     return dir
   }

@@ -84,6 +84,19 @@ describe('status', () => {
     expect(stdout).toContain('second-build')
   })
 
+  it('renders a local session beside a tracked build, never the build list', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Tracked one']))
+    rmSync(statePath(dir))
+    stageAll(dir)
+    commit(dir, 'the tracked build')
+    await captureIoAsync(() => start(dir, ['Local beside', '--local']))
+    const { code, stdout } = captureIo(() => status(dir))
+    expect(code).toBe(0)
+    expect(stdout).not.toContain('NO ACTIVE BUILD')
+    expect(stdout).toContain('Local beside')
+  })
+
   it('renders the dashboard for the build named by --build', async () => {
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['First Build']))
