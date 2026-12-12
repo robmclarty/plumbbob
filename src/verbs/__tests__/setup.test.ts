@@ -13,7 +13,7 @@ import { start } from '../start.ts'
 import { gitPath } from '../../lib/git.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
 import { settingsPath } from '../../lib/settings.ts'
-import { excludeSidecar, hasSession, sidecarDir, unignoredControl } from '../../lib/sidecar.ts'
+import { excludeSidecar, hasSession, sidecarRoot, unignoredControl } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 
@@ -33,7 +33,7 @@ describe('setup', () => {
     const { code, stdout, stderr } = captureIo(() => setup(dir))
     expect(code).toBe(0)
     expect(stderr).toBe('')
-    expect(existsSync(sidecarDir(dir))).toBe(true)
+    expect(existsSync(sidecarRoot(dir))).toBe(true)
     expect(readFileSync(settingsPath(dir), 'utf8')).toBe('{}\n')
     expect(unignoredControl(dir)).toEqual([])
     for (const file of ['.plumbbob/STATE', '.plumbbob/TURN', '.plumbbob/PROMPT', '.plumbbob/RELAY', '.check/']) {
@@ -78,7 +78,7 @@ describe('setup', () => {
 
   it('never touches a settings.json that already exists', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), '{ "check": "npm test" }\n')
     const { stdout } = captureIo(() => setup(dir))
     expect(readFileSync(settingsPath(dir), 'utf8')).toBe('{ "check": "npm test" }\n')
@@ -126,8 +126,8 @@ describe('setup', () => {
 
   it('names a control file git still sees, which an exclude line cannot cover', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
-    writeFileSync(join(sidecarDir(dir), 'TURN'), '3\n')
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'TURN'), '3\n')
     git(dir, ['add', '.plumbbob/TURN'])
     git(dir, ['commit', '-q', '-m', 'tracked by mistake'])
     const { code, stdout } = captureIo(() => setup(dir))
@@ -149,13 +149,13 @@ describe('setup', () => {
     expect(code).toBe(1)
     expect(stdout).toBe('')
     expect(stderr).toContain('plumbbob: not a git repository')
-    expect(existsSync(sidecarDir(dir))).toBe(false)
+    expect(existsSync(sidecarRoot(dir))).toBe(false)
   })
 
   it('refuses over a legacy flat sidecar, so the migration still carries its config', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
-    writeFileSync(join(sidecarDir(dir), 'config'), 'check=pnpm run check\n')
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'config'), 'check=pnpm run check\n')
     const { code, stderr } = captureIo(() => setup(dir))
     expect(code).toBe(1)
     expect(stderr).toContain('a legacy flat sidecar is here')

@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findRepoRoot, resetHard, untrackedPaths } from '../lib/git.ts'
-import { bumpStepStat, checkpointsPath, clearHandoff, clearPause, hasSession, resolveBuild, seamPath, sidecarDir, stepPath } from '../lib/sidecar.ts'
+import { bumpStepStat, checkpointsPath, clearHandoff, clearPause, hasSession, resolveBuild, seamPath, sidecarRoot, stepPath } from '../lib/sidecar.ts'
 import { isArtifactPath, matchesSeam } from '../lib/intent.ts'
 import { AT_BOUNDARY, syncBuildLogState } from '../lib/buildlogsync.ts'
 import { ending, notice, printEnding, transition } from '../lib/notice.ts'
@@ -126,7 +126,7 @@ export function revert(cwd: string, args: ReadonlyArray<string>): number {
  * so it is the safe direction to be wrong in. Only paths that currently exist are returned.
  */
 function plumbbobOwnedPaths(root: string): ReadonlyArray<string> {
-  const paths = [sidecarDir(root)]
+  const paths = [sidecarRoot(root)]
   try {
     for (const name of readdirSync(fileURLToPath(new URL('../../skills', import.meta.url)))) {
       paths.push(join(root, '.claude', 'skills', name))

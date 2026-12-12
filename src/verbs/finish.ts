@@ -15,7 +15,6 @@
 
 import { keepPlanCurrent } from '../lib/planfile.ts'
 import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
 import { commit, findRepoRoot, isDirty, stageAll } from '../lib/git.ts'
 import { readCommitBody } from '../lib/commitbody.ts'
 import {
@@ -32,8 +31,8 @@ import {
   resolveBuild,
   seamPath,
   setGrant,
-  sidecarDir,
   spikePath,
+  statePath,
   stepPath,
   type StepStats,
 } from '../lib/sidecar.ts'
@@ -113,7 +112,7 @@ export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
   clearMark(root, slug)
   clearBase(root, slug)
   setGrant(root, null)
-  rmSync(join(sidecarDir(root), 'STATE'), { force: true })
+  rmSync(statePath(root), { force: true })
 
   // The whole ending in the fixed order: the lead line, the advisory that
   // qualifies it (finishing without a report is guidance, never a gate; the

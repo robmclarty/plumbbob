@@ -2,18 +2,18 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { afterAll, describe, expect, it } from 'vitest'
 import { FINE_SEAM_LIMIT, grainFindings, resolveGrain } from '../grain.ts'
 import { localSettingsPath, settingsPath } from '../settings.ts'
-import { sidecarDir } from '../sidecar.ts'
+import { sidecarRoot } from '../sidecar.ts'
 import { cleanupTempRepos, makeTempDir } from '../../../test/helpers/temp-repo.ts'
 
 afterAll(cleanupTempRepos)
 
 function writeProject(root: string, obj: unknown): void {
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   writeFileSync(settingsPath(root), JSON.stringify(obj))
 }
 
 function writeLocal(root: string, obj: unknown): void {
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   writeFileSync(localSettingsPath(root), JSON.stringify(obj))
 }
 
@@ -117,7 +117,7 @@ describe('resolveGrain — D165 (grain)', () => {
     expect(resolveGrain(dir)).toBe('fine')
 
     const other = makeTempDir()
-    mkdirSync(sidecarDir(other), { recursive: true })
+    mkdirSync(sidecarRoot(other), { recursive: true })
     writeFileSync(settingsPath(other), '{ not json')
     expect(resolveGrain(other)).toBe('default')
   })

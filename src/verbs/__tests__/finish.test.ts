@@ -7,7 +7,7 @@ import { revert } from '../revert.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
 import { settingsPath } from '../../lib/settings.ts'
 import { start } from '../start.ts'
-import { bumpStepStat, checkpointsPath, grantPath, hasSession, intentPath, reportPath, sidecarDir, stampStepStat, tickPath } from '../../lib/sidecar.ts'
+import { bumpStepStat, checkpointsPath, grantPath, hasSession, intentPath, reportPath, sidecarRoot, stampStepStat, tickPath } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 import { cleanupFixtures, makeFixtureRepo, runCli } from '../../../test/helpers/fixture-repo.ts'
@@ -29,7 +29,7 @@ describe('finish', () => {
     expect(hasSession(dir)).toBe(false)
     // the tracked build folder itself is the archive: intent.md stays, and no archive/ is created.
     expect(existsSync(intentPath(dir))).toBe(true)
-    expect(existsSync(join(sidecarDir(dir), 'archive'))).toBe(false)
+    expect(existsSync(join(sidecarRoot(dir), 'archive'))).toBe(false)
     expect(subject(dir)).toBe('chore(finishing-up): finish') // Conventional Commits subject; the `plumbbob finish` marker rides in the body
     const body = execFileSync('git', ['-C', dir, 'log', '-1', '--format=%b'], { encoding: 'utf8' })
     expect(body).toContain('plumbbob finish')
@@ -62,7 +62,7 @@ describe('finish', () => {
     // Cursor and session share the STATE file, so one delete both closes the session
     // and clears the cursor: there is no separate settings.local.json write to undo.
     expect(hasSession(dir)).toBe(false)
-    expect(existsSync(join(sidecarDir(dir), 'STATE'))).toBe(false)
+    expect(existsSync(join(sidecarRoot(dir), 'STATE'))).toBe(false)
     expect(execFileSync('git', ['-C', dir, 'status', '--porcelain'], { encoding: 'utf8' }).trim()).toBe('')
   })
 
@@ -156,7 +156,7 @@ describe('finish (subprocess) — --body on a socket stdin', () => {
     expect(stderr).toContain('--body refuses')
     expect(stderr).toContain("<<'BODY'")
     // The session never closed: STATE (the session sentinel finish clears last) is still there.
-    expect(existsSync(join(sidecarDir(dir), 'STATE'))).toBe(true)
+    expect(existsSync(join(sidecarRoot(dir), 'STATE'))).toBe(true)
   })
 })
 

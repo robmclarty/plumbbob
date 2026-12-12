@@ -18,6 +18,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseBuildTitle, parseStepLike, parseStepMeta, parseStepSeam, scrapeBullets } from './intent.ts'
+import { repoSidecar } from './sidecar.ts'
 
 /**
  * The contract major version this plumbbob speaks.
@@ -525,13 +526,15 @@ export type AgentListing = {
  * The project agents tier: `.plumbbob/agents/` under the repo root.
  */
 export function projectAgentsDir(root: string): string {
-  return join(root, '.plumbbob', 'agents')
+  return join(repoSidecar(root), 'agents')
 }
 
 /**
  * The personal agents tier: `~/.plumbbob/agents/`, the user's own library.
  */
 export function personalAgentsDir(home: string): string {
+  // The home folder shares the name but not the root: it never moves with the state.
+  // ast-grep-ignore: one-sidecar-root
   return join(home, '.plumbbob', 'agents')
 }
 

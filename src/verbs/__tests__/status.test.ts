@@ -5,7 +5,7 @@ import { status, statusOutput } from '../status.ts'
 import { handoff } from '../handoff.ts'
 import { start } from '../start.ts'
 import { applyTurn } from '../turn.ts'
-import { buildDir, checkpointsPath, detailPath, grantPath, intentPath, markSpike, pausePath, sidecarDir, stepPath, stopPath } from '../../lib/sidecar.ts'
+import { buildDir, checkpointsPath, detailPath, grantPath, intentPath, markSpike, pausePath, sidecarRoot, stepPath, stopPath } from '../../lib/sidecar.ts'
 import { localSettingsPath, settingsPath } from '../../lib/settings.ts'
 import { formatVerbHelp } from '../../cli-core.ts'
 import { commit, headSha, stageAll } from '../../lib/git.ts'
@@ -75,7 +75,7 @@ describe('status', () => {
     // a second build folder + no cursor → activeBuild cannot resolve one
     mkdirSync(buildDir(dir, 'second-build'), { recursive: true })
     writeFileSync(join(buildDir(dir, 'second-build'), 'intent.md'), '# Second\n')
-    writeFileSync(join(sidecarDir(dir), 'STATE'), '') // clear the cursor (empty STATE content)
+    writeFileSync(join(sidecarRoot(dir), 'STATE'), '') // clear the cursor (empty STATE content)
 
     const { code, stdout } = captureIo(() => status(dir))
     expect(code).toBe(0)
@@ -590,7 +590,7 @@ describe('status --json prints the state as data', () => {
     writeFileSync(detailPath(dir), detail)
     mkdirSync(join(dir, 'src'), { recursive: true })
     writeFileSync(join(dir, 'src', 'b.ts'), 'export const b = 1\n')
-    const relay = join(sidecarDir(dir), 'RELAY')
+    const relay = join(sidecarRoot(dir), 'RELAY')
     const before = { pause: readFileSync(pausePath(dir, 'data'), 'utf8'), relay: readOr(relay) }
     const card = read(dir).card
     expect(card).toMatchObject({ kind: 'pause', step: 2, range: null, hash: expect.stringMatching(/^[0-9a-f]{16}$/) })
@@ -657,7 +657,7 @@ describe('status --json prints the state as data', () => {
     const dir = await dataSession()
     mkdirSync(buildDir(dir, 'second'), { recursive: true })
     writeFileSync(join(buildDir(dir, 'second'), 'intent.md'), '# Second\n')
-    writeFileSync(join(sidecarDir(dir), 'STATE'), '')
+    writeFileSync(join(sidecarRoot(dir), 'STATE'), '')
     const state = read(dir)
     expect(state.state).toBe('no-build')
     expect(state.moves.map((m) => [m.id, m.command, m.typed, m.primary])).toEqual([
@@ -817,7 +817,7 @@ describe('status — the grain line — D165 (grain)', () => {
     const dir = await grained()
     mkdirSync(buildDir(dir, 'second-build'), { recursive: true })
     writeFileSync(join(buildDir(dir, 'second-build'), 'intent.md'), '# Second\n')
-    writeFileSync(join(sidecarDir(dir), 'STATE'), '')
+    writeFileSync(join(sidecarRoot(dir), 'STATE'), '')
     return dir
   }
 
@@ -860,7 +860,7 @@ describe('status — the grain line — D165 (grain)', () => {
 
   it('prints it beneath the NO ACTIVE SESSION sentinel, which stays the first line, so a plan cut before a session opens reads it', async () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), JSON.stringify({ grain: 'fine' }))
     const { code, stdout } = captureIo(() => status(dir))
     expect(code).toBe(0)
@@ -871,7 +871,7 @@ describe('status — the grain line — D165 (grain)', () => {
 
   it('prints the sentinel alone outside a git repo, where there are no settings to read', async () => {
     const dir = makeTempDir()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), JSON.stringify({ grain: 'fine' }))
     expect(captureIo(() => status(dir)).stdout).toBe('NO ACTIVE SESSION\n')
   })
@@ -888,7 +888,7 @@ describe('status — the grain line — D165 (grain)', () => {
     const dir = await grained()
     const lost = await withoutCursor()
     const bare = makeTempRepo()
-    mkdirSync(sidecarDir(bare), { recursive: true })
+    mkdirSync(sidecarRoot(bare), { recursive: true })
     const views: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
       [dir, []],
       [dir, ['--run', '']],
@@ -909,7 +909,7 @@ describe('status — the grain line — D165 (grain)', () => {
     const dir = await grained()
     const lost = await withoutCursor()
     const bare = makeTempRepo()
-    mkdirSync(sidecarDir(bare), { recursive: true })
+    mkdirSync(sidecarRoot(bare), { recursive: true })
     const views: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
       [dir, ['--json']],
       [dir, ['--json', '--run', '']],
@@ -970,7 +970,7 @@ describe('status — the grain line — D165 (grain)', () => {
       expect(captureIo(() => status(lost)).stdout).toBe(`${listed}\n${HOST}\n`)
 
       const bare = makeTempRepo()
-      mkdirSync(sidecarDir(bare), { recursive: true })
+      mkdirSync(sidecarRoot(bare), { recursive: true })
       writeFileSync(settingsPath(bare), JSON.stringify({ orchestration: 'host' }))
       expect(captureIo(() => status(bare)).stdout).toBe(`NO ACTIVE SESSION\n\n${HOST}\n`)
     })

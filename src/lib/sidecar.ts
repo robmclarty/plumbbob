@@ -24,12 +24,30 @@ import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, r
 import { dirname, join } from 'node:path'
 import { gitPath, ignoredPaths, isIgnored } from './git.ts'
 
-const DIRNAME = '.plumbbob' // the sidecar folder name at the repo root
+/**
+ * The sidecar folder's name, repo-relative. The one place the name is spelled;
+ * a caller that compares or stages a repo-relative path reads it from here.
+ */
+export const DIRNAME = '.plumbbob'
 
 /**
- * The sidecar root: `<root>/.plumbbob`.
+ * Where the session's state lives: `<root>/.plumbbob` today.
+ *
+ * Every control and build path is built on this one function, so moving the
+ * state is a change here and nowhere else.
  */
-export function sidecarDir(root: string): string {
+export function sidecarRoot(root: string): string {
+  return join(root, DIRNAME)
+}
+
+/**
+ * The repo's own sidecar folder: `<root>/.plumbbob`, which holds the team's
+ * settings and project agents.
+ *
+ * It names the same folder as `sidecarRoot` for now, and stays in the repo
+ * when the state moves, because settings and agents belong to the code.
+ */
+export function repoSidecar(root: string): string {
   return join(root, DIRNAME)
 }
 
@@ -41,7 +59,7 @@ export function sidecarDir(root: string): string {
  * (the in-flight STEP/SEAM/SPIKE markers do too, but stay git-excluded).
  */
 function buildsDir(root: string): string {
-  return join(root, DIRNAME, 'builds')
+  return join(sidecarRoot(root), 'builds')
 }
 
 /**
@@ -158,8 +176,8 @@ export function resolveBuild(
 /**
  * The STATE file: session sentinel and active-build cursor in one.
  */
-function statePath(root: string): string {
-  return join(root, DIRNAME, 'STATE')
+export function statePath(root: string): string {
+  return join(sidecarRoot(root), 'STATE')
 }
 
 /**
@@ -175,7 +193,7 @@ function statePath(root: string): string {
  */
 function artifactDir(root: string, slug?: string | null): string {
   const resolved = slug === undefined ? activeBuild(root) : slug
-  return resolved === null ? sidecarDir(root) : buildDir(root, resolved)
+  return resolved === null ? sidecarRoot(root) : buildDir(root, resolved)
 }
 
 /**
@@ -627,7 +645,7 @@ export function readEvidence(root: string, slug: string | null | undefined, step
  * detail.md: the in-flight step's full detail, at the flat sidecar root.
  */
 export function detailPath(root: string): string {
-  return join(root, DIRNAME, 'detail.md')
+  return join(sidecarRoot(root), 'detail.md')
 }
 
 /**
@@ -813,14 +831,14 @@ export function clearSpike(root: string, slug?: string | null): void {
  * TURN: the human-turn count the UserPromptSubmit hook maintains.
  */
 export function turnPath(root: string): string {
-  return join(root, DIRNAME, 'TURN')
+  return join(sidecarRoot(root), 'TURN')
 }
 
 /**
  * GRANT: the one-turn self-approval minted from the human's literal prompt.
  */
 export function grantPath(root: string): string {
-  return join(root, DIRNAME, 'GRANT')
+  return join(sidecarRoot(root), 'GRANT')
 }
 
 /**
@@ -846,7 +864,7 @@ export function setGrant(root: string, grant: string | null): void {
  * run landed it. The latch never reads it.
  */
 export function runPath(root: string): string {
-  return join(root, DIRNAME, 'RUN')
+  return join(sidecarRoot(root), 'RUN')
 }
 
 /**
@@ -883,7 +901,7 @@ export type TypedSkill = 'build' | 'run'
  * this turn, as the turn hook read it from the prompt.
  */
 function invokedPath(root: string): string {
-  return join(root, DIRNAME, 'INVOKED')
+  return join(sidecarRoot(root), 'INVOKED')
 }
 
 /**
@@ -926,7 +944,7 @@ export function readInvoked(root: string, skill: TypedSkill): string | null {
  * PROMPT: the id of the last prompt the turn hook saw, typed or not.
  */
 export function promptPath(root: string): string {
-  return join(root, DIRNAME, 'PROMPT')
+  return join(sidecarRoot(root), 'PROMPT')
 }
 
 /**
@@ -1267,7 +1285,7 @@ export type RelayRecord = Relay & { readonly turn: number; readonly held?: numbe
  * RELAY: the ending the CLI printed last, at the flat sidecar root.
  */
 export function relayPath(root: string): string {
-  return join(root, DIRNAME, 'RELAY')
+  return join(sidecarRoot(root), 'RELAY')
 }
 
 /**

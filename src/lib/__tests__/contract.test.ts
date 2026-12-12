@@ -2,18 +2,18 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { afterAll, describe, expect, it } from 'vitest'
 import { contractIssues, contractPaths, contractTouched, type ContractTree } from '../contract.ts'
 import { localSettingsPath, settingsPath } from '../settings.ts'
-import { sidecarDir } from '../sidecar.ts'
+import { sidecarRoot } from '../sidecar.ts'
 import { cleanupTempRepos, makeTempDir } from '../../../test/helpers/temp-repo.ts'
 
 afterAll(cleanupTempRepos)
 
 function writeProject(root: string, obj: unknown): void {
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   writeFileSync(settingsPath(root), JSON.stringify(obj))
 }
 
 function writeLocal(root: string, obj: unknown): void {
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   writeFileSync(localSettingsPath(root), JSON.stringify(obj))
 }
 
@@ -65,7 +65,7 @@ describe('contractPaths — D164 (contract-paths)', () => {
 
   it('reads a malformed settings.json as nothing', () => {
     const dir = makeTempDir()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), '{ not json')
     expect(contractPaths(dir)).toEqual([])
   })

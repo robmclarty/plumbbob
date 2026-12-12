@@ -6,7 +6,7 @@ import { start } from '../start.ts'
 import { status } from '../status.ts'
 import { parseStepFields } from '../../lib/intent.ts'
 import { parseBuildRanges } from '../../lib/orient.ts'
-import { activeBuild, buildDir, excludeControl, grantPath, hasSession, sidecarDir, tickPath, TURN_HOOK_ENV, turnPath } from '../../lib/sidecar.ts'
+import { activeBuild, buildDir, excludeControl, grantPath, hasSession, sidecarRoot, tickPath, TURN_HOOK_ENV, turnPath } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
@@ -73,7 +73,7 @@ describe('start', () => {
     // A prior session left the ledger and its excludes behind: TURN is excluded
     // control, so it must not read as the dirty tree `start` refuses on.
     excludeControl(dir)
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(turnPath(dir), '3\n')
     const { code } = await captureIoAsync(() => start(dir, ['My Feature']))
     expect(code).toBe(0)
@@ -104,7 +104,7 @@ describe('start', () => {
   it('leaves a surviving ledger alone when the hook is said to be live', async () => {
     const dir = makeTempRepo()
     excludeControl(dir)
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(turnPath(dir), '3\n')
     const saved = process.env[TURN_HOOK_ENV]
     process.env[TURN_HOOK_ENV] = '1'
@@ -120,7 +120,7 @@ describe('start', () => {
   it('clears a stale GRANT left behind by an earlier session — D65 (human-typed-grants), one-turn lifetime', async () => {
     const dir = makeTempRepo()
     excludeControl(dir)
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(turnPath(dir), '3\n')
     writeFileSync(grantPath(dir), 'auto\n') // an abandoned session's last tick minted this
     const { code } = await captureIoAsync(() => start(dir, ['My Feature']))
@@ -148,8 +148,8 @@ describe('start', () => {
 
   it('probes silently when a check is already configured (settings.local.json)', async () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
-    writeFileSync(join(sidecarDir(dir), 'settings.local.json'), JSON.stringify({ check: 'true' }))
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'settings.local.json'), JSON.stringify({ check: 'true' }))
     excludeControl(dir) // keep the untracked overlay from reading as a dirty tree
     const { code, stdout } = await captureIoAsync(() => start(dir, ['Configured Repo']))
     expect(code).toBe(0)
@@ -330,20 +330,20 @@ describe('start', () => {
 
   it('lets the untracked settings scaffold stand beside a clean baseline — D126 (setup-before-start)', async () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
-    writeFileSync(join(sidecarDir(dir), 'settings.json'), '{\n  "check": "true"\n}\n')
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'settings.json'), '{\n  "check": "true"\n}\n')
     const { code, stdout } = await captureIoAsync(() => start(dir, ['after setup']))
     expect(code).toBe(0)
     expect(stdout).not.toContain('dirty tree')
     // start never rewrites the file it found.
-    expect(readFileSync(join(sidecarDir(dir), 'settings.json'), 'utf8')).toBe('{\n  "check": "true"\n}\n')
+    expect(readFileSync(join(sidecarRoot(dir), 'settings.json'), 'utf8')).toBe('{\n  "check": "true"\n}\n')
   })
 
   it('still refuses when anything beyond the settings scaffold is untracked', async () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
-    writeFileSync(join(sidecarDir(dir), 'settings.json'), '{}\n')
-    writeFileSync(join(sidecarDir(dir), 'notes.md'), 'mine\n')
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'settings.json'), '{}\n')
+    writeFileSync(join(sidecarRoot(dir), 'notes.md'), 'mine\n')
     const { code, stderr } = await captureIoAsync(() => start(dir, ['after setup']))
     expect(code).toBe(1)
     expect(stderr).toContain('the working tree is dirty')

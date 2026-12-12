@@ -10,7 +10,7 @@ import { detectGate } from '../lib/check.ts'
 import { readTemplate, stampTemplate } from '../lib/templates.ts'
 import { findRepoRoot, hasCommit, headSha, isDirtyBeyond } from '../lib/git.ts'
 import {
-  sidecarDir,
+  sidecarRoot,
   buildDir,
   listBuilds,
   slugify,
@@ -146,7 +146,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
 
   const sha = headSha(root)
 
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   // beginSession writes STATE: one file that is both the session sentinel (its
   // existence means a session is live) and the active-build cursor (its single
   // line names the build every verb acts on). Point it at this build: null

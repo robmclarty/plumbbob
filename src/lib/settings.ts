@@ -31,8 +31,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-
-const DIRNAME = '.plumbbob' // the sidecar folder name at the repo root
+import { DIRNAME, repoSidecar } from './sidecar.ts'
 
 /**
  * The settings scaffold, repo-relative, as `git status` names it untracked:
@@ -45,7 +44,7 @@ export const SETTINGS_SCAFFOLD = `${DIRNAME}/settings.json`
  * The tracked project-defaults file: `.plumbbob/settings.json`.
  */
 export function settingsPath(root: string): string {
-  return join(root, DIRNAME, 'settings.json')
+  return join(repoSidecar(root), 'settings.json')
 }
 
 /**
@@ -70,7 +69,7 @@ export function scaffoldSettings(root: string): boolean {
  * The untracked personal overlay: `.plumbbob/settings.local.json`.
  */
 export function localSettingsPath(root: string): string {
-  return join(root, DIRNAME, 'settings.local.json')
+  return join(repoSidecar(root), 'settings.local.json')
 }
 
 type Settings = Record<string, unknown>

@@ -1,18 +1,18 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { afterAll, describe, expect, it } from 'vitest'
 import { resolveString, resolveBoolean, resolveTrackedList, settingsPath, localSettingsPath } from '../settings.ts'
-import { sidecarDir } from '../sidecar.ts'
+import { sidecarRoot } from '../sidecar.ts'
 import { cleanupTempRepos, makeTempDir } from '../../../test/helpers/temp-repo.ts'
 
 afterAll(cleanupTempRepos)
 
 function writeProject(root: string, obj: unknown): void {
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   writeFileSync(settingsPath(root), JSON.stringify(obj))
 }
 
 function writeLocal(root: string, obj: unknown): void {
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   writeFileSync(localSettingsPath(root), JSON.stringify(obj))
 }
 
@@ -49,7 +49,7 @@ describe('resolveString', () => {
 
   it('survives a malformed settings file by falling back to the default', () => {
     const dir = makeTempDir()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), '{ not json')
     expect(resolveString(dir, 'check', 'pnpm run check')).toBe('pnpm run check')
   })
@@ -135,7 +135,7 @@ describe('resolveTrackedList', () => {
 
   it('survives a malformed settings file by reading nothing', () => {
     const dir = makeTempDir()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), '{ "contractPaths": ["packages/shared/"')
     expect(resolveTrackedList(dir, 'contractPaths')).toEqual([])
   })

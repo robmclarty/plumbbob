@@ -76,6 +76,7 @@ import { marketplacePlumbbob } from '../lib/plugins.ts'
 import { findRepoRoot, gitPath, hasCommit, stagePath } from '../lib/git.ts'
 import {
   activeBuild,
+  DIRNAME,
   buildDir,
   buildFolder,
   buildFolderIgnored,
@@ -83,7 +84,7 @@ import {
   listBuilds,
   readTurn,
   setActiveBuild,
-  sidecarDir,
+  sidecarRoot,
   slugify,
   unignoredControl,
 } from '../lib/sidecar.ts'
@@ -247,7 +248,7 @@ function subdirs(dir: string): string[] {
  * `settings.json`): that guard is what keeps `--local` untouched.
  */
 export function inspectLegacy(root: string): Legacy | null {
-  const dir = sidecarDir(root)
+  const dir = sidecarRoot(root)
   if (!existsSync(dir)) return null
   const config = existsSync(join(dir, 'config'))
   const archive = subdirs(join(dir, 'archive'))
@@ -329,7 +330,7 @@ function narrowExcludes(root: string): void {
       .split('\n')
       .filter((line) => {
         const t = line.trim()
-        return t !== '.plumbbob/' && t !== '.plumbbob'
+        return t !== `${DIRNAME}/` && t !== DIRNAME
       })
     writeFileSync(exclude, kept.join('\n'))
   } catch {
@@ -348,7 +349,7 @@ function narrowExcludes(root: string): void {
  * actions.
  */
 export function migrateSidecar(root: string): string[] {
-  const dir = sidecarDir(root)
+  const dir = sidecarRoot(root)
   const actions: string[] = []
   const taken = new Set<string>(listBuilds(root))
 
@@ -393,7 +394,7 @@ export function migrateSidecar(root: string): string[] {
   rmSync(archiveDir, { recursive: true, force: true })
 
   narrowExcludes(root)
-  const staged = stagePath(root, '.plumbbob')
+  const staged = stagePath(root, DIRNAME)
   actions.push(
     staged
       ? 'staged the move (builds/ + settings.json) — commit it yourself'
@@ -447,7 +448,7 @@ function setupReport(cwd: string): { readonly lines: string[]; readonly failed: 
 
   const lines = ['', 'plumbbob doctor — repo setup']
   const gaps: string[] = []
-  if (!existsSync(sidecarDir(root))) {
+  if (!existsSync(sidecarRoot(root))) {
     gaps.push('no .plumbbob/ folder yet')
   } else if (!existsSync(settingsPath(root))) {
     gaps.push('no .plumbbob/settings.json yet (absent reads as all defaults)')

@@ -14,7 +14,7 @@ import { createAcpProxy, parseStatus, type BuildStatus, type RpcMessage, type Tu
 import { spawnAcpAgent } from '../lib/acp-agent.ts'
 import { findRepoRoot, isDirtyBeyond } from '../lib/git.ts'
 import { SETTINGS_SCAFFOLD } from '../lib/settings.ts'
-import { findSessionRoot, readRelay, readTurn, sidecarDir } from '../lib/sidecar.ts'
+import { findSessionRoot, readRelay, readTurn, sidecarRoot } from '../lib/sidecar.ts'
 import { statusOutput } from './status.ts'
 
 /** The longest line either side may send, the ACP SDK's own cap. */
@@ -144,7 +144,7 @@ function readMark(cwd: string): TurnMark {
  */
 export function refusal(cwd: string): string | null {
   const root = findRepoRoot(cwd)
-  if (root === null || !existsSync(sidecarDir(root))) {
+  if (root === null || !existsSync(sidecarRoot(root))) {
     return null
   }
   try {

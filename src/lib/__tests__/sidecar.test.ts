@@ -26,7 +26,7 @@ import {
   refreshExcludes,
   seamPath,
   setActiveBuild,
-  sidecarDir,
+  sidecarRoot,
   slugify,
   spikePath,
   stampStepStat,
@@ -43,7 +43,7 @@ afterAll(cleanupTempRepos)
 describe('path helpers', () => {
   it('all resolve under <root>/.plumbbob', () => {
     const root = '/tmp/x'
-    expect(sidecarDir(root)).toBe('/tmp/x/.plumbbob')
+    expect(sidecarRoot(root)).toBe('/tmp/x/.plumbbob')
     expect(seamPath(root)).toBe('/tmp/x/.plumbbob/SEAM')
     expect(stepPath(root)).toBe('/tmp/x/.plumbbob/STEP')
     expect(spikePath(root)).toBe('/tmp/x/.plumbbob/SPIKE')
@@ -62,7 +62,7 @@ describe('path helpers', () => {
 describe('the entry stamp (TICK)', () => {
   it('stampTick copies the current TURN; clearTick consumes it', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(turnPath(dir), '7\n')
     stampTick(dir)
     expect(readFileSync(tickPath(dir), 'utf8')).toBe('7\n')
@@ -73,7 +73,7 @@ describe('the entry stamp (TICK)', () => {
 
   it('skips the stamp when the turn ledger is absent or unreadable — dormant, never an error', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     stampTick(dir) // no TURN at all: a hookless host grows no ledger
     expect(existsSync(tickPath(dir))).toBe(false)
     writeFileSync(turnPath(dir), 'not a number\n')
@@ -85,7 +85,7 @@ describe('the entry stamp (TICK)', () => {
 describe('session sentinel', () => {
   it('beginSession opens the session; presence is the whole signal', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     expect(hasSession(dir)).toBe(false)
     beginSession(dir)
     expect(hasSession(dir)).toBe(true)
@@ -106,7 +106,7 @@ describe('session sentinel', () => {
 describe('spike marker', () => {
   it('mark/clear flips inSpike, presence is the whole signal', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     expect(inSpike(dir)).toBe(false)
     markSpike(dir)
     expect(inSpike(dir)).toBe(true)
@@ -185,7 +185,7 @@ describe('listBuilds', () => {
     const dir = makeTempRepo()
     mkdirSync(buildDir(dir, 'beta'), { recursive: true })
     mkdirSync(buildDir(dir, 'alpha'), { recursive: true })
-    writeFileSync(join(sidecarDir(dir), 'builds', 'stray.txt'), 'x\n')
+    writeFileSync(join(sidecarRoot(dir), 'builds', 'stray.txt'), 'x\n')
     expect(listBuilds(dir)).toEqual(['alpha', 'beta'])
   })
 })
@@ -193,14 +193,14 @@ describe('listBuilds', () => {
 describe('activeBuild', () => {
   it('prefers an explicit flag over everything else', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     setActiveBuild(dir, 'from-cursor')
     expect(activeBuild(dir, 'from-flag')).toBe('from-flag')
   })
 
   it('falls back to the STATE cursor', () => {
     const dir = makeTempRepo()
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     setActiveBuild(dir, 'the-cursor')
     expect(activeBuild(dir)).toBe('the-cursor')
   })
@@ -208,7 +208,7 @@ describe('activeBuild', () => {
   it('treats a legacy `active` STATE sentinel as no cursor (pre-STATE-cursor migration)', () => {
     const dir = makeTempRepo()
     mkdirSync(buildDir(dir, 'only-one'), { recursive: true })
-    writeFileSync(join(sidecarDir(dir), 'STATE'), 'active\n')
+    writeFileSync(join(sidecarRoot(dir), 'STATE'), 'active\n')
     // Old sessions wrote "active" here while the cursor lived in settings.local.json;
     // it must fall through to the sole build, not resolve a build named "active".
     expect(activeBuild(dir)).toBe('only-one')
@@ -359,7 +359,7 @@ describe('per-build stats (research/07 Build 2b)', () => {
   it('resolves the flat sidecar under --local (null slug) and is NOT git-excluded when tracked', () => {
     const dir = statsRepo()
     stampStepStat(dir, null, 1, 'startedAt', 'x')
-    expect(existsSync(join(sidecarDir(dir), 'stats.json'))).toBe(true)
+    expect(existsSync(join(sidecarRoot(dir), 'stats.json'))).toBe(true)
     // Tracked layout: stats.json must ride the branch; nothing in excludeControl
     // may match it.
     excludeControl(dir)

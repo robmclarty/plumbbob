@@ -90,7 +90,7 @@ import {
   readTurn,
   resolveBuild,
   seamPath,
-  sidecarDir,
+  sidecarRoot,
   stepPath,
   tickPath,
   writePause,
@@ -1187,7 +1187,7 @@ export function planRecord(root: string, slug: string | null, written: string, s
  * and the text comes back as written.
  */
 function recordText(root: string, slug: string | null, written: string): string {
-  return rerootLinks(written, sidecarDir(root), buildFolder(root, slug))
+  return rerootLinks(written, sidecarRoot(root), buildFolder(root, slug))
 }
 
 /**

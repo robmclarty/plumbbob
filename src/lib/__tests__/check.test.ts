@@ -4,7 +4,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import type { DoctorCheck, RunOptions, RunResult, Summary, SummaryCheck } from 'checkride'
 import { detectGate, gateDetectsTools, readProofRun, runCheck, runProof } from '../check.ts'
 import type { CheckFlags, ProofRun } from '../check.ts'
-import { buildDir, sidecarDir } from '../sidecar.ts'
+import { buildDir, sidecarRoot } from '../sidecar.ts'
 import { freshPlan, planJsonPath } from '../planfile.ts'
 import { settingsPath, localSettingsPath } from '../settings.ts'
 import { cleanupTempRepos, makeTempDir } from '../../../test/helpers/temp-repo.ts'
@@ -16,12 +16,12 @@ afterAll(cleanupTempRepos)
 // so these cover the spawn-override path; the checkride path below uses custom
 // checks (a bare `node -e` command) so no real tool ever runs.
 function writeSettings(root: string, check: string): void {
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   writeFileSync(settingsPath(root), JSON.stringify({ check }))
 }
 
 function writeLocalSettings(root: string, check: string): void {
-  mkdirSync(sidecarDir(root), { recursive: true })
+  mkdirSync(sidecarRoot(root), { recursive: true })
   writeFileSync(localSettingsPath(root), JSON.stringify({ check }))
 }
 
@@ -229,8 +229,8 @@ describe('runCheck (plan.json drift) — D14 (cli-keeps-current), C4 (single-str
     writeBuild(dir, 'older')
     exportBuild(dir, 'older')
     writeBuild(dir, 'newer')
-    mkdirSync(sidecarDir(dir), { recursive: true })
-    writeFileSync(join(sidecarDir(dir), 'STATE'), 'newer\n')
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'STATE'), 'newer\n')
     writeFileSync(join(buildDir(dir, 'older'), 'intent.md'), `${PLAN_INTENT}\n`)
     writeSettings(dir, 'true')
     const { code, stderr } = await captureIoAsync(() => runCheck(dir))

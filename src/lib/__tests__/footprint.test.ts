@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { gatherFootprint, renderFootprint, type FootprintFacts, type FootprintStep } from '../footprint.ts'
 import { settingsPath } from '../settings.ts'
-import { checkpointsPath, intentPath, sidecarDir } from '../sidecar.ts'
+import { checkpointsPath, intentPath, sidecarRoot } from '../sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 
 afterAll(cleanupTempRepos)
@@ -281,7 +281,7 @@ describe('gatherFootprint — D166 (finish-footprint)', () => {
     const first = commitFiles(dir, { 'src/a.ts': 'one\ntwo\n', '.plumbbob/builds/footprint/build-log.md': 'a line\n' })
     const second = commitFiles(dir, { 'docs/page.md': 'a\n', 'docs/logo.png': Buffer.from([0x89, 0x50, 0x00, 0x4e, 0x47]) })
     writeBuild(dir, `baseline ${base}\nplan ${base}\nstep 1 ${first}\nstep 2 ${second}\n`)
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), JSON.stringify({ contractPaths: ['docs/'] }))
 
     const facts = gatherFootprint(dir, SLUG)
@@ -357,7 +357,7 @@ describe('gatherFootprint — D166 (finish-footprint)', () => {
     // Step 1's tick was cleared by hand, and it landed again on top of step 2.
     const again = commitFiles(dir, { 'src/a.ts': 'one\n', 'packages/shared/types.ts': 'export type A = 1\n' })
     writeBuild(dir, `step 1 ${first}\nstep 2 ${second}\nstep 1 ${again}\n`)
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), JSON.stringify({ contractPaths: ['packages/shared/'] }))
 
     const facts = gatherFootprint(dir, SLUG)
@@ -390,7 +390,7 @@ describe('gatherFootprint — D166 (finish-footprint)', () => {
     // `plumbbob revert --to 2` carries the ledger across the reset, so step 3's line stays.
     git(dir, 'reset', '-q', '--hard', second)
     writeBuild(dir, `step 1 ${first}\nstep 2 ${second}\nstep 3 ${third}\n`)
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), JSON.stringify({ contractPaths: ['packages/shared/'] }))
 
     const facts = gatherFootprint(dir, SLUG)
@@ -429,7 +429,7 @@ describe('gatherFootprint — D166 (finish-footprint)', () => {
     writeBuild(dir, `baseline ${base}\nplan ${base}\nstep 1 ${first}\nstep 2 ${second}\n`)
     mkdirSync(join(dir, 'packages/shared'), { recursive: true })
     writeFileSync(join(dir, 'packages/shared/types.ts'), 'export type A = 1\n') // uncommitted
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), JSON.stringify({ contractPaths: ['packages/shared/', 'schemas/api.json', 'src/b.ts'] }))
 
     const facts = gatherFootprint(dir, SLUG) as FootprintFacts
@@ -448,7 +448,7 @@ describe('gatherFootprint — D166 (finish-footprint)', () => {
   it('still reads the uncommitted tree as outside when the ledger has no baseline, or one the repo does not hold', () => {
     const dir = makeTempRepo()
     const first = commitFiles(dir, { 'src/a.ts': 'one\n' })
-    mkdirSync(sidecarDir(dir), { recursive: true })
+    mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(settingsPath(dir), JSON.stringify({ contractPaths: ['schemas/'] }))
     writeFileSync(join(dir, 'schemas.txt'), 'beside\n')
     mkdirSync(join(dir, 'schemas'), { recursive: true })

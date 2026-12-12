@@ -11,7 +11,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { findRepoRoot, hasCommit } from '../lib/git.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { scaffoldSettings } from '../lib/settings.ts'
-import { buildFolderIgnored, excludeControl, sidecarDir, sidecarExcluded, unignoredControl } from '../lib/sidecar.ts'
+import { buildFolderIgnored, excludeControl, sidecarRoot, sidecarExcluded, unignoredControl } from '../lib/sidecar.ts'
 import { inspectLegacy } from './doctor.ts'
 
 /**
@@ -58,8 +58,8 @@ export function setup(cwd: string): number {
   // What this run added, named short so the lead line fits its 80 columns
   // whole; the first item carries the verb for the rest.
   const added: string[] = []
-  if (!existsSync(sidecarDir(root))) {
-    mkdirSync(sidecarDir(root), { recursive: true })
+  if (!existsSync(sidecarRoot(root))) {
+    mkdirSync(sidecarRoot(root), { recursive: true })
     added.push('.plumbbob/')
   }
   if (scaffoldSettings(root)) {

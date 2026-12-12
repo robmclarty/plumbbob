@@ -16,6 +16,7 @@
 // on its `like:` sub-line) is read loosely only: it is advice, so nothing
 // about it is ever a finding.
 
+import { DIRNAME } from './sidecar.ts'
 import { parseStepList, type StepList } from './steplist.ts'
 
 const GLOB_CHARS = /[*?[\]{}!]/
@@ -315,7 +316,7 @@ export function matchesSeam(relPath: string, tokens: ReadonlyArray<string>): boo
  * would cry wolf about its own writes.
  */
 export function isArtifactPath(relPath: string): boolean {
-  return relPath === '.plumbbob' || relPath.startsWith('.plumbbob/')
+  return relPath === DIRNAME || relPath.startsWith(`${DIRNAME}/`)
 }
 
 /**
