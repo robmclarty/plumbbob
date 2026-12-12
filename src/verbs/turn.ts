@@ -38,6 +38,7 @@ import {
   activeBuild,
   checkpointsPath,
   clearRelay,
+  detailPath,
   findSessionRoot,
   inSpike,
   intentPath,
@@ -158,7 +159,7 @@ function beatText(root: string, showing: boolean): string | null {
   if (step !== null) {
     const shown = readPause(root)
     if (shown?.kind !== 'pause' || shown.step !== step) return parkNudge(step)
-    return showing ? showNudge(`step ${step}'s card`, 'plumbbob handoff --full') : pauseNudge(step)
+    return showing ? showNudge(`step ${step}'s card`, 'plumbbob handoff --full') : pauseNudge(step, relative(root, detailPath(root)))
   }
   const slug = activeBuild(root)
   let intent = ''
@@ -188,7 +189,7 @@ function planBeat(root: string, slug: string | null, intent: string, showing: bo
   if (card === null || parseOrderedSteps(intent).length === 0 || planDecided(readLedger(root, slug))) {
     return null
   }
-  return showing ? showNudge('the plan card', 'plumbbob handoff --plan') : planNudge(relative(root, intentPath(root, slug)), card === 'changed')
+  return showing ? showNudge('the plan card', 'plumbbob handoff --plan') : planNudge(relative(root, intentPath(root, slug)), relative(root, detailPath(root, slug)), card === 'changed')
 }
 
 /** The build's checkpoints ledger, or '' when it cannot be read. */
@@ -207,7 +208,7 @@ function readLedger(root: string, slug: string | null): string {
  * an approval answers a card that is no longer the plan, so the card shows
  * again and nothing commits.
  */
-function planNudge(where: string, changed: boolean): string {
+function planNudge(where: string, detailWhere: string, changed: boolean): string {
   const approval = changed
     ? `The plan was edited after that card showed, so the card the human read is not the plan as it stands, and an approval (\`looks good\`) does not land it: ` +
       `run no \`plumbbob checkpoint --plan\`. Run \`plumbbob handoff --plan\` and relay the card it prints whole, as the whole turn, so the human approves the plan they have read. `
@@ -218,8 +219,8 @@ function planNudge(where: string, changed: boolean): string {
     approval +
     `Enter no step and build nothing on an approval: a step starts only when the human types \`/plumbbob:build\` or \`/plumbbob:run\`, and lands only on its own approval at its own pause. ` +
     `\`keep it local\` runs \`plumbbob start --local\`, then \`plumbbob handoff --plan\`, relayed whole. ` +
-    `A question is answered from \`${where}\` and \`.plumbbob/detail.md\`, changing nothing; direction is what to sharpen in the plan. ` +
-    `Once the plan is edited, the recommendation in \`.plumbbob/detail.md\` is a read of the plan as it was: read the plan cold as it now stands and overwrite that file ` +
+    `A question is answered from \`${where}\` and \`${detailWhere}\`, changing nothing; direction is what to sharpen in the plan. ` +
+    `Once the plan is edited, the recommendation in \`${detailWhere}\` is a read of the plan as it was: read the plan cold as it now stands and overwrite that file ` +
     `(\`# Detail · Plan · <the title>\`, three numbered findings at most, \`## Recommendation\` last), then run \`plumbbob handoff --plan\` and relay its block whole.`
   )
 }
@@ -268,14 +269,14 @@ function parkNudge(step: number): string {
  * The nudge at a pause whose card has shown: the message is the reply, every
  * tool call comes before it, and the card is not printed again.
  */
-function pauseNudge(step: number): string {
+function pauseNudge(step: number, detailWhere: string): string {
   return (
     `plumbbob: step ${step}'s card has shown, and this message is the human's reply to it. ` +
     `An approval lands the step: run \`plumbbob checkpoint ${step}\` and relay its ending. ` +
     `Anything else is answered in your own words, after every tool call and with none after it: ` +
     `first read what you need. ${ASKED_IS_MADE}` +
     `An idea the human raises without asking for it now is a park: capture it with \`plumbbob park "<one line>"\` and edit no source for it. ` +
-    `Then write \`.plumbbob/detail.md\` again when a change moves what the card said, so the record matches what lands, ` +
+    `Then write \`${detailWhere}\` again when a change moves what the card said, so the record matches what lands, ` +
     `and run \`plumbbob handoff\` last among them, keeping the one line it prints. ` +
     REPLY_LAST +
     `Only when the human asks to see the card again, run \`plumbbob handoff --full\` and paste its output exactly as it printed, as the whole turn.`

@@ -52,7 +52,7 @@ describe('setup', () => {
         lead: transition({
           label: 'Setup',
           fact: 'ready to plan',
-          detail: ['added .plumbbob/', 'settings.json', '7 ignore lines'],
+          detail: ['added .plumbbob/', 'settings.json', '5 ignore lines'],
           remedy: '/plumbbob:plan frames the first build',
         }),
       }),
@@ -90,7 +90,7 @@ describe('setup', () => {
     writeFileSync(settingsPath(dir), '{ "check": "npm test" }\n')
     const { stdout } = captureIo(() => setup(dir))
     expect(readFileSync(settingsPath(dir), 'utf8')).toBe('{ "check": "npm test" }\n')
-    expect(stdout).toContain('(added 7 ignore lines)')
+    expect(stdout).toContain('(added 5 ignore lines)')
   })
 
   it('adds only the ignore lines that are missing, leaving foreign lines and old info/exclude lines alone', () => {
@@ -100,7 +100,7 @@ describe('setup', () => {
     mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(ignorePath(dir), 'my-notes.txt\n/.state/\n')
     const { stdout } = captureIo(() => setup(dir))
-    expect(stdout).toContain('6 ignore lines')
+    expect(stdout).toContain('4 ignore lines')
     const lines = ignoreFile(dir).split('\n')
     expect(lines.filter((line) => line === '/.state/')).toHaveLength(1)
     expect(lines[0]).toBe('my-notes.txt')
@@ -128,7 +128,7 @@ describe('setup', () => {
     const { code, stdout } = captureIo(() => setup(dir))
     expect(code).toBe(0)
     expect(ignoreFile(dir)).toBe('/settings.local.json\n')
-    expect(stdout).toContain('Git still sees 5 control files ⚠')
+    expect(stdout).toContain('Git still sees 3 control files ⚠')
     expect(stdout).toContain('→ plumbbob doctor names the lines a tracked ignore file lacks')
   })
 

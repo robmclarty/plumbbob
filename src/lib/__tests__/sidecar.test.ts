@@ -99,7 +99,8 @@ describe('path helpers', () => {
     expect(handoffPath(root, 'my-build')).toBe(`${b}/handoff.json`)
     // The record, the detail file and the evidence stay where a person looks.
     expect(intentPath(root, 'my-build')).toBe('/tmp/x/.plumbbob/builds/my-build/intent.md')
-    expect(detailPath(root)).toBe('/tmp/x/.plumbbob/detail.md')
+    expect(detailPath(root, 'my-build')).toBe('/tmp/x/.plumbbob/builds/my-build/detail.md')
+    expect(detailPath(root, null)).toBe('/tmp/x/.plumbbob/local/detail.md')
     expect(evidenceDir(root, 'my-build', 2)).toBe('/tmp/x/.plumbbob/builds/my-build/evidence/2')
   })
 })
@@ -175,6 +176,61 @@ describe('migrateLayout: move each file whose destination is free, lose nothing'
     expect(readFileSync(stepPath(dir), 'utf8')).toBe('1\n')
     expect(stepPath(dir)).toBe(join(controlDir(dir), 'STEP'))
     expect(readFileSync(join(sidecarRoot(dir), 'intent.md'), 'utf8')).toBe('# Local\n')
+  })
+
+  it("moves a flat detail file into the folder of the build the cursor names", () => {
+    const dir = oldLayout({ STATE: 'b\n', 'detail.md': '# Detail · Step 2 · Second\n' }, { STEP: '2\n' })
+    expect(migrateLayout(dir)).toBe(true)
+    expect(readFileSync(detailPath(dir), 'utf8')).toBe('# Detail · Step 2 · Second\n')
+    expect(detailPath(dir)).toBe(join(buildDir(dir, 'b'), 'detail.md'))
+    expect(existsSync(join(sidecarRoot(dir), 'detail.md'))).toBe(false)
+  })
+
+  it('leaves a flat detail file where it is when the build already holds one, and overwrites nothing', () => {
+    const dir = oldLayout({ STATE: 'b\n', 'detail.md': 'the old one\n' }, { 'detail.md': 'the new one\n' })
+    migrateLayout(dir)
+    expect(readFileSync(join(buildDir(dir, 'b'), 'detail.md'), 'utf8')).toBe('the new one\n')
+    expect(readFileSync(join(sidecarRoot(dir), 'detail.md'), 'utf8')).toBe('the old one\n')
+    // A leftover with nowhere to go is nothing to do: the next pass is quiet.
+    expect(migrateLayout(dir)).toBe(false)
+  })
+
+  it("moves a flat detail file into a local session's folder, with nothing else to move", () => {
+    const dir = makeTempRepo()
+    writeControl(statePath(dir), '')
+    mkdirSync(localDir(dir), { recursive: true })
+    writeFileSync(join(localDir(dir), 'intent.md'), '# Local\n')
+    writeFileSync(join(sidecarRoot(dir), 'detail.md'), 'the detail\n')
+    expect(migrateLayout(dir)).toBe(true)
+    expect(readFileSync(join(localDir(dir), 'detail.md'), 'utf8')).toBe('the detail\n')
+    expect(existsSync(join(sidecarRoot(dir), 'detail.md'))).toBe(false)
+  })
+
+  it('leaves the detail file of a local record still flat beside it, where the record reads it', () => {
+    const dir = makeTempRepo()
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'STATE'), '')
+    writeFileSync(join(sidecarRoot(dir), 'intent.md'), '# Local\n')
+    writeFileSync(join(sidecarRoot(dir), 'detail.md'), 'the detail\n')
+    migrateLayout(dir)
+    expect(detailPath(dir)).toBe(join(sidecarRoot(dir), 'detail.md'))
+    expect(readFileSync(detailPath(dir), 'utf8')).toBe('the detail\n')
+  })
+
+  it('leaves a flat detail file where it is when no session says whose it is', () => {
+    const dir = oldLayout({ 'detail.md': 'whose?\n' }, {})
+    migrateLayout(dir)
+    expect(readFileSync(join(sidecarRoot(dir), 'detail.md'), 'utf8')).toBe('whose?\n')
+    expect(existsSync(join(buildDir(dir, 'b'), 'detail.md'))).toBe(false)
+  })
+
+  it('writes an ignore line for a flat detail file only while one is left there', () => {
+    const left = oldLayout({ STATE: 'b\n', 'detail.md': 'old\n' }, { 'detail.md': 'new\n' })
+    findRoot(left)
+    expect(readFileSync(ignorePath(left), 'utf8').split('\n')).toContain('/detail.md')
+    const moved = oldLayout({ STATE: 'b\n', 'detail.md': 'old\n' }, {})
+    findRoot(moved)
+    expect(readFileSync(ignorePath(moved), 'utf8').split('\n')).not.toContain('/detail.md')
   })
 
   it('is idempotent, and does nothing in a repo with no sidecar', () => {
@@ -424,8 +480,6 @@ const STANDARD_LINES = [
   '/settings.local.json',
   '/builds/*/detail.md',
   '/builds/*/evidence/',
-  '/detail.md',
-  '/evidence/',
 ]
 
 /** The sidecar ignore file's lines, blank and comment lines dropped. */
@@ -467,7 +521,6 @@ describe('writeIgnores', () => {
     expect(gitIgnores(dir, '.plumbbob/settings.local.json')).toBe(true)
     expect(gitIgnores(dir, '.plumbbob/builds/b/detail.md')).toBe(true)
     expect(gitIgnores(dir, '.plumbbob/builds/b/evidence/1/shot.png')).toBe(true)
-    expect(gitIgnores(dir, '.plumbbob/detail.md')).toBe(true)
     expect(gitIgnores(dir, '.plumbbob/builds/b/intent.md')).toBe(false)
     expect(gitIgnores(dir, '.plumbbob/builds/b/stats.json')).toBe(false)
     expect(gitIgnores(dir, '.plumbbob/settings.json')).toBe(false)
@@ -509,8 +562,6 @@ describe('writeIgnores', () => {
       '.plumbbob/.state/',
       '.plumbbob/builds/*/detail.md',
       '.plumbbob/builds/*/evidence/',
-      '.plumbbob/detail.md',
-      '.plumbbob/evidence/',
     ])
   })
 

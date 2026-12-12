@@ -436,12 +436,14 @@ export function stageAll(root: string, excluding: ReadonlyArray<string> = []): v
  * `check-ignore` first: an ignored path is skipped and returns false (the
  * caller's commit is then record-only), a tracked one stages and returns true.
  * Never `git add -f`: honoring the repo's exclusion is the whole point.
+ * `excluding` names paths or globs inside it the add goes around, the way
+ * `stageAll` takes them.
  */
-export function stagePath(root: string, path: string): boolean {
+export function stagePath(root: string, path: string, excluding: ReadonlyArray<string> = []): boolean {
   if (isIgnored(root, path)) {
     return false
   }
-  runGit(root, ['add', '--', path])
+  runGit(root, ['add', '--', path, ...excluding.map((pattern) => `:(exclude)${pattern}`)])
   return true
 }
 

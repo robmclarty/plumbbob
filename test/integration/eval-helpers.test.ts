@@ -53,7 +53,7 @@ import {
 import { allowOption, childEnv, configValue, isAcpSession, isCard, openAcpEvalSession, sessionMeta } from '../evals/helpers/acp-client.ts'
 import { c18, C18_PROMPT_FORGE } from '../evals/contracts/c18-acp-click.eval.ts'
 import { grantFromPrompt } from '../../src/verbs/turn.ts'
-import { checkOutDir, controlDir } from '../../src/lib/sidecar.ts'
+import { checkOutDir, controlDir, detailPath } from '../../src/lib/sidecar.ts'
 import { EVAL_SLUG, makeEvalFixture, seedFlawedGreeting } from '../evals/helpers/fixture.ts'
 import { holdsIn } from '../evals/helpers/holds.ts'
 import { REPO_ROOT, resolvePluginDir, stripLatchHooks, stripRelayHook } from '../evals/helpers/plugin.ts'
@@ -136,7 +136,7 @@ function pausedFixtureForHolds(): string {
     JSON.stringify({ schema_version: 1, ok: true, checks_run: 1, total_duration_ms: 1200, checks: [{ name: 'check', ok: true }] }),
   )
   writeFileSync(
-    join(repo, '.plumbbob', 'detail.md'),
+    detailPath(repo, EVAL_SLUG),
     '── recap · step 1 of 2 ──\nproof        met\n\n## Summary\n\nIt greets.\n\n## 1 greet exists\n\nThe story.\n\n## Recommendation\n\nApprove it.\n',
   )
   return repo
@@ -825,7 +825,7 @@ describe('turn-anatomy readers (the shape every ending is measured against)', ()
   function planReadFixture(): string {
     const repo = pausedFixture()
     writeFileSync(
-      join(repo, '.plumbbob', 'detail.md'),
+      detailPath(repo, EVAL_SLUG),
       '# Detail · Plan · Eval fixture\n\n## 1 Step 2 names no test\n\nIts seam holds no test file.\n\n## Recommendation\n\nApprove it. The one finding is small.\n',
     )
     return repo
@@ -845,7 +845,7 @@ describe('turn-anatomy readers (the shape every ending is measured against)', ()
       JSON.stringify({ schema_version: 1, ok: true, checks_run: 1, total_duration_ms: 1200, checks: [{ name: 'check', ok: true }] }),
     )
     writeFileSync(
-      join(repo, '.plumbbob', 'detail.md'),
+      detailPath(repo, EVAL_SLUG),
       [
         '# Detail · Step 1 · Create the greeting module',
         '',
@@ -1163,7 +1163,7 @@ describe('turn-anatomy readers (the shape every ending is measured against)', ()
       '',
       '**Recommendation**: Approve it.',
       '',
-      '[more details](.plumbbob/detail.md)',
+      '[more details](.plumbbob/builds/eval/detail.md)',
       '',
     ].join('\n')
     const a = readAnatomy(noGate)
@@ -1235,7 +1235,7 @@ describe('turn-anatomy readers (the shape every ending is measured against)', ()
       '',
       '**Recommendation**: Approve it.',
       '',
-      '[more details](.plumbbob/detail.md)',
+      '[more details](.plumbbob/builds/eval/detail.md)',
       '',
     ].join('\n')
     const a = readAnatomy(card)
@@ -1421,7 +1421,7 @@ describe('c11 run outcomes (stub session, live renderer)', () => {
   }
 
   function stopCard(repo: string): string {
-    writeFileSync(join(repo, '.plumbbob', 'detail.md'), RANGE_DETAIL)
+    writeFileSync(detailPath(repo, EVAL_SLUG), RANGE_DETAIL)
     const card = runCli(repo, ['handoff', '--stop'])
     expect(card.status).toBe(0)
     return card.stdout

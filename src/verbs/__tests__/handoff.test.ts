@@ -119,8 +119,10 @@ function stateHead(label: string, value: string): string {
   return `| **${label}** | ${value} |`
 }
 
-// The card's last line: the one link to the detail file (D113 (short-card)).
-const MORE_DETAILS = '[more details](.plumbbob/detail.md)'
+/** The card's last line: the one link to the build's detail file, from the repo root (D113 (short-card)). */
+function moreDetails(dir: string): string {
+  return `[more details](${relative(dir, detailPath(dir))})`
+}
 
 function git(dir: string, args: ReadonlyArray<string>): void {
   execFileSync('git', ['-C', dir, ...args], { stdio: 'ignore' })
@@ -176,7 +178,7 @@ describe('handoff', () => {
         '',
         '**Recommendation**: Approve it. The seam held and the gate is green.',
         '',
-        MORE_DETAILS,
+        moreDetails(dir),
         '',
         '',
       ].join('\n'),
@@ -228,7 +230,7 @@ describe('handoff', () => {
     expect(stdout.startsWith('**Summary**: One line.\n\n')).toBe(true)
     expect(stdout).not.toContain('First move')
     expect(stdout).not.toContain('details: [detail.md]')
-    expect(stdout.endsWith(`\n\n${MORE_DETAILS}\n\n`)).toBe(true)
+    expect(stdout.endsWith(`\n\n${moreDetails(dir)}\n\n`)).toBe(true)
   })
 
   it('unwraps a hard-wrapped Summary lead, keeping its paragraph breaks', async () => {
@@ -1288,7 +1290,7 @@ describe('handoff', () => {
         '',
         'The gate is green.',
         '',
-        MORE_DETAILS,
+        moreDetails(dir),
       ].join('\n'),
     )
   })
@@ -1299,7 +1301,7 @@ describe('handoff', () => {
     writeFileSync(detailPath(dir), `${GREEN_RECAP}\n## Recommendation\n\nRun it:\n~~~~sh\nnpx atis --version\n`)
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
-    expect(stdout).toContain(`**Recommendation**: Run it:\n\n~~~~sh\nnpx atis --version\n~~~~\n\n${MORE_DETAILS}`)
+    expect(stdout).toContain(`**Recommendation**: Run it:\n\n~~~~sh\nnpx atis --version\n~~~~\n\n${moreDetails(dir)}`)
   })
 
   it('labels the recommendation on the plan pause too, as the ending of a decision turn', async () => {
@@ -1308,7 +1310,7 @@ describe('handoff', () => {
     const { code, stdout } = captureIo(() => handoff(dir, ['--plan']))
     expect(code).toBe(0)
     expect(stdout).toContain('**Your Call**:')
-    expect(stdout.trimEnd().endsWith(`**Recommendation**: Decide it. Every open question is closed.\n\n${MORE_DETAILS}`)).toBe(true)
+    expect(stdout.trimEnd().endsWith(`**Recommendation**: Decide it. Every open question is closed.\n\n${moreDetails(dir)}`)).toBe(true)
   })
 
   it('refuses --plan and --driver together, since they name different tiers', async () => {
@@ -2130,7 +2132,7 @@ function stopCardOf(dir: string, shas: ReadonlyArray<string>): string {
     '',
     '**Recommendation**: Approve it. Both steps held their seams.',
     '',
-    MORE_DETAILS,
+    moreDetails(dir),
     '',
     '',
   ].join('\n')
@@ -2143,7 +2145,7 @@ function shortStopCardOf(dir: string, shas: ReadonlyArray<string>): string {
   const whole = stopCardOf(dir, shas)
   const harvested = whole.indexOf('**Harvested**:')
   const recommendation = whole.indexOf('**Recommendation**:')
-  return `${whole.slice(harvested, recommendation)}${MORE_DETAILS}\n\n`
+  return `${whole.slice(harvested, recommendation)}${moreDetails(dir)}\n\n`
 }
 
 describe("handoff --stop — the stop card that closes a run's range", () => {
@@ -2185,7 +2187,7 @@ describe("handoff --stop — the stop card that closes a run's range", () => {
     const { stdout } = render(dir, ['--stop'])
     expect(stdout.startsWith('**Your Call**:\n')).toBe(true)
     expect(stdout).not.toContain('**Harvested**')
-    expect(stdout.endsWith(`|\n\n${MORE_DETAILS}\n\n`)).toBe(true)
+    expect(stdout.endsWith(`|\n\n${moreDetails(dir)}\n\n`)).toBe(true)
   })
 
   it('renders once: a second render at the stop is the reminder, and --full reprints the card — D110 (reply-after-the-card)', async () => {
@@ -2344,7 +2346,7 @@ describe("handoff --stop — the stop card that closes a run's range", () => {
       const refused = captureIo(() => handoff(dir, ['--stop']))
       expect(refused.code).toBe(1)
       expect(refused.stderr).toBe(
-        "plumbbob: no stop card to render (the detail file is not range 2's)\n  → write range 2's detail in .plumbbob/detail.md, then plumbbob handoff --stop\n",
+        `plumbbob: no stop card to render (the detail file is not range 2's)\n  → write range 2's detail in ${relative(dir, detailPath(dir))}, then plumbbob handoff --stop\n`,
       )
       expect(existsSync(stopPath(dir))).toBe(false)
       expect(readRelay(dir)).toBeNull()
@@ -2406,7 +2408,7 @@ describe("handoff --harvest — a boundary harvest's leans", () => {
       code: 1,
       stdout: '',
       stderr:
-        "plumbbob: no harvest to render (the detail file is not a harvest's)\n  → write the proposals in .plumbbob/detail.md under `# Detail · Harvest`, then plumbbob handoff --harvest\n",
+        `plumbbob: no harvest to render (the detail file is not a harvest's)\n  → write the proposals in ${relative(dir, detailPath(dir))} under \`# Detail · Harvest\`, then plumbbob handoff --harvest\n`,
     })
     writeFileSync(detailPath(dir), HARVEST_DETAIL)
     writeFileSync(buildLogPath(dir), PARKS.replace(/- \[ \]/g, '- [x]'))
@@ -2436,7 +2438,7 @@ describe("handoff — the stop's record and its readers", () => {
     )
     expect(record).not.toContain('| Next Up |')
     expect(record).not.toContain('**Your Call**')
-    expect(record).not.toContain(MORE_DETAILS)
+    expect(record).not.toContain(moreDetails(dir))
     expect(stopRecord(dir, activeBuild(dir), `# Detail · Step 3 · Third\n${SUMMARY}`, PARKS)).toBeNull()
   })
 
@@ -2504,8 +2506,8 @@ describe("handoff — the stop's record and its readers", () => {
 
 describe('handoff --plan — a recommendation dated to the plan it read', () => {
   const READ = '# Detail · Plan · Handoff test\n\n## 1 Step 2 names no test\n\nIts seam holds no test file.\n\n## Recommendation\n\nSharpen step 2 first. Its proof names no test.\n'
-  const FRESH = `**Recommendation**: Sharpen step 2 first. Its proof names no test.\n\n${MORE_DETAILS}`
-  const STALE = `**Recommendation**: none current. The cold read predates the last plan change.\n\n${MORE_DETAILS}`
+  const FRESH = (dir: string): string => `**Recommendation**: Sharpen step 2 first. Its proof names no test.\n\n${moreDetails(dir)}`
+  const STALE = (dir: string): string => `**Recommendation**: none current. The cold read predates the last plan change.\n\n${moreDetails(dir)}`
 
   /** The plan card as it prints now, trailing whitespace dropped. */
   function card(dir: string): string {
@@ -2517,9 +2519,9 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
   it('prints a fresh read as written, on the first card and on a reprint', async () => {
     const dir = await started()
     writeFileSync(detailPath(dir), READ)
-    expect(card(dir).endsWith(FRESH)).toBe(true)
+    expect(card(dir).endsWith(FRESH(dir))).toBe(true)
     expect(readFileSync(pausePath(dir), 'utf8')).toMatch(/^plan ([0-9a-f]{16}) [0-9a-f]{16} \1\n$/)
-    expect(card(dir).endsWith(FRESH)).toBe(true)
+    expect(card(dir).endsWith(FRESH(dir))).toBe(true)
   })
 
   it('withholds a read the plan has moved past, keeps the link, and says so on every reprint', async () => {
@@ -2528,10 +2530,10 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
     card(dir)
     writeFileSync(intentPath(dir), INTENT.replace('b works', 'the b test passes'))
     const stale = card(dir)
-    expect(stale.endsWith(STALE)).toBe(true)
+    expect(stale.endsWith(STALE(dir))).toBe(true)
     expect(stale).not.toContain('Sharpen step 2 first')
     // The reprint stamps the plan it showed, and the read is no younger for it.
-    expect(card(dir).endsWith(STALE)).toBe(true)
+    expect(card(dir).endsWith(STALE(dir))).toBe(true)
     expect(readFileSync(detailPath(dir), 'utf8')).toBe(READ)
   })
 
@@ -2540,9 +2542,9 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
     writeFileSync(detailPath(dir), READ)
     card(dir)
     writeFileSync(intentPath(dir), INTENT.replace('b works', 'the b test passes'))
-    expect(card(dir).endsWith(STALE)).toBe(true)
+    expect(card(dir).endsWith(STALE(dir))).toBe(true)
     writeFileSync(detailPath(dir), READ.replace('Sharpen step 2 first. Its proof names no test.', 'Approve it. Step 2 names its test now.'))
-    expect(card(dir).endsWith(`**Recommendation**: Approve it. Step 2 names its test now.\n\n${MORE_DETAILS}`)).toBe(true)
+    expect(card(dir).endsWith(`**Recommendation**: Approve it. Step 2 names its test now.\n\n${moreDetails(dir)}`)).toBe(true)
   })
 
   it('takes the read back as fresh when the plan returns to the text it read', async () => {
@@ -2550,9 +2552,9 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
     writeFileSync(detailPath(dir), READ)
     card(dir)
     writeFileSync(intentPath(dir), `${INTENT}\n<!-- a stray -->\n`)
-    expect(card(dir).endsWith(STALE)).toBe(true)
+    expect(card(dir).endsWith(STALE(dir))).toBe(true)
     writeFileSync(intentPath(dir), INTENT)
-    expect(card(dir).endsWith(FRESH)).toBe(true)
+    expect(card(dir).endsWith(FRESH(dir))).toBe(true)
   })
 
   it('treats a read with no stamp as fresh and stamps it on first sight, so a card from an older CLI is not called stale on a guess', async () => {
@@ -2560,9 +2562,9 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
     writeFileSync(detailPath(dir), READ)
     // What a CLI before the stamp left: the hash of a plan, and nothing of the read.
     writeControl(pausePath(dir), 'plan 0123456789abcdef\n')
-    expect(card(dir).endsWith(FRESH)).toBe(true)
+    expect(card(dir).endsWith(FRESH(dir))).toBe(true)
     writeFileSync(intentPath(dir), INTENT.replace('b works', 'the b test passes'))
-    expect(card(dir).endsWith(STALE)).toBe(true)
+    expect(card(dir).endsWith(STALE(dir))).toBe(true)
   })
 
   it('says nothing of a stale read when there is no read: an empty detail file ends the card on its table', async () => {
@@ -2571,7 +2573,7 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
     writeFileSync(intentPath(dir), INTENT.replace('b works', 'the b test passes'))
     const out = card(dir)
     expect(out).not.toContain('**Recommendation**')
-    expect(out).not.toContain(MORE_DETAILS)
+    expect(out).not.toContain(moreDetails(dir))
   })
 
   it("shows nothing of a step's, a range's or a harvest's detail under the plan card, since none is a read of the plan", async () => {
@@ -2581,11 +2583,11 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
       writeFileSync(detailPath(dir), `${header}\n\n## Recommendation\n\nApprove the step. The gate is green.\n`)
       const out = card(dir)
       expect(out, header).not.toContain('**Recommendation**')
-      expect(out, header).not.toContain(MORE_DETAILS)
+      expect(out, header).not.toContain(moreDetails(dir))
     }
     // A file with no header may be the plan's read, as it always could.
     writeFileSync(detailPath(dir), '## Recommendation\n\nApprove it. The plan is sound.\n')
-    expect(card(dir).endsWith(`**Recommendation**: Approve it. The plan is sound.\n\n${MORE_DETAILS}`)).toBe(true)
+    expect(card(dir).endsWith(`**Recommendation**: Approve it. The plan is sound.\n\n${moreDetails(dir)}`)).toBe(true)
   })
 
   it('judges nothing over a decided plan, whose card keeps the stamp it found', async () => {
@@ -2595,7 +2597,7 @@ describe('handoff --plan — a recommendation dated to the plan it read', () => 
     writeFileSync(checkpointsPath(dir), 'baseline abc1234\nplan def5678\n')
     const stamp = readFileSync(pausePath(dir), 'utf8')
     writeFileSync(intentPath(dir), INTENT.replace('b works', 'the b test passes'))
-    expect(card(dir).endsWith(FRESH)).toBe(true)
+    expect(card(dir).endsWith(FRESH(dir))).toBe(true)
     expect(readFileSync(pausePath(dir), 'utf8')).toBe(stamp)
   })
 })

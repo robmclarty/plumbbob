@@ -17,7 +17,7 @@
 // reply, closed by that line, and the card comes back only on `--full`.
 //
 // The whole decision turn is rendered here, its opening block included: the
-// Summary lead comes out of `.plumbbob/detail.md` as the markdown the model
+// Summary lead comes out of the build's `detail.md` as the markdown the model
 // wrote, and the card closes on one `more details` link to the file, so the
 // model never types a path (D113 (short-card)). A region the model does not
 // author is a region it cannot narrate into.
@@ -26,7 +26,7 @@
 // the last run's summary, the seam and diff rows from the SEAM marker against
 // the step's whole product (everything changed since HEAD, staged or not, plus
 // each non-ignored new file), with the changed files listed beneath the diff
-// row. The model's part (`.plumbbob/detail.md`) supplies only what takes
+// row. The model's part (the build's `detail.md`) supplies only what takes
 // judgment: the Summary, the three judgment rows, and the recommendation; the
 // Verdict folds the same assembled rows worst-of with the step's accrued
 // stats, so the fence shows exactly what the fold saw.
@@ -65,7 +65,6 @@ import { readReach } from '../lib/reachfile.ts'
 import { researchStale } from '../lib/researchfile.ts'
 import { gateReading, readCheckSummary } from '../lib/check.ts'
 import { type PlanEdit, planEdit, runEdits, type RunEdits, shownPlan, shownRunEdits, stampPlanCard } from '../lib/planmark.ts'
-import { rerootLinks } from '../lib/links.ts'
 import { planDecided } from '../lib/moves.ts'
 import { type GrainFinding, grainFindings, resolveGrain } from '../lib/grain.ts'
 import { resolveOrchestration, type SplitFinding, splitFindings } from '../lib/orchestration.ts'
@@ -90,7 +89,6 @@ import {
   readTurn,
   resolveBuild,
   seamPath,
-  sidecarRoot,
   stepPath,
   tickPath,
   writePause,
@@ -220,18 +218,18 @@ export function handoff(cwd: string, args: ReadonlyArray<string> = []): number {
   const steps = parseOrderedSteps(intent)
   const buildLog = readOr(buildLogPath(root, slug))
   const inFlight = readMarker(stepPath(root, slug))
-  const rawDetail = readOr(detailPath(root))
+  const rawDetail = readOr(detailPath(root, slug))
   // Where a pointer sends the reader to read the step itself: the intent file
   // as the human would type it, relative to the repo root.
   const where = relative(root, intentPath(root, slug))
-  const detailWhere = relative(root, detailPath(root))
+  const detailWhere = relative(root, detailPath(root, slug))
 
   if (rest.includes('--plan')) {
     // The plan pause judges the plan, so nothing is measured and no Verdict
     // renders; the moves and the table both aim at the first undone step. A
     // decision turn still ends on the model's recommendation when it wrote one.
     const first = steps.find((s) => !s.done)
-    const detail = settleDetail(root, rawDetail)
+    const detail = settleDetail(root, slug, rawDetail)
     // The open questions ride above the moves as their own table, which says
     // what the Questions row would count, so the row stays off this card. The
     // moves that settle them ride only while one waits on the human: a
@@ -267,7 +265,7 @@ export function handoff(cwd: string, args: ReadonlyArray<string> = []): number {
     // The same stamp dates the cold read: a detail file the plan has moved
     // past is advice about a plan that no longer exists, so the card
     // withholds it and says so.
-    // The detail file is one per session, so mid-build it can hold a step's
+    // The detail file is one per build, so mid-build it can hold a step's
     // review, a range's or a harvest's. None of those is a read of the plan,
     // and the plan card shows nothing of them.
     const coldRead = isPlanRead(detail) ? detail : ''
@@ -333,7 +331,7 @@ export function handoff(cwd: string, args: ReadonlyArray<string> = []): number {
   // readout's own (plus the inline diff when the change is small enough). It
   // opens on the Summary the model wrote into the detail file, so there is no
   // seam left to rule off.
-  const detail = settleDetail(root, rawDetail)
+  const detail = settleDetail(root, slug, rawDetail)
   // The plan the card would show as edited, by its hash, or null with no
   // edit to show.
   const planShown = shownPlan(root, slug)
@@ -408,11 +406,11 @@ export function handoff(cwd: string, args: ReadonlyArray<string> = []): number {
  * only the lint guard: stdout and the exit code are the same as if it had
  * landed.
  */
-function settleDetail(root: string, raw: string): string {
+function settleDetail(root: string, slug: string | null, raw: string): string {
   const clean = normalizeDetailHeadings(raw)
   if (clean !== raw) {
     try {
-      writeFileSync(detailPath(root), clean)
+      writeFileSync(detailPath(root, slug), clean)
     } catch {
       // Read-only tree or a vanished directory: the pause still renders.
     }
@@ -540,13 +538,13 @@ function stopCard(root: string, slug: string | null, named: string | null, full:
     return 1
   }
   const { range, step } = landed
-  const detail = settleDetail(root, readOr(detailPath(root)))
+  const detail = settleDetail(root, slug, readOr(detailPath(root, slug)))
   if (parseDetailRange(detail) !== range.item) {
     process.stderr.write(
       notice({
         fact: 'no stop card to render',
         detail: [`the detail file is not range ${range.item}'s`],
-        remedy: `write range ${range.item}'s detail in .plumbbob/detail.md, then plumbbob handoff --stop`,
+        remedy: `write range ${range.item}'s detail in ${relative(root, detailPath(root, slug))}, then plumbbob handoff --stop`,
       }),
     )
     return 1
@@ -596,7 +594,7 @@ function stopCard(root: string, slug: string | null, named: string | null, full:
   // short card from the PAUSE stamp the landing left, and a card shown whole
   // on request comes back whole (D119 (short-stop-after-a-halt)).
   const command = reprintCommand(full ? '--stop --full' : '--stop', undefined, named)
-  const detailWhere = relative(root, detailPath(root))
+  const detailWhere = relative(root, detailPath(root, slug))
   // The short card keeps the link, one line that repeats nothing, and leaves
   // the recommendation the pause card just gave.
   const foot = short ? [...parts, `[more details](${detailWhere})`] : cardFoot(parts, detail, detailWhere)
@@ -797,13 +795,12 @@ export type WaitingCard = { readonly range: number; readonly count: number }
  * still waits, since the stamp names the range and nothing it said. The
  * landed condition is what keeps a re-cut from wedging the build, since a
  * range re-cut to take a new step stops waiting.
- * The stamp is the build's own but the detail file is the session's, so in a
- * session of several builds, a stamp left in this build and another build's
- * card for the same range number read as this build's card waiting.
+ * The stamp and the detail file are both this build's, so in a session of
+ * several builds another build's card never reads as this one's waiting.
  */
 export function waitingCard(root: string, slug: string | null, intent: string): WaitingCard | null {
   const stamp = readStop(root, slug)
-  if (stamp === null || parseDetailRange(readOr(detailPath(root))) !== stamp.range) {
+  if (stamp === null || parseDetailRange(readOr(detailPath(root, slug))) !== stamp.range) {
     return null
   }
   const plan = parseBuildRanges(intent)
@@ -860,7 +857,7 @@ function fileDigest(root: string, path: string): string {
  */
 export function tableCard(root: string, slug: string | null, which: TableCardKind): TableCard {
   const intent = readOr(intentPath(root, slug))
-  const detail = normalizeDetailHeadings(readOr(detailPath(root)))
+  const detail = normalizeDetailHeadings(readOr(detailPath(root, slug)))
   const steps = parseOrderedSteps(intent)
   const readoutPart = (lines: ReadonlyArray<string>): string => (lines.length === 0 ? '' : [READOUT_LABEL, '', ...fence('text', lines)].join('\n'))
   let parts: ReadonlyArray<string | null>
@@ -961,13 +958,13 @@ const RECORD_PARK_LINK = '#park-list'
  * open, since there is then nothing to propose.
  */
 function harvestCard(root: string, slug: string | null): number {
-  const detail = settleDetail(root, readOr(detailPath(root)))
+  const detail = settleDetail(root, slug, readOr(detailPath(root, slug)))
   if (!isHarvestDetail(detail)) {
     process.stderr.write(
       notice({
         fact: 'no harvest to render',
         detail: ["the detail file is not a harvest's"],
-        remedy: 'write the proposals in .plumbbob/detail.md under `# Detail · Harvest`, then plumbbob handoff --harvest',
+        remedy: `write the proposals in ${relative(root, detailPath(root, slug))} under \`# Detail · Harvest\`, then plumbbob handoff --harvest`,
       }),
     )
     return 1
@@ -1084,8 +1081,7 @@ function leanExample(parks: ReadonlyArray<Park>, proposals: ReadonlyArray<Propos
  * part shows each class the human confirmed. Null when the detail file
  * reviews no range the plan declares.
  */
-export function stopRecord(root: string, slug: string | null, written: string, buildLog: string): string | null {
-  const detail = recordText(root, slug, written)
+export function stopRecord(root: string, slug: string | null, detail: string, buildLog: string): string | null {
   const intent = readOr(intentPath(root, slug))
   const item = parseDetailRange(detail)
   const range = parseBuildRanges(intent).ranges.find((r) => r.item === item)
@@ -1125,8 +1121,7 @@ export function stopRecord(root: string, slug: string | null, written: string, b
  * than a requirement. Null when the detail file carries nothing to record, so a
  * hand-built step with no detail gets the bare dated line it always did.
  */
-export function stepRecord(root: string, slug: string | null, step: number, written: string): string | null {
-  const detail = recordText(root, slug, written)
+export function stepRecord(root: string, slug: string | null, step: number, detail: string): string | null {
   const summary = parseSummary(detail)
   const recommendation = parseRecommendation(detail)
   const sections = parseSections(detail)
@@ -1166,28 +1161,16 @@ export function stepRecord(root: string, slug: string | null, step: number, writ
  * read (the plan changed after it was shown) is not the read that approved the
  * plan, so the record says that in its place.
  */
-export function planRecord(root: string, slug: string | null, written: string, stale = false): string | null {
-  if (stale && written.trim().length > 0) {
+export function planRecord(root: string, slug: string | null, detail: string, stale = false): string | null {
+  if (stale && detail.trim().length > 0) {
     return `${RECOMMENDATION_LABEL}${STALE_READ}`
   }
-  const detail = recordText(root, slug, written)
   const recommendation = parseRecommendation(detail)
   const sections = parseSections(detail)
   if (recommendation === null && sections.length === 0) {
     return null
   }
   return [...withRecommendation([], recommendation), ...sectionBlocks(sections)].join('\n\n')
-}
-
-/**
- * The detail file's text as the build log reads it: every relative link
- * re-aimed from `.plumbbob/`, where `detail.md` lives, to the build folder the
- * log lives in, so a link that worked while the pause was open still works in
- * the record (D116 (links-re-rooted)). Under `--local` the two are one folder
- * and the text comes back as written.
- */
-function recordText(root: string, slug: string | null, written: string): string {
-  return rerootLinks(written, sidecarRoot(root), buildFolder(root, slug))
 }
 
 /**
@@ -1239,7 +1222,7 @@ export function driverPointer(root: string, slug: string | null): string {
  * with the step's accrued stats, as the state table's header states it.
  */
 function landedVerdict(root: string, slug: string | null, intent: string, step: number): string {
-  const { rows } = measured(root, slug, intent, readOr(detailPath(root)), step)
+  const { rows } = measured(root, slug, intent, readOr(detailPath(root, slug)), step)
   const { ladder, worst } = foldVerdict(rows, accruedStats(root, slug, step))
   return verdictValue(ladder, worst)
 }

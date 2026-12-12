@@ -30,12 +30,12 @@ it appears in a skill or doc from here on.
 A decision turn (the build/verify pause is the canonical one) is one block.
 `plumbbob handoff` renders all of it, and the model relays it once. Judgment
 still runs through it, but none of it is typed into the chat: the model writes
-its judgment into `.plumbbob/detail.md` first, and handoff reads it back from
-there.
+its judgment into the build's detail file first, and handoff reads it back
+from there.
 
 | what | whose judgment | how it reaches the turn |
 | --- | --- | --- |
-| the Summary lead, the numbered highlights (kept in the detail file and the record), the `proof`, `decisions`, and `constraints` rows, the title, the why, and the lean for each park at a stop, the recommendation | the model | written into `.plumbbob/detail.md`, read back and rendered by handoff |
+| the Summary lead, the numbered highlights (kept in the detail file and the record), the `proof`, `decisions`, and `constraints` rows, the title, the why, and the lean for each park at a stop, the recommendation | the model | written into the build's detail file, read back and rendered by handoff |
 | the Readout's other rows and the changed files beneath its `diff` row, the inline diff when the change is small, the Plan Edit part when the plan was edited, the Evidence links, Your Call, the state table (the Verdict, Now, Stop, Next Up, and the rows beneath it), each park's handle and text on a stop card, every `details:` link, the `more details` link | the CLI | measured from the session, the gate, the plan, the build log, the handoff ledger, and git |
 
 The model authors nothing in the turn but the relay. Every defect the build
@@ -90,7 +90,7 @@ spent        88 min · 3 turns · 63s gate · green first run
 
 **Recommendation**: Approve it. The gate is green, the seam held, and the one call the step made (misses count, successes do not reset) is what the plan already decided.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/rate-limit/detail.md)
 ````
 
 Alignment survives only inside a fence or a table in the renderers this has
@@ -293,10 +293,18 @@ and the build-log record still lists them over the stories, but the card no
 longer prints them: the card is read for the Verdict, the lead, and the call,
 and a list the human reads past is a list in the way. The numbers are still
 handles, so `expand 2` opens the matching section. What the card carries for
-the rest of the story is one link at its foot, `[more details](.plumbbob/detail.md)`
+the rest of the story is one link at its foot, `[more details](.plumbbob/builds/rate-limit/detail.md)`
 ([the recommendation](#the-recommendation)); the lead's own bracket,
 `(details: [detail.md](.plumbbob/detail.md))`, retired with the list, since
 the foot points at the same file once.
+
+The detail file belongs to one build, so it sits in that build's folder,
+beside `intent.md`: in sight, and ignored by git. A `--local` session keeps it
+in `.plumbbob/local/`. The foot prints the path the CLI resolved, as `build`'s
+last line and every refusal that names the file do, so the model writes to
+the file it was shown and never composes a path. The links the model writes
+inside the file are written from that folder, which is the folder the build
+log lives in, so the record copies them as they stand.
 
 The lead comes out of the detail file: the model writes it as that file's
 `## Summary` section, and handoff prints the label, so the model never types
@@ -1145,7 +1153,7 @@ Beneath it the card closes on one line, the detail file the recommendation
 draws on:
 
 ```text
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/rate-limit/detail.md)
 ```
 
 It is the card's last line and the only place the card points at the detail
@@ -1205,7 +1213,7 @@ that no longer exists, and the card withholds it for one line
 ```text
 **Recommendation**: none current. The cold read predates the last plan change.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/rate-limit/detail.md)
 ```
 
 The link stays, so the old findings are one click away and not passed off as
@@ -1996,7 +2004,7 @@ Approving locks in each lean above; to change one, say so first (`make P6 a bloc
 
 **Recommendation**: Approve it, with P7 as the blocker it is. Step 8's stray is the label the Stop row needed, in a file the plan should have named, and the drift recover misses is the one step 10 builds on.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/x/detail.md)
 ````
 
 Its parts, in order, and what each one is:
@@ -2289,7 +2297,7 @@ records it and runs the next range, and direction is a change to the review.
 A step typed while the card waits is refused before anything is written
 ([D103 (stop-latched)](decisions.md#d103)). `/plumbbob:build`, bare or naming
 a step, would enter the step, and the step's pause would write over the
-range's review in `.plumbbob/detail.md` before the reply recorded it. So
+range's review in the build's detail file before the reply recorded it. So
 `plumbbob build` writes no marker and stamps nothing, and says which card
 waits and the reply that records it:
 
@@ -2369,9 +2377,9 @@ plumbbob: range 3 of 5's stop not recorded (step 9 is open again)
 plumbbob: range 3 of 5's stop not recorded (step 13 joined it after it landed)
   → move step 13 to a range still to come, then plumbbob harvest
 plumbbob: range 3 of 5's stop not recorded (P9 is not in the list; 8 parked)
-  → fix the Harvest proposals in .plumbbob/detail.md
+  → fix the Harvest proposals in .plumbbob/builds/x/detail.md
 plumbbob: range 3 of 5's stop not recorded (P7's class "later" is not blocker, tangent, or pivot)
-  → fix the Harvest proposals in .plumbbob/detail.md
+  → fix the Harvest proposals in .plumbbob/builds/x/detail.md
 plumbbob: nothing to record (the detail file is Step 9's, not a range's or a harvest's)
   → plumbbob checkpoint 9 records a step's detail
 ```
@@ -2480,10 +2488,11 @@ default turn carries none of it. Two
 levels of disclosure, never more: the turn body is level one, and level two
 is one file plus git.
 
-`.plumbbob/detail.md` is the in-flight step's full detail: control-plane
-ephemera, untracked via the shared gitdir's `info/exclude`
-([D33 (info-exclude)](decisions.md#d33)), one file for the whole session,
-overwritten at each step boundary so no pile of stale detail accumulates.
+`.plumbbob/builds/<slug>/detail.md` is the in-flight step's full detail,
+one file for each build, beside its plan, kept out of git by the sidecar's
+own ignore file, and overwritten at each step boundary so no pile of stale
+detail accumulates. A `--local` session keeps it at
+`.plumbbob/local/detail.md`.
 It is also the wire: the only path by which the model's judgment reaches the
 turn at all. Its shape:
 

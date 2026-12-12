@@ -572,7 +572,9 @@ describe('turnContext — the nudge, D64 (approval-latch) amended: guidance, not
     expect(context).toContain("step 2's card has shown, and this message is the human's reply to it")
     expect(context).toContain('An approval lands the step: run `plumbbob checkpoint 2`')
     expect(context).toContain('Anything else is answered in your own words, after every tool call and with none after it')
-    expect(context).toContain('write `.plumbbob/detail.md` again when a change moves what the card said, so the record matches what lands')
+    // The path is the build's own detail file, resolved by the CLI.
+    expect(relative(dir, detailPath(dir))).toMatch(/^\.plumbbob\/builds\/[^/]+\/detail\.md$/)
+    expect(context).toContain(`write \`${relative(dir, detailPath(dir))}\` again when a change moves what the card said, so the record matches what lands`)
     expect(context).toContain('run `plumbbob handoff` last among them, keeping the one line it prints')
     expect(context).toContain('Then write your answer and end the turn on that line, typed as it printed, with no tool call after your answer')
     expect(context).toContain('Print no card for it.')

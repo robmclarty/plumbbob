@@ -106,7 +106,7 @@ export function runCli(
 // build's marker folder (a `--local` session's record in `local/`), session names in
 // `.state/`, and everything else (settings, the detail file) stays flat. The paths come from src/lib/sidecar.ts, so a test
 // names a file the way the CLI does.
-const RECORD = new Set(['intent.md', 'build-log.md', 'report.md', 'checkpoints'])
+const RECORD = new Set(['intent.md', 'build-log.md', 'report.md', 'checkpoints', 'detail.md'])
 const MARKERS = new Set(['STEP', 'SEAM', 'SPIKE', 'TICK', 'PAUSE', 'STOP', 'MARK', 'BASE', 'handoff.json'])
 const SESSION = new Set(['STATE', 'TURN', 'GRANT', 'RUN', 'PROMPT', 'INVOKED', 'RELAY'])
 

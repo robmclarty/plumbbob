@@ -1961,7 +1961,7 @@ const RECAP_ROW_NAMES = ['check', 'proof', 'decisions', 'constraints', 'seam', '
 const OLD_PROOF_LABEL = 'done-when'
 export type RecapRowName = (typeof RECAP_ROW_NAMES)[number]
 
-/** The recap the model writes into `.plumbbob/detail.md` before a pause, or before a stop card. */
+/** The recap the model writes into the build's `detail.md` before a pause, or before a stop card. */
 export type Recap = {
   readonly n: number // the step's number, or the range's under a range header
   readonly total: number
@@ -2011,7 +2011,7 @@ function classifyRecapRow(name: RecapRowName, value: string): { readonly verdict
 }
 
 /**
- * Parse the fenced recap the model writes into `.plumbbob/detail.md`: the
+ * Parse the fenced recap the model writes into the build's `detail.md`: the
  * `── recap · step N of M ──` header, the (subset of) five measuring rows
  * present, and the free-text diff row. Null when no header is found.
  *
@@ -2899,11 +2899,11 @@ function rangeSpentValue(stats: ReadonlyArray<RangeStepStats>): string | null {
 
 // --- The detail file's prose: the Summary that opens a decision turn and the
 // recommendation that closes it (docs/presentation.md). The model writes both
-// into `.plumbbob/detail.md` and handoff renders them, so the whole turn is one
+// into the build's `detail.md` and handoff renders them, so the whole turn is one
 // relayed block and the model authors nothing in the chat. ---
 
 /**
- * A named section's prose from `.plumbbob/detail.md`, unwrapped: the lines
+ * A named section's prose from the build's `detail.md`, unwrapped: the lines
  * inside a paragraph join into one and blank lines keep their paragraph
  * breaks. Null when the section is absent or holds nothing.
  *
@@ -2977,16 +2977,16 @@ function proseBlocks(text: string): string[] {
 }
 
 /** A fence's marker character and how many of it opened the fence. */
-export type Fence = { readonly char: string; readonly length: number }
+type Fence = { readonly char: string; readonly length: number }
 
 /** The fence a line opens: three or more backticks or tildes, indented three spaces at most. Null when it opens none. */
-export function fenceOpening(line: string): Fence | null {
+function fenceOpening(line: string): Fence | null {
   const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
   return marker === undefined ? null : { char: marker.charAt(0), length: marker.length }
 }
 
 /** Whether a line closes an open fence: the same character, at least as many of it, and nothing after. */
-export function closesFence(line: string, fence: Fence): boolean {
+function closesFence(line: string, fence: Fence): boolean {
   const marker = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1]
   return marker !== undefined && marker.startsWith(fence.char) && marker.length >= fence.length
 }
@@ -2994,14 +2994,14 @@ export function closesFence(line: string, fence: Fence): boolean {
 /** One highlight: the handle `expand` binds to, and the title of the `## <n>` section behind it. */
 export type Highlight = { readonly n: number; readonly title: string }
 
-/** The turn's opening block, as the model wrote it into `.plumbbob/detail.md`. */
+/** The turn's opening block, as the model wrote it into the build's `detail.md`. */
 export type Summary = {
   readonly lead: string
   readonly highlights: ReadonlyArray<Highlight>
 }
 
 /**
- * The `## Summary` section of `.plumbbob/detail.md` and the numbered detail
+ * The `## Summary` section of the build's `detail.md` and the numbered detail
  * sections beneath it: the lead prose, then the title of every `## <n>`
  * heading in the order the model wrote them. Null when the file carries no
  * lead, which vanishes the block rather than labeling nothing.
@@ -3026,7 +3026,7 @@ export function parseSummary(detail: string): Summary | null {
 }
 
 /**
- * `.plumbbob/detail.md` with a blank line around every heading, and everything
+ * The build's `detail.md` with a blank line around every heading, and everything
  * else as written.
  *
  * A model copying the detail template can run a heading straight into its body
@@ -3065,7 +3065,7 @@ export function normalizeDetailHeadings(detail: string): string {
 export type DetailSection = { readonly n: number; readonly title: string; readonly body: string }
 
 /**
- * The `## <n>` sections of `.plumbbob/detail.md` with their bodies: the full
+ * The `## <n>` sections of the build's `detail.md` with their bodies: the full
  * story behind each highlight, in the order the model wrote them. The body is
  * the section's prose as written, trimmed; empty when the model wrote only the
  * title. The build-log's Log carries these beneath the step's record, so an
@@ -3096,7 +3096,7 @@ export function parseSections(detail: string): ReadonlyArray<DetailSection> {
 }
 
 /**
- * The `## Recommendation` section of `.plumbbob/detail.md`: the one or two
+ * The `## Recommendation` section of the build's `detail.md`: the one or two
  * plain sentences a decision turn ends on, each shell command they name in a
  * `sh` fence of its own, or null when the model wrote none. `handoff` emits it
  * after the card, the prose itself unfenced; the eye lands on the last text,
@@ -3107,7 +3107,7 @@ export function parseRecommendation(detail: string): string | null {
 }
 
 /**
- * The step `.plumbbob/detail.md` was written for, read off its
+ * The step the build's `detail.md` was written for, read off its
  * `# Detail · Step <n> · <title>` header, or null when the first line is not a
  * step header (a plan pause's detail, or a file the model wrote without one).
  */

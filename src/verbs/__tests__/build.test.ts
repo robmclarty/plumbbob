@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { build } from '../build.ts'
 import { exportPlan } from '../export.ts'
@@ -57,6 +57,10 @@ describe('build', () => {
     expect(stdout).toContain(
       notice({ fact: 'the seam is orientation, not a lock', detail: ['2 paths'] }) + '  src/b.ts\n  src/c.ts',
     )
+    // The last line names the file the step's pause is written in, resolved
+    // beside the build's plan, so the model never composes the path.
+    expect(stdout.endsWith(notice({ fact: `the step's detail file is ${relative(dir, detailPath(dir))}` }))).toBe(true)
+    expect(relative(dir, detailPath(dir))).toBe(join(relative(dir, dirname(intentPath(dir))), 'detail.md'))
   })
 
   it('with no argument, enters the next undone step', async () => {

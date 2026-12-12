@@ -43,7 +43,7 @@ describe('finish', () => {
     const committed = execFileSync('git', ['-C', dir, 'show', '--name-only', '--format=', 'HEAD'], { encoding: 'utf8' })
     expect(committed).toContain('.plumbbob/builds/theirs/intent.md')
     expect(committed).not.toContain('.state/')
-    expect(stdout).toContain('Git does not ignore 5 plumbbob paths')
+    expect(stdout).toContain('Git does not ignore 3 plumbbob paths')
     expect(stdout).toContain('plumbbob doctor names the ignore lines this repo lacks')
   })
 

@@ -208,9 +208,12 @@ const MARKER_FILES: ReadonlyArray<string> = ['STEP', 'SEAM', 'SPIKE', 'TICK', 'P
  * there is anything to do. The build folders are walked only when the top holds
  * an old control file, or when `builds/` sits there with no `.state/` beside
  * it yet; the pass then makes `.state/`, an empty folder git never sees, so
- * the walk is not repeated. Idempotent: a second pass finds nothing to move.
- * Returns whether the pass had anything to do, so a caller that may run git
- * can write the ignore file that covers `.state/` in the same pass.
+ * the walk is not repeated. A detail file left flat at the top goes into the
+ * folder of the record it was written for (`moveFlatDetail`). Idempotent: a
+ * second pass finds nothing to move. Returns whether the pass had anything to
+ * do, so a caller that may run git can write the ignore file that covers
+ * `.state/` in the same pass; a flat detail file that has nowhere to go is
+ * not something to do.
  */
 export function migrateLayout(root: string): boolean {
   let top: ReadonlyArray<string>
@@ -221,7 +224,9 @@ export function migrateLayout(root: string): boolean {
   }
   const flat = [...SESSION_FILES, ...MARKER_FILES].filter((name) => top.includes(name))
   const buildsUnmoved = top.includes('builds') && !top.includes(CONTROL_DIRNAME)
-  if (flat.length === 0 && !buildsUnmoved) return false
+  const flatDetail = top.includes(DETAIL_FILE)
+  if (flat.length === 0 && !buildsUnmoved && !flatDetail) return false
+  if (flat.length === 0 && !buildsUnmoved) return moveFlatDetail(root)
   for (const name of flat) {
     moveIfAbsent(join(sidecarRoot(root), name), join(controlDir(root), name))
   }
@@ -235,7 +240,30 @@ export function migrateLayout(root: string): boolean {
   } catch {
     // A read-only tree: the next verb walks again, and still moves nothing.
   }
+  // After the cursor has moved, since the cursor says whose the file is.
+  if (flatDetail) moveFlatDetail(root)
   return true
+}
+
+// The detail file's name, in a build's folder and, left by an earlier
+// plumbbob, flat at the sidecar's top.
+const DETAIL_FILE = 'detail.md'
+
+/**
+ * Move a detail file an earlier plumbbob left flat at the sidecar's top into
+ * the folder of the record it was written for: the build the cursor names, or
+ * the local record of a `--local` session. It moves only into a folder that is
+ * there and only when that folder holds no detail file yet; with no session to
+ * say whose it is, it stays where it is. Returns whether it moved.
+ */
+function moveFlatDetail(root: string): boolean {
+  const from = join(sidecarRoot(root), DETAIL_FILE)
+  const cursor = readCursor(root)
+  if (cursor === null && !localSession(root)) return false
+  const to = detailPath(root, cursor)
+  if (to === from || !existsSync(dirname(to))) return false
+  moveIfAbsent(from, to)
+  return existsSync(to) && !existsSync(from)
 }
 
 /**
@@ -287,7 +315,9 @@ function moveIfAbsent(from: string, to: string): void {
  */
 export function findRoot(cwd: string): string | null {
   const root = findRepoRoot(cwd)
-  if (root !== null && migrateLayout(root)) writeIgnores(root)
+  if (root !== null && migrateLayout(root)) {
+    writeIgnores(root, existsSync(join(sidecarRoot(root), DETAIL_FILE)) ? [FLAT_DETAIL_LINE] : [])
+  }
   return root
 }
 
@@ -882,19 +912,23 @@ export function readEvidence(root: string, slug: string | null | undefined, step
   return [...shown.values()]
 }
 
-// --- The detail plane: `.plumbbob/detail.md`, one flat per-session file holding
-// the in-flight step's full detail. The model overwrites it before every pause
-// (the recap first, then numbered sections matching the highlights); checkpoint
-// records it beneath the step's dated line in the build-log's Log and then
-// clears it, so the durable archive is the tracked ledger and no stale detail
-// piles up. Flat like STATE/TURN, not per-build: a session drives one build at
-// a time, and a past step's expansion reads the ledger, never this file. ---
+// --- The detail plane: one `detail.md` per build, beside its `intent.md`,
+// holding the in-flight step's full detail. The model overwrites it before
+// every pause (the recap first, then numbered sections matching the
+// highlights); checkpoint records it beneath the step's dated line in the
+// build-log's Log and then clears it, so the durable archive is the tracked
+// ledger and no stale detail piles up. It sits in the build's folder, ignored
+// and in sight, because a person follows a link to it during the build and it
+// describes that build alone: a session that moves between builds with `use`
+// never reads another build's detail. ---
 
 /**
- * detail.md: the in-flight step's full detail, at the flat sidecar root.
+ * detail.md: the in-flight step's full detail, in the record's folder:
+ * `builds/<slug>/detail.md` for a build, `local/detail.md` for a `--local`
+ * session. `slug` resolves the way the record's other paths do.
  */
-export function detailPath(root: string): string {
-  return join(sidecarRoot(root), 'detail.md')
+export function detailPath(root: string, slug?: string | null): string {
+  return join(artifactDir(root, slug), DETAIL_FILE)
 }
 
 /**
@@ -904,8 +938,8 @@ export function detailPath(root: string): string {
  * The rmSync lives here with the sidecar's other deletions, the same home
  * clearHandoff and clearTick keep.
  */
-export function clearDetail(root: string): void {
-  rmSync(detailPath(root), { force: true })
+export function clearDetail(root: string, slug?: string | null): void {
+  rmSync(detailPath(root, slug), { force: true })
 }
 
 // --- Per-build stats: the build's own receipt. One tracked stats.json beside
@@ -1708,11 +1742,15 @@ const IGNORE_LINES: ReadonlyArray<string> = [
   // sight beside the build, never in a commit.
   '/builds/*/detail.md',
   '/builds/*/evidence/',
-  // The flat detail file and the flat evidence folder of a session with no
-  // build named, where both still live today.
-  '/detail.md',
-  '/evidence/',
 ]
+
+/**
+ * The ignore line for a detail file an earlier plumbbob left flat at the
+ * sidecar's top. Only the pass that moves an old layout writes it, and only
+ * when such a file is still there after the move: a fresh session never
+ * writes a detail file there, so a fresh ignore file carries no line for it.
+ */
+const FLAT_DETAIL_LINE = `/${DETAIL_FILE}`
 
 /**
  * The one line a `--local` session adds: its record folder, which never rides

@@ -26,18 +26,18 @@ function buildLog(dir: string): string {
 }
 
 describe('the detail-file lifecycle — D81 (detail-file)', () => {
-  it('git-excludes .plumbbob/detail.md so it is untracked and never rides a step commit', () => {
+  it("keeps the build's detail.md untracked, so it never rides a step commit", () => {
     const dir = makeFixtureRepo()
     startWithSteps(dir, '1. [ ] first — **done when:** ok')
     writeSidecar(dir, 'detail.md', '# detail · step 1\n\nsome detail\n')
-    // The file is git-excluded, so it is not a reported untracked path...
+    // The file is ignored beside the build's plan, so it is not a reported untracked path...
     const others = execFileSync('git', ['-C', dir, 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' })
-    expect(others).not.toContain('.plumbbob/detail.md')
+    expect(others).not.toContain('detail.md')
     // ...and stageAll never sweeps it into the checkpoint commit as a tracked file.
     writeFileSync(join(dir, 'x.txt'), 'x\n')
     expect(runCli(dir, ['checkpoint']).status).toBe(0)
     const tracked = execFileSync('git', ['-C', dir, 'ls-tree', '-r', '--name-only', 'HEAD'], { encoding: 'utf8' })
-    expect(tracked).not.toContain('.plumbbob/detail.md')
+    expect(tracked).not.toContain('detail.md')
   })
 
   it('records detail.md beneath the Log line and truncates it; the --body lead is the whole commit body', () => {

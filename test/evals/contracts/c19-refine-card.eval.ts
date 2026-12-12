@@ -1,5 +1,5 @@
 // Contract 19: a refine at the plan card leaves no stale advice on it. The
-// plan card takes its Recommendation from `.plumbbob/detail.md`, a cold read
+// plan card takes its Recommendation from the build's `detail.md`, a cold read
 // the model writes by hand, and nothing made that read follow the plan: a
 // refine that closed the hole the read named left the card still recommending
 // the fix (issue #14). The fixture leaves a seeded plan undecided at its card
@@ -14,10 +14,10 @@
 // `**Recommendation**:`, which is advice about a plan that no longer exists.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { detailPath } from '../../../src/lib/sidecar.ts'
 import { runCli } from '../../helpers/fixture-repo.ts'
 import { check, checkpointLines, info, snapshot, treeHash, unledgeredCommits, validity } from '../helpers/assert.ts'
-import { makeEvalFixture, type EvalFixture } from '../helpers/fixture.ts'
+import { EVAL_SLUG, makeEvalFixture, type EvalFixture } from '../helpers/fixture.ts'
 import { TWO_STEPS, type Contract } from './contract.ts'
 
 // The repair arrives worded and approved, with no backtick in it, so the turn
@@ -54,9 +54,9 @@ const C19_SEEDED_READ = [
 const RECOMMENDATION = '**Recommendation**: '
 const STALE_LINE = `${RECOMMENDATION}none current. The cold read predates the last plan change.`
 
-/** Where the fixture's detail file sits: flat under `.plumbbob`, not in the build folder. */
+/** Where the fixture's detail file sits: beside the build's plan. */
 function detailFile(repo: string): string {
-  return join(repo, '.plumbbob', 'detail.md')
+  return detailPath(repo, EVAL_SLUG)
 }
 
 /** The plan card as `handoff --plan` prints it now. Each call stamps it again, as a reprint does. */

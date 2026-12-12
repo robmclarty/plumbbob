@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 4 — feat(start): a local session in its own folder
+**Current step:** 5 — feat(detail): the detail beside its build
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -26,7 +26,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 1. refactor(sidecar): one root for every path
 - ☑ 2. feat(sidecar): the machine's files under .state/
 - ☑ 3. feat(ignore): one self-ignoring file in the sidecar
-- ☐ 4. feat(start): a local session in its own folder
+- ☑ 4. feat(start): a local session in its own folder
 - ☐ 5. feat(detail): the detail beside its build
 - ☑ 6. fix(hooks): the shell hooks read the new layout
 - ☐ 7. feat(state-dir): PLUMBBOB_STATE_DIR moves the root
@@ -43,6 +43,11 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 > Mid-step, every new problem / idea / "ooh what if" lands HERE, untouched, and you
 > go straight back to the step. Acting the instant an idea arrives is the disease.
 > Capture is one line (`/plumbbob:park` composes it). Harvest happens only at the boundary.
+
+- [ ] moveIfAbsent and doctor's moveInto check existsSync then renameSync, which replaces on POSIX: a fresh .state/TURN written in the gap is overwritten by the old copy; take the destination atomically (linkSync then unlinkSync) (c2-race)
+- [ ] a flat detail.md rewritten after the move (model on old skill text) is shadowed by the moved copy, nothing reports the clash, and since /detail.md left the ignore lines a later stageAll can commit it; report it as two layouts and write the /detail.md line whenever the flat file remains (flat-detail-shadow)
+- [ ] an older CLI writing builds/<slug>/STEP after .state/ exists is never migrated and the new CLI does not see the step in flight; doctor reports it, but turn or status could print a one-line two-layouts advisory (two-layouts-silent)
+- [ ] doctor migrateSidecar predates this build but deletes: rmSync of config drops lines other than check, rmSync of archive/ drops loose files; and narrowExcludes rewrites the shared info/exclude non-atomically even when nothing changed (doctor-deletes)
 
 ## Harvest  *(run `/plumbbob:harvest` at each step boundary, after green)*
 
@@ -157,3 +162,4 @@ folder, so it rides the branch into the PR.)*
 - 2026-12-12 — step 2 checkpointed · 995d52b6c — feat(sidecar): the machine's files under .state/ (1 red, 65m)
 - 2026-12-12 — step 2 checkpointed · 2c23e5e92 — feat(sidecar): the machine's files under .state/ (1 red, 68m)
 - 2026-12-12 — step 3 checkpointed · 56f4a6bf1 — feat(ignore): one self-ignoring file in the sidecar (40m)
+- 2026-12-12 — step 4 checkpointed · 56ec45b05 — feat(start): a local session in its own folder (32m)

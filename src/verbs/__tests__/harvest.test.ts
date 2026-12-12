@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { handoff, isHarvestDetail } from '../handoff.ts'
 import { harvest } from '../harvest.ts'
@@ -266,7 +266,7 @@ describe('harvest — the proposals it settles', () => {
       writeFileSync(detailPath(dir), HARVEST_DETAIL.replace('- P2 → tangent: cosmetic', line))
       const before = log(dir)
       expect(captureIo(() => harvest(dir, [])).stderr).toBe(
-        `plumbbob: harvest not recorded (${why})\n  → fix the Harvest proposals in .plumbbob/detail.md\n`,
+        `plumbbob: harvest not recorded (${why})\n  → fix the Harvest proposals in ${relative(dir, detailPath(dir))}\n`,
       )
       expect(log(dir)).toBe(before)
     }
@@ -304,7 +304,7 @@ describe('harvest — the proposals it settles', () => {
   it('refuses a harvest that settles no open park', async () => {
     const dir = await atStop({ card: false, detail: '# Detail · Harvest\n\n## Harvest\n' })
     expect(captureIo(() => harvest(dir, [])).stderr).toBe(
-      'plumbbob: harvest not recorded (the detail file settles no open park)\n  → fix the Harvest proposals in .plumbbob/detail.md\n',
+      `plumbbob: harvest not recorded (the detail file settles no open park)\n  → fix the Harvest proposals in ${relative(dir, detailPath(dir))}\n`,
     )
   })
 })

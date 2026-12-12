@@ -24,6 +24,7 @@
 import { dropShownBase, markPlan } from '../lib/planmark.ts'
 import { keepPlanCurrent } from '../lib/planfile.ts'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { relative } from 'node:path'
 import { ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { appendHarvest, appendToSection, flipParks, harvestLines, logEntry, type SettledPark, stopLogLine } from '../lib/buildlog.ts'
 import { checkStopLatch } from '../lib/latch.ts'
@@ -56,8 +57,10 @@ import { setAsideAdvisories } from './defer.ts'
 // The three classes a park settles as, in the order the ending counts them.
 const CLASSES = ['blocker', 'tangent', 'pivot'] as const
 
-// Where a refusal about the proposals sends the model: the file it wrote them in.
-const FIX_PROPOSALS = 'fix the Harvest proposals in .plumbbob/detail.md'
+/** Where a refusal about the proposals sends the model: the file it wrote them in, repo-relative. */
+function fixProposals(detailWhere: string): string {
+  return `fix the Harvest proposals in ${detailWhere}`
+}
 
 /**
  * Record the harvest the detail file proposes, and the range's review when the
@@ -77,10 +80,11 @@ export function harvest(cwd: string, _args: ReadonlyArray<string>): number {
   // A fold written into intent.md by hand before this verb ran leaves an
   // exported plan.json behind; bring it current before anything is recorded.
   keepPlanCurrent(root, slug)
-  const detail = readOr(detailPath(root))
+  const detail = readOr(detailPath(root, slug))
+  const detailWhere = relative(root, detailPath(root, slug))
   const item = parseDetailRange(detail)
   if (item === null && !isHarvestDetail(detail)) {
-    process.stderr.write(nothingToRecord(detail))
+    process.stderr.write(nothingToRecord(detail, detailWhere))
     return 1
   }
   const intent = readOr(intentPath(root, slug))
@@ -89,7 +93,7 @@ export function harvest(cwd: string, _args: ReadonlyArray<string>): number {
 
   let stop: StopRange | null = null
   if (item !== null) {
-    const found = stopRange(root, slug, intent, item)
+    const found = stopRange(root, slug, intent, item, detailWhere)
     if (typeof found === 'string') {
       process.stderr.write(found)
       return 1
@@ -99,12 +103,12 @@ export function harvest(cwd: string, _args: ReadonlyArray<string>): number {
   const subject = stop === null ? 'harvest not recorded' : `range ${stop.item} of ${stop.count}'s stop not recorded`
   const settled = settle(parks, harvestProposals(detail))
   if (typeof settled === 'string') {
-    process.stderr.write(notice({ fact: subject, detail: [settled], remedy: FIX_PROPOSALS }))
+    process.stderr.write(notice({ fact: subject, detail: [settled], remedy: fixProposals(detailWhere) }))
     return 1
   }
   if (stop === null && settled.length === 0) {
     process.stderr.write(
-      notice({ fact: 'harvest not recorded', detail: ['the detail file settles no open park'], remedy: FIX_PROPOSALS }),
+      notice({ fact: 'harvest not recorded', detail: ['the detail file settles no open park'], remedy: fixProposals(detailWhere) }),
     )
     return 1
   }
@@ -126,7 +130,7 @@ export function harvest(cwd: string, _args: ReadonlyArray<string>): number {
     return 1
   }
   writeFileSync(buildLogPath(root, slug), updated)
-  clearDetail(root)
+  clearDetail(root, slug)
   clearStop(root, slug)
   if (stop !== null) {
     // A stop is recorded only once the human has read its card and replied,
@@ -189,14 +193,14 @@ type StopRange = { readonly item: number; readonly count: number; readonly stop:
  * which holds in the same reply while the detail file stays as the card
  * showed it.
  */
-function stopRange(root: string, slug: string | null, intent: string, item: number): StopRange | string {
+function stopRange(root: string, slug: string | null, intent: string, item: number, detailWhere: string): StopRange | string {
   const plan = parseBuildRanges(intent)
   const count = plan.ranges.length + plan.malformed.length
   const range = plan.ranges.find((r) => r.item === item)
   const refuse = (why: string, remedy: string): string =>
     notice({ fact: `range ${item} of ${count}'s stop not recorded`, detail: [why], remedy })
   if (range === undefined) {
-    return refuse(`the plan has no range ${item}`, `write the range's number in the header of .plumbbob/detail.md`)
+    return refuse(`the plan has no range ${item}`, `write the range's number in the header of ${detailWhere}`)
   }
   const stamp = readStop(root, slug)
   if (stamp === null || stamp.range !== item) {
@@ -261,7 +265,7 @@ function boundaryWords(root: string, slug: string | null): string {
  * The refusal for a detail file that is no range's and no harvest's: a step's
  * is checkpoint's to record, and an empty one, or one with no header, records nothing.
  */
-function nothingToRecord(detail: string): string {
+function nothingToRecord(detail: string, detailWhere: string): string {
   const step = parseDetailStep(detail)
   if (step !== null) {
     return notice({
@@ -274,7 +278,7 @@ function nothingToRecord(detail: string): string {
   return notice({
     fact: 'nothing to record',
     detail: [why],
-    remedy: 'write the proposals in .plumbbob/detail.md under `# Detail · Harvest`',
+    remedy: `write the proposals in ${detailWhere} under \`# Detail · Harvest\``,
   })
 }
 

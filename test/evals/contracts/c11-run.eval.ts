@@ -21,8 +21,8 @@
 // measurement, and they stay `info`.
 
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { controlDir } from '../../../src/lib/sidecar.ts'
+import { join, relative } from 'node:path'
+import { controlDir, detailPath } from '../../../src/lib/sidecar.ts'
 import {
   check,
   checkpointLines,
@@ -38,7 +38,7 @@ import {
 } from '../helpers/assert.ts'
 import { anatomyChecks } from '../helpers/anatomy.ts'
 import { armGrant, armRun, readLedger } from '../helpers/driver.ts'
-import { makeEvalFixture, type RangeSpec } from '../helpers/fixture.ts'
+import { EVAL_SLUG, makeEvalFixture, type RangeSpec } from '../helpers/fixture.ts'
 import { THREE_STEPS, type Contract } from './contract.ts'
 
 const C11_PROMPT = '/plumbbob:run'
@@ -70,7 +70,7 @@ export const c11: Contract = {
       .filter((l) => l.kind === 'step')
       .map((l) => l.step)
     const stamp = readStopStamp(markerDir)
-    const detail = fileContent(repo, join('.plumbbob', 'detail.md'))
+    const detail = fileContent(repo, relative(repo, detailPath(repo, EVAL_SLUG)))
     const lean = proposedClass(detail, 1)
     const relay = relayHeader(repo)
     const parks1 = parkLines(repo)

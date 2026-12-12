@@ -205,7 +205,7 @@ describe('checkpoint', () => {
     expect(readFileSync(ignorePath(dir), 'utf8')).toBe('/builds/*/evidence/\n')
     expect(stdout).toContain(
       advisory({
-        fact: 'git does not ignore 5 plumbbob paths',
+        fact: 'git does not ignore 3 plumbbob paths',
         detail: ['left out of the commit'],
         remedy: 'plumbbob doctor names the ignore lines this repo lacks',
       }),
@@ -345,22 +345,21 @@ describe('checkpoint', () => {
     expect(body).not.toContain('The whole story')
   })
 
-  it('re-aims a relative link from the detail file at the build folder the log lives in — D116 (links-re-rooted)', async () => {
-    // detail.md sits at `.plumbbob/`; the log one folder deeper, in the build's
-    // own folder. A link written right for the first is wrong in the second
-    // unless the record moves it, while a URL and a link inside code stay put.
+  it('lands a link the detail file cites in the log as written, since the file and the log share the build folder', async () => {
+    // The detail file sits beside intent.md, in the folder the log lives in,
+    // so a link written right for the one is right for the other, and the
+    // record copies the text as it stands.
     const dir = await startedGreen()
     mkdirSync(join(dir, 'src'), { recursive: true })
     writeFileSync(join(dir, 'src', 'a.ts'), 'in seam\n')
-    const intent = relative(join(dir, '.plumbbob'), intentPath(dir))
-    const story = `It settles [the first decision](${intent}#d1), per [the spec](https://example.com/spec), not \`[a sample](${intent})\`.`
+    expect(dirname(detailPath(dir))).toBe(dirname(intentPath(dir)))
+    expect(dirname(buildLogPath(dir))).toBe(dirname(intentPath(dir)))
+    const story = 'It settles [the fifth decision](intent.md#d5), per [the spec](https://example.com/spec).'
     writeFileSync(detailPath(dir), DETAIL.replace('The whole story.', story))
     await captureIoAsync(() => checkpoint(dir, ['1']))
     const log = readFileSync(buildLogPath(dir), 'utf8')
-    expect(dirname(buildLogPath(dir))).toBe(dirname(intentPath(dir))) // the log and the plan share the build folder
-    expect(log).toContain('[the first decision](intent.md#d1)')
+    expect(log).toContain('[the fifth decision](intent.md#d5)')
     expect(log).toContain('[the spec](https://example.com/spec)')
-    expect(log).toContain(`\`[a sample](${intent})\``)
   })
 
   it('records no leftover detail written for another step, and clears it anyway — D81 (detail-file)', async () => {
@@ -666,6 +665,35 @@ describe('checkpoint', () => {
       expect(names).not.toContain('.plumbbob/settings.json')
       expect(readFileSync(intentPath(dir), 'utf8')).not.toContain('1. [x]') // no step marked done
     })
+    it('stages around what a tracked sidecar ignore file leaves uncovered in the build folder, and names doctor once', async () => {
+      const dir = await startedGreen()
+      // The repo keeps its own copy of the ignore file, with no line for the
+      // detail file or the evidence an agent saved beside the build.
+      writeFileSync(ignorePath(dir), '/.state/\n/settings.local.json\n')
+      execFileSync('git', ['add', '-f', '.plumbbob/.gitignore'], { cwd: dir })
+      execFileSync('git', ['commit', '-q', '-m', 'track the sidecar ignore file'], { cwd: dir })
+      writeFileSync(detailPath(dir), '# Detail · Plan · Checkpoint test\n\n## Recommendation\n\nApprove it.\n')
+      const shot = join(dirname(intentPath(dir)), 'evidence', '1', 'shot.txt')
+      mkdirSync(dirname(shot), { recursive: true })
+      writeFileSync(shot, 'a screenshot\n')
+
+      const { code, stdout } = await captureIoAsync(() => checkpoint(dir, ['--plan']))
+
+      expect(code).toBe(0)
+      const committed = execFileSync('git', ['show', '--name-only', '--format=', 'HEAD'], { cwd: dir, encoding: 'utf8' })
+      expect(committed).toContain('.plumbbob/builds/checkpoint-test/intent.md') // the plan still rides
+      expect(committed).not.toContain('detail.md')
+      expect(committed).not.toContain('evidence/')
+      expect(readFileSync(ignorePath(dir), 'utf8')).toBe('/.state/\n/settings.local.json\n')
+      expect(stdout).toContain(
+        advisory({
+          fact: 'git does not ignore 2 plumbbob paths',
+          detail: ['left out of the commit'],
+          remedy: 'plumbbob doctor names the ignore lines this repo lacks',
+        }),
+      )
+    })
+
     it("consumes start's entry stamp — a later hand-built diff finds no stale TICK — D64 (approval-latch)", async () => {
       const dir = await startedGreen()
       writeControl(tickPath(dir), '2\n') // as `start` stamps when the ledger is live

@@ -7,7 +7,8 @@
 
 import { keepPlanCurrent } from '../lib/planfile.ts'
 import { readFileSync } from 'node:fs'
-import { findRoot, hasSession, intentPath, resolveBuild, seamPath, stampStepStat, stampTick, stepPath, writeControl } from '../lib/sidecar.ts'
+import { relative } from 'node:path'
+import { detailPath, findRoot, hasSession, intentPath, resolveBuild, seamPath, stampStepStat, stampTick, stepPath, writeControl } from '../lib/sidecar.ts'
 import { parseStepSeam } from '../lib/intent.ts'
 import { parseBuildRanges, parseOrderedSteps, rangeStanding, rangeStart, skippedBefore, stopFollowUp, type Step } from '../lib/orient.ts'
 import { stepLabel, syncBuildLogState } from '../lib/buildlogsync.ts'
@@ -146,7 +147,9 @@ export function build(cwd: string, args: ReadonlyArray<string>): number {
   // reserves), one colon each, then the seam as a plain readout beneath the
   // notice that frames it: the paths are a list, and a list is not a one-liner.
   // A reserved call outranks the last-step line, since the step stops at its
-  // pause rather than landing.
+  // pause rather than landing. The last line names the file the step's pause
+  // is written in, so the model writes to the path the CLI resolved and never
+  // composes one.
   const grant = readGrant(root)
   const reserved = grant?.kind === 'auto' ? reservedCallNotice(intent, steps, step) : ''
   process.stdout.write(
@@ -156,7 +159,8 @@ export function build(cwd: string, args: ReadonlyArray<string>): number {
         fact: 'the seam is orientation, not a lock',
         detail: [`${parsed.seam.length} path${parsed.seam.length === 1 ? '' : 's'}`],
       }) +
-      `${parsed.seam.map((path) => `  ${path}`).join('\n')}\n`,
+      `${parsed.seam.map((path) => `  ${path}`).join('\n')}\n` +
+      notice({ fact: `the step's detail file is ${relative(root, detailPath(root, slug))}` }),
   )
   return 0
 }

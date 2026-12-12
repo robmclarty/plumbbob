@@ -353,7 +353,11 @@ function checkpointPlan(root: string, args: ReadonlyArray<string>): number {
   // seam reaches, so the answers ride this commit. Silent whatever comes back.
   refreshReach(root, activeBuild(root))
   const first = readStep(root) === null && !planLanded(root)
-  const staged = !buildFolderIgnored(root) && stagePath(root, buildFolder(root))
+  // A repo that tracks its own ignore file and lacks a line for a plumbbob
+  // path inside the folder (the detail file, the evidence) gets the add made
+  // around it, the way a step's sweep goes around it.
+  const uncovered = unignoredControl(root)
+  const staged = !buildFolderIgnored(root) && stagePath(root, buildFolder(root), uncovered)
   const sha = commit(root, planSubject(root), withMarker('plumbbob plan', bodyResult.body ?? undefined))
   appendFileSync(checkpointsPath(root), `plan ${sha}\n`)
   // The plan the human just approved is the plan as sanctioned. Only the
@@ -385,7 +389,7 @@ function checkpointPlan(root: string, args: ReadonlyArray<string>): number {
     text: ending({
       lead: transition({ label: 'Plan', fact: 'committed', detail: leadDetail(sha, pointer) }),
       advisories: staged
-        ? []
+        ? [uncoveredAdvisory(uncovered)]
         : [
             advisory({
               fact: 'the plan rides the commit message',
@@ -701,7 +705,7 @@ function fallbackBody(root: string, step: number): string | undefined {
 }
 
 /**
- * The in-flight step's detail from `.plumbbob/detail.md`, or null when the file
+ * The in-flight step's detail from the build's `detail.md`, or null when the file
  * is absent, empty, or written for another step.
  *
  * The model overwrites it before every pause; checkpoint reads it once here for

@@ -389,15 +389,20 @@ describe('the evidence folder stays out of git', () => {
     const dir = await inFlight()
     const ignore = readFileSync(ignorePath(dir), 'utf8').split('\n')
     expect(ignore).toContain('/builds/*/evidence/')
-    expect(ignore).toContain('/evidence/')
     expect(unignoredControl(dir)).toEqual([])
+    // A local session's evidence sits in its record's folder, which its own
+    // ignore line covers whole.
+    const local = makeTempRepo()
+    await captureIoAsync(() => start(local, ['Local evidence', '--local']))
+    expect(evidenceDir(local, null, 1)).toBe(join(local, '.plumbbob', 'local', 'evidence', '1'))
+    expect(git(local, 'check-ignore', '.plumbbob/local/evidence/1/shot.png')).toBe('.plumbbob/local/evidence/1/shot.png')
   })
 
   it('is ignored again by agent run, before the agent saves anything, in a build started without the lines', async () => {
     const dir = await inFlight()
     const path = ignorePath(dir)
-    const lines = ['/builds/*/evidence/', '/evidence/']
-    writeFileSync(path, readFileSync(path, 'utf8').split('\n').filter((l) => !lines.includes(l)).join('\n'))
+    const line = '/builds/*/evidence/'
+    writeFileSync(path, readFileSync(path, 'utf8').split('\n').filter((l) => l !== line).join('\n'))
     save(dir, `${DIR}/00-early.png`)
     expect(git(dir, 'status', '--porcelain', '--untracked-files=all')).toContain('/evidence/')
 
@@ -406,8 +411,7 @@ describe('the evidence folder stays out of git', () => {
     expect((await captureIoAsync(() => agent(dir, ['run', 'walker']))).code).toBe(0)
     expect(readFileSync(join(dir, '.plumbbob', 'agents', 'walker', 'seen.txt'), 'utf8')).not.toContain('/evidence/')
     const ignore = readFileSync(path, 'utf8').split('\n')
-    expect(ignore).toContain(lines[0])
-    expect(ignore).toContain(lines[1])
+    expect(ignore).toContain(line)
     expect(git(dir, 'status', '--porcelain', '--untracked-files=all')).not.toContain('/evidence/')
   })
 
