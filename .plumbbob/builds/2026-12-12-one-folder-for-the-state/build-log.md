@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 2 — feat(sidecar): the machine's files under .state/
+**Current step:** 3 — feat(ignore): one self-ignoring file in the sidecar
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -24,7 +24,7 @@ line above. Only ONE step is in flight; a step is done only after a checkpoint:
 check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 
 - ☑ 1. refactor(sidecar): one root for every path
-- ☐ 2. feat(sidecar): the machine's files under .state/
+- ☑ 2. feat(sidecar): the machine's files under .state/
 - ☐ 3. feat(ignore): one self-ignoring file in the sidecar
 - ☐ 4. feat(start): a local session in its own folder
 - ☐ 5. feat(detail): the detail beside its build
@@ -154,3 +154,4 @@ folder, so it rides the branch into the PR.)*
   It matches the exact name only, so `'.plumbbob/'` with a trailing slash slips past. Two such strings remain, both display only and not joined to a root: the `where` that `finish.ts:122` prints, and `added.push('.plumbbob/')` in `setup.ts:63`. Widening the rule to the trailing slash would flag them, and they belong to step 10 (the notices print the resolved path), so the rule stays exact until then.
 
 - 2026-12-12 — step 6 checkpointed · 22ff9ecc8 — fix(hooks): the shell hooks read the new layout (8m)
+- 2026-12-12 — step 2 checkpointed · 995d52b6c — feat(sidecar): the machine's files under .state/ (1 red, 65m)

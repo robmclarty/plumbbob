@@ -107,7 +107,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
    - note: the sites today: `sidecar.ts:27` and `settings.ts:35` (the two `DIRNAME`s), `settings.ts:42` (`SETTINGS_SCAFFOLD`, a template string), `agents.ts:528` (the repo side only; `~/.plumbbob/agents` keeps its literal), `intent.ts:318` (a string compare in `isArtifactPath`), `doctor.ts:332` (a compare) and `:396` (a literal handed to `stagePath`), and `finish.ts:116`, which joins `STATE` itself.
    - note: both helpers return the same folder in this step. Settings and agents call `repoSidecar`; everything else calls `sidecarRoot` or a helper built on it, so step 7 changes one function.
    - note: the rule matches a string that is exactly the folder's name, so a join, a compare and a bare argument are all caught, while a notice that prints a longer path waits for step 10. Rules have no tests of their own (`sgconfig.yml` holds one `ruleDirs` line), so show the rule failing on a scratch line and take the line out.
-2. [ ] feat(sidecar): the machine's files under .state/
+2. [x] feat(sidecar): the machine's files under .state/
    - seam: `src/lib/`, `src/verbs/`, `src/cli-core.ts`, `test/`
    - proof: `pnpm vitest run src/lib/__tests__/sidecar.test.ts test/integration/eval-helpers.test.ts test/integration/hooks.test.ts` passes; `controlDir(root)` and `markerDir(root, slug?)` resolve `STATE TURN GRANT RUN PROMPT INVOKED RELAY` and `STEP SEAM SPIKE TICK PAUSE STOP MARK BASE handoff.json` per D2 (machine-files-hidden), and `migrateLayout(root)` moves each old-path file whose destination is absent
    - model: opus (every marker's path, with a migration that must not lose one)
