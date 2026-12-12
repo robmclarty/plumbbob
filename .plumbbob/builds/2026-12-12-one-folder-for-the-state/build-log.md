@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 1 — refactor(sidecar): one root for every path
+**Current step:** 6 — fix(hooks): the shell hooks read the new layout
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -23,7 +23,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 line above. Only ONE step is in flight; a step is done only after a checkpoint:
 check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 
-- ☐ 1. refactor(sidecar): one root for every path
+- ☑ 1. refactor(sidecar): one root for every path
 - ☐ 2. feat(sidecar): the machine's files under .state/
 - ☐ 3. feat(ignore): one self-ignoring file in the sidecar
 - ☐ 4. feat(start): a local session in its own folder
@@ -93,3 +93,62 @@ folder, so it rides the branch into the PR.)*
   D8 (state-dir-env) moves the root for every verb. A person who exports `PLUMBBOB_STATE_DIR` in a worktree that already holds a session under `.plumbbob/.state/` gets "no session" from every verb, and `start` opens a second one at the moved root. D12 (state-line-when-moved) prints where the state is, and nothing prints that a session was left behind in the tree.
 
   Closing it takes one line beside D12's, shown only when the root is moved and the tree still holds a `STATE`. It belongs to step 8.
+
+- 2026-12-12 — step 1 checkpointed · 2ebf6ac0a — refactor(sidecar): one root for every path (1 drift, 13m)
+
+  **Summary**: Every path to the sidecar in `src/` now goes through `sidecarRoot(root)` (where the state lives) or `repoSidecar(root)` (settings and project agents). Both return `<root>/.plumbbob` for now, and the name itself is spelled once, as `DIRNAME` in `src/lib/sidecar.ts`. A new rule, `rules/one-sidecar-root.yml`, fails `struct` on any string that is exactly `.plumbbob` outside that file. The full `pnpm check` is green, and the only test edits are the rename. One thing reaches past the seam: `sidecarDir` was renamed to `sidecarRoot` rather than kept as a second name for the same function, which touches five verbs (`acp`, `handoff`, `revert`, `setup`, `start`) and eleven test files, all by rename alone.
+
+  1. Two helpers, one name, and STATE built on them
+  2. The rule, shown red on a scratch line and green without it
+  3. The home agents folder keeps its literal under an inline ignore
+  4. What the rule does not catch yet
+
+  **Readout**:
+
+  ```text
+  check        green: 1 of 12 checks · without 11 others
+  proof        met: `pnpm check --only struct` · exit 0 · 1.1s
+  decisions    3 of 3 honored
+  constraints  14 of 14 honored
+  plumb        seam 7 · reach 6 · out 10
+               - src/lib/__tests__/check.test.ts
+               - src/lib/__tests__/contract.test.ts
+               - src/lib/__tests__/footprint.test.ts
+               - src/lib/__tests__/grain.test.ts
+               - src/lib/__tests__/orchestration.test.ts
+               - src/lib/__tests__/settings.test.ts
+               - src/lib/__tests__/sidecar.test.ts
+               - src/verbs/__tests__/setup.test.ts
+               - src/verbs/__tests__/start.test.ts
+               - src/verbs/__tests__/status.test.ts
+  diff         +148 -112 across 23 files
+               - rules/one-sidecar-root.yml +15 -0
+               - src/lib/__tests__/check.test.ts +5 -5
+               - src/lib/__tests__/contract.test.ts +4 -4
+               - src/lib/__tests__/footprint.test.ts +6 -6
+               - src/lib/__tests__/grain.test.ts +4 -4
+               - src/lib/__tests__/orchestration.test.ts +3 -3
+               - src/lib/__tests__/settings.test.ts +5 -5
+               - and 16 more
+  spent        13 min · 1 turn · 0s gate · green first run
+  ```
+
+  **Verdict**: ◐ A hair off (seam strayed)
+
+  **Recommendation**: Approve the step and type `/plumbbob:run` for range 2. The stop asked whether these two helpers and the rule are a sound base for thirteen steps, and they are: everything that moves in step 7 goes through `sidecarRoot`, everything that stays goes through `repoSidecar`, and the one gap (a trailing-slash literal) is the two display strings step 10 already owns.
+
+  **1.** Two helpers, one name, and STATE built on them
+
+  `sidecarRoot` replaces `sidecarDir`, and the nine `join(root, DIRNAME, X)` sites inside `sidecar.ts` (STATE, TURN, GRANT, RUN, INVOKED, PROMPT, RELAY, detail.md, builds) now build on it, so step 7 changes one function. `repoSidecar` is new: `settingsPath`, `localSettingsPath` and `projectAgentsDir` call it, so D9 (settings-stay-home) can part the two in step 7 without touching a caller. `statePath` is now exported, and `finish.ts` calls it instead of joining `STATE` itself. `settings.ts` lost its own `DIRNAME` and imports the one from `sidecar.ts`; `SETTINGS_SCAFFOLD` still reads `.plumbbob/settings.json`. There is no cycle: `sidecar.ts` imports only `git.ts`, and the `dead` slot, which checks cycles, is green.
+
+  **2.** The rule, shown red on a scratch line and green without it
+
+  The rule matches a `string` or `template_string` node whose whole text is `.plumbbob`, so a join, a compare and a bare argument are caught and a longer notice string is not. Before the call sites moved it flagged the three the plan named: `intent.ts:318` (a compare), `doctor.ts:332` (a compare) and `doctor.ts:396` (the argument to `stagePath`); those now read `DIRNAME`. A scratch `join("/tmp", ".plumbbob")` and a template-quoted copy in `src/lib/plugins.ts` turned `struct` red with the D1 message, while a `".plumbbob/detail.md"` beside them was not matched; with the lines removed, `struct` was green again.
+
+  **3.** The home agents folder keeps its literal under an inline ignore
+
+  `personalAgentsDir` builds `~/.plumbbob/agents`, which shares the name but never moves with the state. It keeps its literal under `// ast-grep-ignore: one-sidecar-root` with a one-line reason, rather than borrowing `DIRNAME` or getting a home helper in `sidecar.ts`, so the exception shows where it lives.
+
+  **4.** What the rule does not catch yet
+
+  It matches the exact name only, so `'.plumbbob/'` with a trailing slash slips past. Two such strings remain, both display only and not joined to a root: the `where` that `finish.ts:122` prints, and `added.push('.plumbbob/')` in `setup.ts:63`. Widening the rule to the trailing slash would flag them, and they belong to step 10 (the notices print the resolved path), so the rule stays exact until then.

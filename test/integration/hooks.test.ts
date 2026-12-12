@@ -1,4 +1,5 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cleanupFixtures, makeFixtureRepo, runCli, writeSidecar } from '../helpers/fixture-repo.ts'
@@ -173,5 +174,96 @@ describe('git-commit ask-hook — D66 (oob-commits-surfaced), checkpoint owns th
     const result = preBashCommit(dir, 'git commit -m "wip"')
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('"permissionDecision": "ask"')
+  })
+})
+
+// Both layouts, written by hand so the CLI's own layout can move without touching
+// these: the new `.plumbbob/.state/` home and the old flat `.plumbbob/` one. The
+// hooks read the new home first and fall back to the old.
+describe('hooks read the session from either layout, C6 (hooks-never-wedge)', () => {
+  const ASK = '"permissionDecision": "ask"'
+  const slug = '2026-12-12-demo'
+
+  function bareRepo(files: Record<string, string>): string {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'pb-hook-layout-')))
+    for (const [rel, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, rel)), { recursive: true })
+      writeFileSync(join(dir, rel), content)
+    }
+    return dir
+  }
+
+  function lintFails(dir: string): void {
+    makeExecutable(dir, 'src/a.ts', 'export const a = 1\n')
+    makeExecutable(dir, 'node_modules/.bin/oxlint', '#!/bin/sh\necho "a.ts:1 no-explicit-any" >&2\nexit 1\n')
+  }
+
+  const layouts: Record<string, Record<string, string>> = {
+    'new tracked, mid-step': { '.plumbbob/.state/STATE': `${slug}\n`, [`.plumbbob/.state/builds/${slug}/STEP`]: '3\n' },
+    'old tracked, mid-step': { '.plumbbob/STATE': `${slug}\n`, [`.plumbbob/builds/${slug}/STEP`]: '3\n' },
+    'new STATE with an old build STEP': { '.plumbbob/.state/STATE': `${slug}\n`, [`.plumbbob/builds/${slug}/STEP`]: '3\n' },
+    'old STATE with a new build STEP': { '.plumbbob/STATE': `${slug}\n`, [`.plumbbob/.state/builds/${slug}/STEP`]: '3\n' },
+    'new local, mid-step': { '.plumbbob/.state/STATE': '', '.plumbbob/.state/STEP': '2\n' },
+    'old local, mid-step': { '.plumbbob/STATE': '', '.plumbbob/STEP': '2\n' },
+    'new local with an old flat STEP': { '.plumbbob/.state/STATE': '', '.plumbbob/STEP': '2\n' },
+  }
+
+  for (const [name, files] of Object.entries(layouts)) {
+    it(`the commit hook asks for ${name}`, () => {
+      const result = preBashCommit(bareRepo(files), 'git commit -m "wip"')
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain(ASK)
+    })
+  }
+
+  it('the commit hook stays silent for a new-layout session with no STEP', () => {
+    const dir = bareRepo({ '.plumbbob/.state/STATE': `${slug}\n` })
+    const result = preBashCommit(dir, 'git commit -m "wip"')
+    expect(result.status).toBe(0)
+    expect(result.stdout.trim()).toBe('')
+  })
+
+  it('the commit hook ignores a STEP that belongs to another build', () => {
+    const dir = bareRepo({ '.plumbbob/.state/STATE': `${slug}\n`, '.plumbbob/.state/builds/other/STEP': '1\n' })
+    const result = preBashCommit(dir, 'git commit -m "wip"')
+    expect(result.status).toBe(0)
+    expect(result.stdout.trim()).toBe('')
+  })
+
+  it('both hooks are silent and exit 0 with no session at all', () => {
+    const dir = bareRepo({ '.plumbbob/builds/x/STEP': '1\n' })
+    lintFails(dir)
+    const commit = preBashCommit(dir, 'git commit -m "wip"')
+    expect(commit.status).toBe(0)
+    expect(commit.stdout.trim()).toBe('')
+    const edit = postEdit(dir, { rel: 'src/a.ts' })
+    expect(edit.status).toBe(0)
+    expect(edit.stdout.trim()).toBe('')
+  })
+
+  it('post-edit fires for a new-layout tracked session', () => {
+    const dir = bareRepo({ '.plumbbob/.state/STATE': `${slug}\n` })
+    lintFails(dir)
+    const result = postEdit(dir, { rel: 'src/a.ts' })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('no-explicit-any')
+  })
+
+  it('post-edit fires for an old-layout tracked session', () => {
+    const dir = bareRepo({ '.plumbbob/STATE': `${slug}\n` })
+    lintFails(dir)
+    const result = postEdit(dir, { rel: 'src/a.ts' })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('no-explicit-any')
+  })
+
+  it('post-edit stays silent for a local session in either layout (empty STATE)', () => {
+    for (const state of ['.plumbbob/.state/STATE', '.plumbbob/STATE']) {
+      const dir = bareRepo({ [state]: '' })
+      lintFails(dir)
+      const result = postEdit(dir, { rel: 'src/a.ts' })
+      expect(result.status).toBe(0)
+      expect(result.stdout.trim()).toBe('')
+    }
   })
 })

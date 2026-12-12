@@ -99,7 +99,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
 
 ## Steps
 
-1. [ ] refactor(sidecar): one root for every path
+1. [x] refactor(sidecar): one root for every path
    - seam: `src/lib/sidecar.ts`, `src/lib/settings.ts`, `src/lib/agents.ts`, `src/lib/intent.ts`, `src/verbs/doctor.ts`, `src/verbs/finish.ts`, `rules/`
    - like: `rules/centralize-destructive-fs.yml`
    - proof: `pnpm check --only struct` passes with the new rule in `rules/`; `sidecarRoot(root)` and `repoSidecar(root)` are the only places `.plumbbob` is joined to the repo root, and no existing test's expected output changes

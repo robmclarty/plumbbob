@@ -5,16 +5,17 @@
 # the tools are absent or there is no session. tsc is deferred to the heavy tier
 # — D25 (light-then-heavy): it has no true single-file mode and would tax every keystroke.
 
-# The repo root is the nearest ancestor whose .plumbbob/STATE is NON-EMPTY — the
-# per-worktree signal that a tracked build is live here — D28 (state-cursor). STATE's existence
-# means "a session is active"; its content is the active-build cursor, so a non-empty
+# The repo root is the nearest ancestor whose STATE is NON-EMPTY, the per-worktree
+# signal that a tracked build is live here, D28 (state-cursor). STATE lives at
+# `.plumbbob/.state/STATE` and, for a repo not yet moved, at `.plumbbob/STATE`; the
+# new home is tried first. Its content is the active-build cursor, so a non-empty
 # STATE is exactly "a tracked build is live" (the `--local` layout leaves STATE empty,
 # and this file-scoped check is a tracked-build affordance). `-s` tests both existence
-# and non-emptiness — no JSON parse, no cursor file to read.
+# and non-emptiness, so there is no JSON parse and no cursor file to read.
 find_root() {
   d=$(pwd -P)
   while [ -n "$d" ]; do
-    if [ -s "$d/.plumbbob/STATE" ]; then
+    if [ -s "$d/.plumbbob/.state/STATE" ] || [ -s "$d/.plumbbob/STATE" ]; then
       printf '%s' "$d"
       return 0
     fi

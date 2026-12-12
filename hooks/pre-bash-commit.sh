@@ -6,14 +6,15 @@
 # never `deny`s — the human decides, C5 (additive-git) stays intact — D66 (oob-commits-surfaced). `plumbbob checkpoint`'s
 # own internal `git commit` spawn never passes through hooks, so nothing self-trips.
 
-# The repo root is the nearest ancestor with an active session — `.plumbbob/STATE`,
-# the sentinel `start` writes and `finish` removes. Present in both the tracked and
-# the `--local` layout (post-edit.sh only fires when STATE is non-empty, i.e. a
-# tracked build; this hook must guard `--local` steps too, so it probes existence).
+# The repo root is the nearest ancestor with an active session: `.plumbbob/.state/STATE`,
+# or `.plumbbob/STATE` in a repo not yet moved. It is the sentinel `start` writes and
+# `finish` removes, present in both the tracked and the `--local` layout (post-edit.sh
+# only fires when STATE is non-empty, i.e. a tracked build; this hook must guard
+# `--local` steps too, so it probes existence).
 find_root() {
   d=$(pwd -P)
   while [ -n "$d" ]; do
-    if [ -f "$d/.plumbbob/STATE" ]; then
+    if [ -f "$d/.plumbbob/.state/STATE" ] || [ -f "$d/.plumbbob/STATE" ]; then
       printf '%s' "$d"
       return 0
     fi
@@ -25,16 +26,25 @@ find_root() {
 
 root=$(find_root) || exit 0 # no active session here: nothing to guard
 
-# The in-flight signal is STEP (cleared when the step checkpoints): inside the
-# active build's folder when STATE names one, else the flat sidecar STEP of the
-# `--local` layout. STATE's content IS the cursor — D28 (state-cursor) — read the first line, trim
-# whitespace, and treat the legacy `active` sentinel (pre-STATE-cursor) as no cursor.
-slug=$(head -n1 "$root/.plumbbob/STATE" 2>/dev/null | tr -d '[:space:]')
+# The in-flight signal is STEP (cleared when the step checkpoints). STATE's content IS
+# the cursor, D28 (state-cursor): read the first line of the new STATE (else the old),
+# trim whitespace, and treat the legacy `active` sentinel (pre-STATE-cursor) as no
+# cursor. With a slug, STEP is in the build's folder: `.state/builds/<slug>/STEP`,
+# else the old `builds/<slug>/STEP`. Without one (the `--local` layout) it is flat:
+# `.state/STEP`, else the old `.plumbbob/STEP`. Never any git call.
+if [ -f "$root/.plumbbob/.state/STATE" ]; then
+  state_file="$root/.plumbbob/.state/STATE"
+else
+  state_file="$root/.plumbbob/STATE"
+fi
+slug=$(head -n1 "$state_file" 2>/dev/null | tr -d '[:space:]')
 [ "$slug" = "active" ] && slug=""
 if [ -n "$slug" ]; then
-  step_file="$root/.plumbbob/builds/$slug/STEP"
+  step_file="$root/.plumbbob/.state/builds/$slug/STEP"
+  [ -f "$step_file" ] || step_file="$root/.plumbbob/builds/$slug/STEP"
 else
-  step_file="$root/.plumbbob/STEP"
+  step_file="$root/.plumbbob/.state/STEP"
+  [ -f "$step_file" ] || step_file="$root/.plumbbob/STEP"
 fi
 [ -f "$step_file" ] || exit 0 # no step in flight: silent
 
