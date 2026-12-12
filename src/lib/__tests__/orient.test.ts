@@ -2482,11 +2482,17 @@ describe('the proof line', () => {
   })
 
   it('a red proofRow fails the fold and points at the captured output', () => {
-    const red = proofRow({ command: 'false', exitCode: 1, durationMs: 12 })
-    expect(red).toEqual({ verdict: 'failing', word: 'not met', evidence: 'not met: `false` · exit 1 · 0.0s', pointer: '.check/proof.txt', measured: true })
+    const red = proofRow({ command: 'false', exitCode: 1, durationMs: 12, output: '.plumbbob/.state/check/proof.txt' })
+    expect(red).toEqual({
+      verdict: 'failing',
+      word: 'not met',
+      evidence: 'not met: `false` · exit 1 · 0.0s',
+      pointer: '.plumbbob/.state/check/proof.txt',
+      measured: true,
+    })
     expect(recapLines({ proof: red }, { diff: null, spent: null, constraints: 0 })).toEqual([
       'proof        not met: `false` · exit 1 · 0.0s',
-      '             → .check/proof.txt',
+      '             → .plumbbob/.state/check/proof.txt',
     ])
     expect(foldVerdict({ proof: red }, { driftWarnings: 0, redChecks: 0, reverts: 0, outOfBand: 0 })).toEqual({
       ladder: { glyph: '○', state: 'Out of plumb' },

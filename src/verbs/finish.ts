@@ -27,7 +27,6 @@ import {
   hasSession,
   intentPath,
   readStats,
-  refreshExcludes,
   reportPath,
   resolveBuild,
   seamPath,
@@ -35,12 +34,15 @@ import {
   spikePath,
   statePath,
   stepPath,
+  unignoredControl,
+  writeIgnores,
   type StepStats,
 } from '../lib/sidecar.ts'
 import { conventionalSubject, withMarker } from '../lib/commitmsg.ts'
 import { gatherFootprint, renderFootprint } from '../lib/footprint.ts'
 import { parseBuildScope } from '../lib/intent.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
+import { uncoveredAdvisory } from './checkpoint.ts'
 
 // The pointer finish leaves the turn on, as its state table's one row. Every
 // other one is `handoff`'s, but a finished session has no state left to render
@@ -89,10 +91,13 @@ export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
   // step's `checkpoints` line lands one commit late and finish absorbs it) and
   // commit under the `finish` subject. `--allow-empty` (via `commit`) still marks
   // the narrative endpoint when the tree is already clean, or under `--local`,
-  // where the whole sidecar is git-excluded and there is nothing tracked to stage.
-  refreshExcludes(root)
+  // where the whole record is ignored and there is nothing tracked to stage.
+  // The sweep goes around any plumbbob path a tracked ignore file leaves
+  // uncovered, as checkpoint's does.
+  writeIgnores(root)
+  const uncovered = unignoredControl(root)
   if (isDirty(root)) {
-    stageAll(root)
+    stageAll(root, uncovered)
   }
   const sha = commit(root, subject(root, slug), withMarker('plumbbob finish', bodyResult.body ?? undefined))
 
@@ -130,15 +135,16 @@ export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
         fact: 'finished',
         detail: [sha.slice(0, 9), `${where} rides your branch into the PR`],
       }),
-      advisories: reported
-        ? []
-        : [
-            advisory({
+      advisories: [
+        reported
+          ? ''
+          : advisory({
               fact: 'no report.md found',
               detail: ['finished without one', 'no gate here by design'],
               remedy: '/plumbbob:finish normally writes the report first',
             }),
-          ],
+        uncoveredAdvisory(uncovered),
+      ],
       state: [{ label: 'Next Up', value: NEXT_UP }],
     }),
   })

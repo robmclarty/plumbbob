@@ -10,6 +10,7 @@ import { revert } from '../revert.ts'
 import { start } from '../start.ts'
 import {
   activeBuild,
+  checkOutDir,
   buildLogPath,
   checkpointsPath,
   detailPath,
@@ -93,9 +94,9 @@ async function started(intent = INTENT): Promise<string> {
 type CheckEntry = { name: string; ok: boolean; skipped?: boolean; output_file?: string | null }
 
 function writeCheckSummary(dir: string, ok: boolean, checks: ReadonlyArray<CheckEntry>, totalMs?: number): void {
-  mkdirSync(join(dir, '.check'), { recursive: true })
+  mkdirSync(checkOutDir(dir), { recursive: true })
   const summary = { schema_version: 1, ok, checks_run: checks.length, total_duration_ms: totalMs, checks }
-  writeFileSync(join(dir, '.check', 'summary.json'), JSON.stringify(summary))
+  writeFileSync(join(checkOutDir(dir), 'summary.json'), JSON.stringify(summary))
 }
 
 /** The plan card's publish clause for a tracked build folder whose plan has not landed. */
@@ -380,9 +381,9 @@ describe('handoff', () => {
     const PROVEN = INTENT.replace('2. [ ] Second — **done when:** b works.', '2. [ ] Second\n   - proof: `pnpm test b` passes; b works.')
 
     function writeProofRun(dir: string, step: number, command: string, exitCode: number, timestamp = '2026-11-13T10:00:00.000Z'): void {
-      mkdirSync(join(dir, '.check'), { recursive: true })
+      mkdirSync(checkOutDir(dir), { recursive: true })
       const record = { schema_version: 1, step, command, exit_code: exitCode, duration_ms: 4210, timestamp, output_file: 'proof.txt' }
-      writeFileSync(join(dir, '.check', 'proof.json'), JSON.stringify(record))
+      writeFileSync(join(checkOutDir(dir), 'proof.json'), JSON.stringify(record))
     }
 
     async function paused(): Promise<string> {
@@ -406,7 +407,7 @@ describe('handoff', () => {
       const dir = await paused()
       writeProofRun(dir, 2, 'pnpm test b', 1)
       const { stdout } = captureIo(() => handoff(dir, []))
-      expect(stdout).toContain('proof        not met: `pnpm test b` · exit 1 · 4.2s\n             → .check/proof.txt\n')
+      expect(stdout).toContain('proof        not met: `pnpm test b` · exit 1 · 4.2s\n             → .plumbbob/.state/check/proof.txt\n')
       expect(stdout).toContain(stateHead('Verdict', '○ Out of plumb (proof not met)'))
       expect(stdout).not.toContain('`looks good`')
     })
@@ -425,7 +426,7 @@ describe('handoff', () => {
       const dir = await paused()
       writeProofRun(dir, 2, 'pnpm test b', 1, '2026-11-13T10:00:00.000Z')
       const summary = { schema_version: 1, timestamp: '2026-11-13T10:05:00.000Z', ok: true, checks_run: 1, checks: [{ name: 'test', ok: true }] }
-      writeFileSync(join(dir, '.check', 'summary.json'), JSON.stringify(summary))
+      writeFileSync(join(checkOutDir(dir), 'summary.json'), JSON.stringify(summary))
       const { stdout } = captureIo(() => handoff(dir, []))
       expect(stdout).toContain('proof        met\n')
       expect(stdout).toContain('`looks good`')
@@ -445,7 +446,7 @@ describe('handoff', () => {
     ]) // ...but the measured run is red
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
-    expect(stdout).toContain('check        red: test failing\n             → .check/test.json')
+    expect(stdout).toContain('check        red: test failing\n             → .plumbbob/.state/check/test.json')
     expect(stdout).toContain(stateHead('Verdict', '○ Out of plumb (check red)'))
     expect(stdout).not.toContain('looks good')
   })
@@ -461,7 +462,7 @@ describe('handoff', () => {
     const { code, stdout } = captureIo(() => handoff(dir, []))
     expect(code).toBe(0)
     expect(stdout).toContain(
-      ['check        red: 2 of 3 checks failing', '             - lint', '             - test', '             → .check/summary.json'].join(
+      ['check        red: 2 of 3 checks failing', '             - lint', '             - test', '             → .plumbbob/.state/check/summary.json'].join(
         '\n',
       ),
     )

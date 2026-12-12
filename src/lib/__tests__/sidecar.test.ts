@@ -27,9 +27,14 @@ import {
   clearSpike,
   bumpStepStat,
   clearTick,
-  excludeControl,
-  excludeSidecar,
+  buildDirIgnoreLine,
+  findRoot,
   grantPath,
+  ignoreFileTracked,
+  ignorePath,
+  missingIgnores,
+  unignoredControl,
+  writeIgnores,
   hasSession,
   inSpike,
   intentPath,
@@ -38,7 +43,6 @@ import {
   markSpike,
   nextSpikeReportPath,
   readStats,
-  refreshExcludes,
   seamPath,
   setActiveBuild,
   sidecarRoot,
@@ -361,93 +365,146 @@ describe('activeBuild', () => {
   })
 })
 
-describe('excludeControl', () => {
-  it('excludes only the control patterns, leaving the tracked artifact plane visible', () => {
-    const dir = makeTempRepo()
-    excludeControl(dir)
-    excludeControl(dir) // idempotent
-    const lines = readFileSync(join(realpathSync(dir), '.git', 'info', 'exclude'), 'utf8').split('\n')
-    for (const pattern of [
-      '.plumbbob/.state/', // every machine file, until step 3's ignore file takes over
-      '.plumbbob/STATE',
-      '.plumbbob/settings.local.json',
-      '.plumbbob/TURN', // the approval latch's turn ledger and its one-turn grant (per-worktree control)
-      '.plumbbob/GRANT',
-      '.plumbbob/builds/*/STEP',
-      '.plumbbob/builds/*/SEAM',
-      '.plumbbob/builds/*/SPIKE',
-      '.plumbbob/builds/*/TICK', // the latch's step-entry stamp (never swept in by stageAll)
-      '.check/', // the checkride gate's raw output (never swept into a step commit)
-    ]) {
-      expect(lines.filter((line) => line.trim() === pattern).length).toBe(1)
-    }
-    // The whole directory is NOT excluded: intent/build-log/checkpoints track.
-    expect(lines).not.toContain('.plumbbob/')
-  })
-})
+// The ignore lines plumbbob writes, in the order it writes them.
+const STANDARD_LINES = [
+  '/.gitignore',
+  '/.state/',
+  '/settings.local.json',
+  '/builds/*/detail.md',
+  '/builds/*/evidence/',
+  '/detail.md',
+  '/evidence/',
+]
 
-describe('excludeSidecar', () => {
-  it('adds .plumbbob/ to info/exclude exactly once (idempotent)', () => {
+/** The sidecar ignore file's lines, blank and comment lines dropped. */
+function ignoreLines(dir: string): ReadonlyArray<string> {
+  return readFileSync(ignorePath(dir), 'utf8')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'))
+}
+
+/** True when git ignores the repo-relative `path` in `dir`. */
+function gitIgnores(dir: string, path: string): boolean {
+  try {
+    execFileSync('git', ['-C', dir, 'check-ignore', '-q', '--', path])
+    return true
+  } catch {
+    return false
+  }
+}
+
+describe('writeIgnores', () => {
+  it('writes the sidecar ignore file with itself, the machine folder and a person\'s own files, once', () => {
     const dir = makeTempRepo()
-    excludeSidecar(dir)
-    excludeSidecar(dir)
-    const exclude = readFileSync(join(realpathSync(dir), '.git', 'info', 'exclude'), 'utf8')
-    const hits = exclude.split('\n').filter((line) => line.trim() === '.plumbbob/').length
-    expect(hits).toBe(1)
+    expect(writeIgnores(dir)).toEqual(STANDARD_LINES)
+    expect(writeIgnores(dir)).toEqual([]) // idempotent: nothing added the second time
+    expect(ignoreLines(dir)).toEqual(STANDARD_LINES)
+    // The file ignores itself, so it never shows as untracked.
+    expect(execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })).toBe('')
+    // Nothing is written to the shared info/exclude.
+    expect(readFileSync(join(realpathSync(dir), '.git', 'info', 'exclude'), 'utf8')).not.toContain('.plumbbob')
   })
 
-  it('from a linked worktree, writes to the common gitdir exclude git actually reads — D33 (info-exclude)', () => {
+  it('covers the machine folder and a person\'s files, and leaves the record and the settings tracked', () => {
+    const dir = makeTempRepo()
+    writeIgnores(dir)
+    expect(gitIgnores(dir, '.plumbbob/.state/STATE')).toBe(true)
+    expect(gitIgnores(dir, '.plumbbob/.state/builds/b/STEP')).toBe(true)
+    expect(gitIgnores(dir, '.plumbbob/.state/check/summary.json')).toBe(true)
+    expect(gitIgnores(dir, '.plumbbob/settings.local.json')).toBe(true)
+    expect(gitIgnores(dir, '.plumbbob/builds/b/detail.md')).toBe(true)
+    expect(gitIgnores(dir, '.plumbbob/builds/b/evidence/1/shot.png')).toBe(true)
+    expect(gitIgnores(dir, '.plumbbob/detail.md')).toBe(true)
+    expect(gitIgnores(dir, '.plumbbob/builds/b/intent.md')).toBe(false)
+    expect(gitIgnores(dir, '.plumbbob/builds/b/stats.json')).toBe(false)
+    expect(gitIgnores(dir, '.plumbbob/settings.json')).toBe(false)
+    expect(gitIgnores(dir, '.check/summary.json')).toBe(false) // the repo's own check output is the repo's to ignore
+  })
+
+  it('adds a missing line and never removes one a person wrote', () => {
+    const dir = makeTempRepo()
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(ignorePath(dir), '/.state/\nmy-notes.txt')
+    expect(writeIgnores(dir)).toEqual(STANDARD_LINES.filter((line) => line !== '/.state/'))
+    const lines = ignoreLines(dir)
+    expect(lines).toContain('my-notes.txt')
+    expect(lines.filter((line) => line === '/.state/')).toHaveLength(1)
+    expect(lines.slice(0, 2)).toEqual(['/.state/', 'my-notes.txt'])
+  })
+
+  it('appends the extra lines a caller names after the standard ones', () => {
+    const dir = makeTempRepo()
+    writeIgnores(dir)
+    expect(writeIgnores(dir, [buildDirIgnoreLine('kept')])).toEqual(['/builds/kept/'])
+    expect(gitIgnores(dir, '.plumbbob/builds/kept/intent.md')).toBe(true)
+    expect(gitIgnores(dir, '.plumbbob/builds/other/intent.md')).toBe(false)
+  })
+
+  it('leaves a tracked ignore file untouched, and names the lines it lacks', () => {
+    const dir = makeTempRepo()
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(ignorePath(dir), '/settings.local.json\n')
+    execFileSync('git', ['-C', dir, 'add', '.plumbbob/.gitignore'])
+    execFileSync('git', ['-C', dir, 'commit', '-q', '-m', 'track the sidecar ignore file'])
+
+    expect(ignoreFileTracked(dir)).toBe(true)
+    expect(writeIgnores(dir)).toEqual([])
+    expect(readFileSync(ignorePath(dir), 'utf8')).toBe('/settings.local.json\n')
+    expect(missingIgnores(dir)).toEqual(STANDARD_LINES.filter((line) => line !== '/settings.local.json'))
+    // The paths the tracked file leaves uncovered are the ones staging goes around.
+    expect(unignoredControl(dir)).toEqual([
+      '.plumbbob/.state/',
+      '.plumbbob/builds/*/detail.md',
+      '.plumbbob/builds/*/evidence/',
+      '.plumbbob/detail.md',
+      '.plumbbob/evidence/',
+    ])
+  })
+
+  it('names no missing lines for the untracked file plumbbob writes itself', () => {
+    const dir = makeTempRepo()
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(ignorePath(dir), '/.state/\n')
+    expect(missingIgnores(dir)).toEqual([])
+  })
+
+  it('reads a repo that ignores the whole sidecar its own way as covered', () => {
+    const dir = makeTempRepo()
+    writeFileSync(join(dir, '.gitignore'), '.plumbbob/\n')
+    expect(unignoredControl(dir)).toEqual([])
+  })
+
+  it('in a linked worktree, writes only that worktree\'s file: the main checkout and info/exclude stay as they were', () => {
     const main = makeTempRepo()
     const wt = join(makeTempDir(), 'wt')
     execFileSync('git', ['-C', main, 'worktree', 'add', '-q', wt, '-b', 'wt-sidecar'])
+    const exclude = join(realpathSync(main), '.git', 'info', 'exclude')
+    const before = readFileSync(exclude, 'utf8')
 
-    excludeSidecar(wt)
+    writeIgnores(wt)
 
-    // Lands in the common gitdir's exclude (the only file git reads), not the
-    // per-worktree gitdir, which has no info/ (writing there would ENOENT).
-    const commonExclude = readFileSync(join(realpathSync(main), '.git', 'info', 'exclude'), 'utf8')
-    expect(commonExclude.split('\n')).toContain('.plumbbob/')
+    expect(existsSync(ignorePath(wt))).toBe(true)
+    expect(existsSync(ignorePath(main))).toBe(false)
+    expect(readFileSync(exclude, 'utf8')).toBe(before)
+    expect(gitIgnores(wt, '.plumbbob/.state/STATE')).toBe(true)
+    expect(gitIgnores(main, '.plumbbob/.state/STATE')).toBe(false)
   })
 })
 
-describe('refreshExcludes', () => {
-  it('re-applies a control pattern a stale exclude is missing', () => {
+describe('findRoot', () => {
+  it('writes the ignore file when it moves leftovers into .state/, so a repo at rest stays clean', () => {
     const dir = makeTempRepo()
-    excludeControl(dir)
-    // Simulate the upgrade window: a session started by an older plumbbob whose
-    // exclude never learned handoff.json, still live when checkpoint runs.
-    const exclude = join(realpathSync(dir), '.git', 'info', 'exclude')
-    const stale = readFileSync(exclude, 'utf8')
-      .split('\n')
-      .filter((line) => line.trim() !== '.plumbbob/builds/*/handoff.json')
-    writeFileSync(exclude, stale.join('\n'))
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), 'TURN'), '3\n')
+    writeFileSync(join(sidecarRoot(dir), 'PROMPT'), 'p1\n')
+    writeFileSync(join(realpathSync(dir), '.git', 'info', 'exclude'), '.plumbbob/TURN\n.plumbbob/PROMPT\n')
 
-    refreshExcludes(dir)
+    expect(findRoot(dir)).toBe(realpathSync(dir))
 
-    const lines = readFileSync(exclude, 'utf8').split('\n')
-    expect(lines.filter((line) => line.trim() === '.plumbbob/builds/*/handoff.json').length).toBe(1)
-    // The patterns that were already there are not duplicated.
-    expect(lines.filter((line) => line.trim() === '.plumbbob/STATE').length).toBe(1)
-  })
-
-  it('leaves a --local sidecar alone — the blanket line already covers every control file', () => {
-    const dir = makeTempRepo()
-    excludeSidecar(dir)
-
-    refreshExcludes(dir)
-
-    const lines = readFileSync(join(realpathSync(dir), '.git', 'info', 'exclude'), 'utf8').split('\n')
-    expect(lines).toContain('.plumbbob/')
-    // No narrow patterns layered underneath the blanket one.
-    expect(lines).not.toContain('.plumbbob/STATE')
-  })
-
-  it('writes the control patterns in a repo that has never been excluded', () => {
-    const dir = makeTempRepo()
-    refreshExcludes(dir)
-    const lines = readFileSync(join(realpathSync(dir), '.git', 'info', 'exclude'), 'utf8').split('\n')
-    expect(lines).toContain('.plumbbob/STATE')
-    expect(lines).not.toContain('.plumbbob/')
+    expect(existsSync(join(controlDir(dir), 'TURN'))).toBe(true)
+    expect(existsSync(ignorePath(dir))).toBe(true)
+    expect(execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })).toBe('')
   })
 })
 
@@ -489,14 +546,13 @@ describe('per-build stats (research/07 Build 2b)', () => {
     expect(readStats(dir, 'stats-build')['1']?.redChecks).toBe(1)
   })
 
-  it('resolves the flat sidecar under --local (null slug) and is NOT git-excluded when tracked', () => {
+  it('resolves the flat sidecar under --local (null slug) and is NOT ignored when tracked', () => {
     const dir = statsRepo()
     stampStepStat(dir, null, 1, 'startedAt', 'x')
     expect(existsSync(join(sidecarRoot(dir), 'stats.json'))).toBe(true)
-    // Tracked layout: stats.json must ride the branch; nothing in excludeControl
-    // may match it.
-    excludeControl(dir)
-    const exclude = readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8')
-    expect(exclude).not.toContain('stats')
+    // Tracked layout: stats.json must ride the branch; nothing the standard
+    // ignore lines hold may match it.
+    writeIgnores(dir)
+    expect(gitIgnores(dir, '.plumbbob/builds/stats-build/stats.json')).toBe(false)
   })
 })

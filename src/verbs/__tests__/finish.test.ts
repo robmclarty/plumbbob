@@ -21,6 +21,32 @@ function subject(dir: string): string {
 }
 
 describe('finish', () => {
+  it('finishes a --local build with nothing under .plumbbob/ tracked, the seeded settings included', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Local run', '--local']))
+    writeFileSync(reportPath(dir, null), '# Report\n')
+    expect(captureIo(() => finish(dir)).code).toBe(0)
+    const tracked = execFileSync('git', ['-C', dir, 'ls-files'], { encoding: 'utf8' })
+    expect(tracked).not.toContain('.plumbbob/')
+    expect(execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })).toBe('')
+  })
+
+  it('stages around what a tracked sidecar ignore file leaves uncovered, and names doctor once', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Theirs', '--slug', 'theirs']))
+    writeFileSync(join(sidecarRoot(dir), '.gitignore'), '/settings.local.json\n')
+    execFileSync('git', ['-C', dir, 'add', '-f', '.plumbbob/.gitignore'])
+    execFileSync('git', ['-C', dir, 'commit', '-q', '-m', 'track the sidecar ignore file'])
+    writeControl(join(sidecarRoot(dir), '.state', 'TURN'), '4\n')
+    const { code, stdout } = captureIo(() => finish(dir))
+    expect(code).toBe(0)
+    const committed = execFileSync('git', ['-C', dir, 'show', '--name-only', '--format=', 'HEAD'], { encoding: 'utf8' })
+    expect(committed).toContain('.plumbbob/builds/theirs/intent.md')
+    expect(committed).not.toContain('.state/')
+    expect(stdout).toContain('Git does not ignore 5 plumbbob paths')
+    expect(stdout).toContain('plumbbob doctor names the ignore lines this repo lacks')
+  })
+
   it('makes the final commit, keeps the folder in place, and ends the session', async () => {
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['Finishing up', '--slug', 'finishing-up']))

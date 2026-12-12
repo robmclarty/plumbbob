@@ -49,7 +49,7 @@ import {
   evidenceDir,
   hasSession,
   intentPath,
-  refreshExcludes,
+  writeIgnores,
   resolveBuild,
   stepPath,
 } from '../lib/sidecar.ts'
@@ -134,9 +134,9 @@ async function run(cwd: string, args: ReadonlyArray<string>, tiers: AgentTiers):
   }
 
   // The run invites the agent to save under the step's evidence folder, so the
-  // exclude patterns are brought up to date before anything is saved there: a
+  // ignore lines are brought up to date before anything is saved there: a
   // build started on an older plumbbob has none for that folder yet.
-  refreshExcludes(root)
+  writeIgnores(root)
 
   // An explicit name outranks every binding: run exactly it, fail loud on a
   // miss. No name: resolve the harness bindings for the slot and run them.

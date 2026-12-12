@@ -5,7 +5,7 @@ import { status, statusOutput } from '../status.ts'
 import { handoff } from '../handoff.ts'
 import { start } from '../start.ts'
 import { applyTurn } from '../turn.ts'
-import { buildDir, checkpointsPath, detailPath, grantPath, intentPath, markSpike, pausePath, sidecarRoot, stepPath, stopPath, writeControl, statePath, relayPath } from '../../lib/sidecar.ts'
+import { buildDir, checkOutDir, checkpointsPath, detailPath, grantPath, intentPath, markSpike, pausePath, sidecarRoot, stepPath, stopPath, writeControl, statePath, relayPath } from '../../lib/sidecar.ts'
 import { localSettingsPath, settingsPath } from '../../lib/settings.ts'
 import { formatVerbHelp } from '../../cli-core.ts'
 import { commit, headSha, stageAll } from '../../lib/git.ts'
@@ -478,8 +478,8 @@ describe('status --json prints the state as data', () => {
 
   /** Leave the summary a gate run writes: one check, green or red. */
   function writeGate(dir: string, ok: boolean): void {
-    mkdirSync(join(dir, '.check'), { recursive: true })
-    writeFileSync(join(dir, '.check', 'summary.json'), JSON.stringify({ schema_version: 1, ok, checks_run: 1, checks: [{ name: 'test', ok }] }))
+    mkdirSync(checkOutDir(dir), { recursive: true })
+    writeFileSync(join(checkOutDir(dir), 'summary.json'), JSON.stringify({ schema_version: 1, ok, checks_run: 1, checks: [{ name: 'test', ok }] }))
   }
 
   function read(dir: string, args: ReadonlyArray<string> = []): State {
@@ -643,7 +643,7 @@ describe('status --json prints the state as data', () => {
     expect(red).not.toContain('run')
     expect(red[0]).toBe('show-pause')
     // No gate run at all reads the same: an attested green is not a measured one.
-    rmSync(join(dir, '.check'), { recursive: true, force: true })
+    rmSync(checkOutDir(dir), { recursive: true, force: true })
     expect(read(dir).moves.map((m) => m.id)).not.toContain('approve')
   })
 

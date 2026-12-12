@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { doctor, inspectLegacy, migrateSidecar } from '../doctor.ts'
 import type { GateEnv } from '../doctor.ts'
-import { activeBuild, buildDir, excludeControl, intentPath, stepPath, turnPath, writeControl } from '../../lib/sidecar.ts'
+import { activeBuild, buildDir, ignorePath, intentPath, stepPath, turnPath, writeControl, writeIgnores } from '../../lib/sidecar.ts'
 import { setLocalSetting, settingsPath } from '../../lib/settings.ts'
 import { gitPath, headSha } from '../../lib/git.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
@@ -377,7 +377,9 @@ describe('doctor — migration', () => {
     expect(lines).toContain('dist/')
     expect(lines).not.toContain('.plumbbob/')
     expect(lines).not.toContain('.plumbbob')
-    expect(lines).toContain('.plumbbob/STATE') // the narrowed control plane took its place
+    expect(lines).not.toContain('.plumbbob/STATE') // nothing new is written to info/exclude
+    // The sidecar's own ignore file covers the control plane in its place.
+    expect(readFileSync(ignorePath(dir), 'utf8').split('\n')).toContain('/.state/')
   })
 })
 
@@ -980,7 +982,7 @@ describe('doctor — repo setup — D126 (setup-before-start)', () => {
     expect(stdout).toContain(
       '\n\nplumbbob doctor — repo setup\n' +
         '  ○ repo: no .plumbbob/ folder yet\n' +
-        '  ○ repo: 22 control files not ignored by git (.plumbbob/.state/, .plumbbob/STATE, and 20 others)\n' +
+        '  ○ repo: 6 control files not ignored by git (.plumbbob/.state/, .plumbbob/settings.local.json, and 4 others)\n' +
         '      → plumbbob setup (or /plumbbob:setup) adds what is missing; a setup by hand works too\n',
     )
     expect(stdout).not.toContain('✓ repo')
@@ -990,7 +992,7 @@ describe('doctor — repo setup — D126 (setup-before-start)', () => {
     const home = makeTempDir()
     seedMarketplace(home, ['plumbbob@robmclarty'])
     const dir = overrideRepo()
-    excludeControl(dir)
+    writeIgnores(dir)
     const { code, stdout } = await doctorWithHome(home, dir)
     expect(code).toBe(0)
     expect(stdout).toContain('plumbbob doctor — repo setup\n  ✓ repo: ready for a first build\n')
@@ -1010,14 +1012,30 @@ describe('doctor — repo setup — D126 (setup-before-start)', () => {
     const home = makeTempDir()
     seedMarketplace(home, ['plumbbob@robmclarty'])
     const dir = makeTempRepo()
-    excludeControl(dir)
-    const exclude = gitPath(dir, 'info/exclude')
-    writeFileSync(exclude, readFileSync(exclude, 'utf8').replace('.plumbbob/RELAY\n', ''))
-    mkdirSync(join(dir, '.plumbbob'), { recursive: true })
+    writeIgnores(dir)
+    writeFileSync(ignorePath(dir), readFileSync(ignorePath(dir), 'utf8').replace('/settings.local.json\n', ''))
     const { code, stdout } = await doctorWithHome(home, dir)
     expect(code).toBe(0)
     expect(stdout).toContain('  ○ repo: no .plumbbob/settings.json yet (absent reads as all defaults)\n')
-    expect(stdout).toContain('  ○ repo: 1 control file not ignored by git (.plumbbob/RELAY)\n')
+    expect(stdout).toContain('  ○ repo: 1 control file not ignored by git (.plumbbob/settings.local.json)\n')
+  })
+
+  it('names the lines a tracked sidecar ignore file lacks, and never edits it', async () => {
+    const home = makeTempDir()
+    seedMarketplace(home, ['plumbbob@robmclarty'])
+    const dir = overrideRepo()
+    writeFileSync(ignorePath(dir), '/.gitignore\n/settings.local.json\n/builds/*/detail.md\n/builds/*/evidence/\n/detail.md\n/evidence/\n')
+    execFileSync('git', ['-C', dir, 'add', '-f', '.plumbbob/.gitignore'])
+    execFileSync('git', ['-C', dir, 'commit', '-q', '-m', 'track the sidecar ignore file'])
+    const before = readFileSync(ignorePath(dir), 'utf8')
+    const { code, stdout } = await doctorWithHome(home, dir)
+    expect(code).toBe(0)
+    expect(stdout).toContain(
+      '  ○ repo: 1 control file not ignored by git (.plumbbob/.state/)\n' +
+        '  ○ repo: the tracked .plumbbob/.gitignore lacks 1 line: /.state/\n' +
+        '      → add it to .plumbbob/.gitignore and commit; plumbbob never edits a tracked copy\n',
+    )
+    expect(readFileSync(ignorePath(dir), 'utf8')).toBe(before)
   })
 
   it('says a commitless repo has no baseline for start to record', async () => {
@@ -1026,7 +1044,7 @@ describe('doctor — repo setup — D126 (setup-before-start)', () => {
     const dir = makeTempRepo({ commit: false })
     mkdirSync(join(dir, '.plumbbob'), { recursive: true })
     writeFileSync(settingsPath(dir), JSON.stringify({ check: 'true' }))
-    excludeControl(dir)
+    writeIgnores(dir)
     const { code, stdout } = await doctorWithHome(home, dir)
     expect(code).toBe(0)
     expect(stdout).toContain(

@@ -14,6 +14,7 @@ import {
   checkpointsPath,
   evidenceDir,
   handoffPath,
+  ignorePath,
   intentPath,
   readEvidence,
   stepPath,
@@ -384,18 +385,18 @@ describe('agent run keeps evidence', () => {
 })
 
 describe('the evidence folder stays out of git', () => {
-  it('is excluded at start, for every build and for a session with none named', async () => {
+  it('is ignored at start, for every build and for a session with none named', async () => {
     const dir = await inFlight()
-    const exclude = readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8').split('\n')
-    expect(exclude).toContain('.plumbbob/builds/*/evidence/')
-    expect(exclude).toContain('.plumbbob/evidence/')
+    const ignore = readFileSync(ignorePath(dir), 'utf8').split('\n')
+    expect(ignore).toContain('/builds/*/evidence/')
+    expect(ignore).toContain('/evidence/')
     expect(unignoredControl(dir)).toEqual([])
   })
 
-  it('is excluded again by agent run, before the agent saves anything, in a build started without the patterns', async () => {
+  it('is ignored again by agent run, before the agent saves anything, in a build started without the lines', async () => {
     const dir = await inFlight()
-    const path = join(dir, '.git', 'info', 'exclude')
-    const lines = ['.plumbbob/builds/*/evidence/', '.plumbbob/evidence/']
+    const path = ignorePath(dir)
+    const lines = ['/builds/*/evidence/', '/evidence/']
     writeFileSync(path, readFileSync(path, 'utf8').split('\n').filter((l) => !lines.includes(l)).join('\n'))
     save(dir, `${DIR}/00-early.png`)
     expect(git(dir, 'status', '--porcelain', '--untracked-files=all')).toContain('/evidence/')
@@ -404,9 +405,9 @@ describe('the evidence folder stays out of git', () => {
     makeAgent(dir, 'walker', {}, `mkdir -p ${DIR} && echo png > ${DIR}/01-login.png && git status --porcelain --untracked-files=all > "$PLUMBBOB_AGENT_DIR/seen.txt"`)
     expect((await captureIoAsync(() => agent(dir, ['run', 'walker']))).code).toBe(0)
     expect(readFileSync(join(dir, '.plumbbob', 'agents', 'walker', 'seen.txt'), 'utf8')).not.toContain('/evidence/')
-    const exclude = readFileSync(path, 'utf8').split('\n')
-    expect(exclude).toContain(lines[0])
-    expect(exclude).toContain(lines[1])
+    const ignore = readFileSync(path, 'utf8').split('\n')
+    expect(ignore).toContain(lines[0])
+    expect(ignore).toContain(lines[1])
     expect(git(dir, 'status', '--porcelain', '--untracked-files=all')).not.toContain('/evidence/')
   })
 

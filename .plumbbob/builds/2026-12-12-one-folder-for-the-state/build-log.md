@@ -155,3 +155,4 @@ folder, so it rides the branch into the PR.)*
 
 - 2026-12-12 — step 6 checkpointed · 22ff9ecc8 — fix(hooks): the shell hooks read the new layout (8m)
 - 2026-12-12 — step 2 checkpointed · 995d52b6c — feat(sidecar): the machine's files under .state/ (1 red, 65m)
+- 2026-12-12 — step 2 checkpointed · 2c23e5e92 — feat(sidecar): the machine's files under .state/ (1 red, 68m)

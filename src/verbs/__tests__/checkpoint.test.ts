@@ -13,6 +13,7 @@ import {
   grantPath,
   handoffPath,
   hasSession,
+  ignorePath,
   intentPath,
   readRelay,
   readStats,
@@ -131,15 +132,11 @@ describe('checkpoint', () => {
     )
   })
 
-  it('refreshes a stale info/exclude so an in-flight control file never rides the step commit — D33 (info-exclude)', async () => {
+  it('restores a line missing from the sidecar ignore file so an in-flight control file never rides the step commit', async () => {
     const dir = await startedGreen()
-    // A session started by an older plumbbob, upgraded mid-build: its exclude
-    // predates the control file the new version writes.
-    const exclude = gitPath(dir, 'info/exclude')
-    const stale = readFileSync(exclude, 'utf8')
-      .split('\n')
-      .filter((line) => line.trim() !== '.plumbbob/builds/*/handoff.json')
-    writeFileSync(exclude, stale.join('\n'))
+    // An ignore file written before the machine folder had its line: the
+    // checkpoint brings it up to date before it stages anything.
+    writeFileSync(ignorePath(dir), readFileSync(ignorePath(dir), 'utf8').replace('/.state/\n', ''))
     writeControl(handoffPath(dir), '{}\n')
     writeFileSync(join(dir, 'work.txt'), 'pending\n')
 
@@ -149,7 +146,70 @@ describe('checkpoint', () => {
     // stageAll's `-A` would have swept the handoff ledger into the commit.
     const tracked = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' })
     expect(tracked).not.toContain('handoff.json')
+    expect(tracked).not.toContain('.plumbbob/.state/')
     expect(tracked).toContain('work.txt') // the step's actual work still landed
+    expect(readFileSync(ignorePath(dir), 'utf8').split('\n')).toContain('/.state/')
+  })
+
+  it('lands the first step after an upgrade with no file under .state/ in the commit', async () => {
+    const dir = await startedGreen()
+    // Put the session back the way an earlier plumbbob left it: control files
+    // flat beside the record, the markers in the build folder, the per-file
+    // lines in info/exclude, and no sidecar ignore file.
+    const sidecar = join(dir, '.plumbbob')
+    const build = join(sidecar, 'builds', 'checkpoint-test')
+    writeFileSync(join(sidecar, 'STATE'), 'checkpoint-test\n')
+    writeFileSync(join(sidecar, 'TURN'), '2\n')
+    writeFileSync(join(build, 'STEP'), '1\n')
+    writeFileSync(join(build, 'SEAM'), 'work.txt\n')
+    rmSync(join(sidecar, '.state'), { recursive: true, force: true })
+    rmSync(ignorePath(dir))
+    writeFileSync(
+      gitPath(dir, 'info/exclude'),
+      ['.plumbbob/STATE', '.plumbbob/TURN', '.plumbbob/settings.local.json', '.plumbbob/builds/*/STEP', '.plumbbob/builds/*/SEAM', ''].join('\n'),
+    )
+    writeFileSync(join(dir, 'work.txt'), 'pending\n')
+
+    const { code } = await captureIoAsync(() => checkpoint(dir, ['1']))
+
+    expect(code).toBe(0)
+    const committed = execFileSync('git', ['show', '--name-only', '--format=', 'HEAD'], { cwd: dir, encoding: 'utf8' })
+    expect(committed).toContain('work.txt')
+    expect(committed).not.toContain('.state/')
+    expect(committed).not.toContain('STEP')
+    expect(execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: dir, encoding: 'utf8' })).not.toContain('.state/')
+  })
+
+  it('stages around what a tracked sidecar ignore file leaves uncovered, and names doctor once', async () => {
+    const dir = await startedGreen()
+    // The repo keeps its own copy of the ignore file, with no line for the
+    // machine folder, the detail file, or the personal settings overlay.
+    writeFileSync(ignorePath(dir), '/builds/*/evidence/\n')
+    execFileSync('git', ['add', '-f', '.plumbbob/.gitignore'], { cwd: dir })
+    execFileSync('git', ['commit', '-q', '-m', 'track the sidecar ignore file'], { cwd: dir })
+    writeFileSync(detailPath(dir), 'the detail\n')
+    writeFileSync(join(dir, '.plumbbob', 'settings.local.json'), '{}\n')
+    writeControl(handoffPath(dir), '{}\n')
+    writeFileSync(join(dir, 'work.txt'), 'pending\n')
+
+    const { code, stdout } = await captureIoAsync(() => checkpoint(dir, ['1']))
+
+    expect(code).toBe(0)
+    const committed = execFileSync('git', ['show', '--name-only', '--format=', 'HEAD'], { cwd: dir, encoding: 'utf8' })
+    expect(committed).toContain('work.txt')
+    expect(committed).toContain('.plumbbob/builds/checkpoint-test/intent.md') // the record still rides
+    expect(committed).not.toContain('.state/')
+    expect(committed).not.toContain('detail.md')
+    expect(committed).not.toContain('settings.local.json')
+    // The repo's file is left as it was, and the ending says once where to look.
+    expect(readFileSync(ignorePath(dir), 'utf8')).toBe('/builds/*/evidence/\n')
+    expect(stdout).toContain(
+      advisory({
+        fact: 'git does not ignore 5 plumbbob paths',
+        detail: ['left out of the commit'],
+        remedy: 'plumbbob doctor names the ignore lines this repo lacks',
+      }),
+    )
   })
 
   it('flips the build-log mirror to ☑ and returns Current step to the boundary — D69 (cli-owned-buildlog)', async () => {

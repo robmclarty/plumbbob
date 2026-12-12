@@ -1,8 +1,8 @@
 // `plumbbob setup`, in-process: it readies a repo for its first build by adding
 // only what is missing (the sidecar folder, an empty settings.json, the
-// control-file excludes), and a second run adds nothing. The refusals, the
-// `--local` clone, and the advisories for what setup cannot fix are pinned
-// here too.
+// sidecar's own ignore file), and a second run adds nothing. The refusals, a
+// clone an earlier `--local` start kept local, and the advisories for what
+// setup cannot fix are pinned here too.
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -13,7 +13,7 @@ import { start } from '../start.ts'
 import { gitPath } from '../../lib/git.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
 import { settingsPath } from '../../lib/settings.ts'
-import { excludeSidecar, hasSession, sidecarRoot, unignoredControl } from '../../lib/sidecar.ts'
+import { hasSession, ignorePath, sidecarRoot, unignoredControl } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 
@@ -23,28 +23,36 @@ function excludeFile(dir: string): string {
   return readFileSync(gitPath(dir, 'info/exclude'), 'utf8')
 }
 
+function ignoreFile(dir: string): string {
+  return readFileSync(ignorePath(dir), 'utf8')
+}
+
 function git(dir: string, args: ReadonlyArray<string>): string {
   return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim()
 }
 
 describe('setup', () => {
-  it('adds the folder, an empty settings.json, and every control exclude to a fresh repo', () => {
+  it('adds the folder, an empty settings.json, and the sidecar ignore file to a fresh repo', () => {
     const dir = makeTempRepo()
+    const before = excludeFile(dir)
     const { code, stdout, stderr } = captureIo(() => setup(dir))
     expect(code).toBe(0)
     expect(stderr).toBe('')
     expect(existsSync(sidecarRoot(dir))).toBe(true)
     expect(readFileSync(settingsPath(dir), 'utf8')).toBe('{}\n')
     expect(unignoredControl(dir)).toEqual([])
-    for (const file of ['.plumbbob/.state/', '.plumbbob/STATE', '.plumbbob/TURN', '.plumbbob/PROMPT', '.plumbbob/RELAY', '.check/']) {
-      expect(excludeFile(dir)).toContain(`${file}\n`)
+    for (const line of ['/.gitignore', '/.state/', '/settings.local.json', '/builds/*/detail.md', '/builds/*/evidence/']) {
+      expect(ignoreFile(dir)).toContain(`${line}\n`)
     }
+    // Nothing for the repo's own check output, and nothing in info/exclude.
+    expect(ignoreFile(dir)).not.toContain('.check')
+    expect(excludeFile(dir)).toBe(before)
     expect(stdout).toBe(
       ending({
         lead: transition({
           label: 'Setup',
           fact: 'ready to plan',
-          detail: ['added .plumbbob/', 'settings.json', '22 control excludes'],
+          detail: ['added .plumbbob/', 'settings.json', '7 ignore lines'],
           remedy: '/plumbbob:plan frames the first build',
         }),
       }),
@@ -61,10 +69,10 @@ describe('setup', () => {
   it('adds nothing on a second run, and says so', () => {
     const dir = makeTempRepo()
     captureIo(() => setup(dir))
-    const before = excludeFile(dir)
+    const before = ignoreFile(dir)
     const { code, stdout } = captureIo(() => setup(dir))
     expect(code).toBe(0)
-    expect(excludeFile(dir)).toBe(before)
+    expect(ignoreFile(dir)).toBe(before)
     expect(stdout).toBe(
       ending({
         lead: transition({
@@ -82,28 +90,44 @@ describe('setup', () => {
     writeFileSync(settingsPath(dir), '{ "check": "npm test" }\n')
     const { stdout } = captureIo(() => setup(dir))
     expect(readFileSync(settingsPath(dir), 'utf8')).toBe('{ "check": "npm test" }\n')
-    expect(stdout).toContain('(added 22 control excludes)')
+    expect(stdout).toContain('(added 7 ignore lines)')
   })
 
-  it('adds only the exclude lines that are missing, leaving foreign lines alone', () => {
+  it('adds only the ignore lines that are missing, leaving foreign lines and old info/exclude lines alone', () => {
     const dir = makeTempRepo()
-    writeFileSync(gitPath(dir, 'info/exclude'), 'secrets.txt\n.plumbbob/STATE\n.plumbbob/TURN\n')
+    const oldLines = 'secrets.txt\n.plumbbob/STATE\n.plumbbob/TURN\n'
+    writeFileSync(gitPath(dir, 'info/exclude'), oldLines)
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(ignorePath(dir), 'my-notes.txt\n/.state/\n')
     const { stdout } = captureIo(() => setup(dir))
-    expect(stdout).toContain('20 control excludes')
-    const lines = excludeFile(dir).split('\n')
-    expect(lines.filter((line) => line === '.plumbbob/STATE')).toHaveLength(1)
-    expect(lines[0]).toBe('secrets.txt')
+    expect(stdout).toContain('6 ignore lines')
+    const lines = ignoreFile(dir).split('\n')
+    expect(lines.filter((line) => line === '/.state/')).toHaveLength(1)
+    expect(lines[0]).toBe('my-notes.txt')
+    expect(excludeFile(dir)).toBe(oldLines) // an earlier plumbbob's lines stay where they are
   })
 
-  it('keeps a local clone local: no narrow lines under the blanket one', () => {
+  it('tells a clone an earlier --local start kept local that it is, and leaves its blanket line alone', () => {
     const dir = makeTempRepo()
-    excludeSidecar(dir)
-    const before = excludeFile(dir)
+    writeFileSync(gitPath(dir, 'info/exclude'), '.plumbbob/\n')
     const { code, stdout } = captureIo(() => setup(dir))
     expect(code).toBe(0)
-    expect(excludeFile(dir)).toBe(before)
+    expect(excludeFile(dir)).toBe('.plumbbob/\n')
     expect(stdout).toContain('.plumbbob/ kept local in this clone')
     expect(stdout).not.toContain('gitignores')
+  })
+
+  it('leaves a tracked sidecar ignore file untouched, and names what it leaves uncovered', () => {
+    const dir = makeTempRepo()
+    mkdirSync(sidecarRoot(dir), { recursive: true })
+    writeFileSync(ignorePath(dir), '/settings.local.json\n')
+    git(dir, ['add', '.plumbbob/.gitignore'])
+    git(dir, ['commit', '-q', '-m', 'track the sidecar ignore file'])
+    const { code, stdout } = captureIo(() => setup(dir))
+    expect(code).toBe(0)
+    expect(ignoreFile(dir)).toBe('/settings.local.json\n')
+    expect(stdout).toContain('Git still sees 5 control files ⚠')
+    expect(stdout).toContain('→ plumbbob doctor names the lines a tracked ignore file lacks')
   })
 
   it('leaves the tree clean enough for start to open the first build', async () => {
@@ -124,16 +148,26 @@ describe('setup', () => {
     )
   })
 
-  it('names a control file git still sees, which an exclude line cannot cover', () => {
+  it('names a control file git still sees, which an ignore line cannot cover', () => {
     const dir = makeTempRepo()
     mkdirSync(sidecarRoot(dir), { recursive: true })
-    writeFileSync(join(sidecarRoot(dir), 'TURN'), '3\n')
-    git(dir, ['add', '.plumbbob/TURN'])
+    writeFileSync(join(sidecarRoot(dir), 'settings.local.json'), '{}\n')
+    git(dir, ['add', '.plumbbob/settings.local.json'])
     git(dir, ['commit', '-q', '-m', 'tracked by mistake'])
     const { code, stdout } = captureIo(() => setup(dir))
     expect(code).toBe(0)
-    expect(stdout).toContain('Git still sees 1 control file ⚠ (.plumbbob/TURN)')
-    expect(stdout).toContain('→ untrack each with git rm --cached')
+    expect(stdout).toContain('Git still sees 1 control file ⚠ (.plumbbob/settings.local.json)')
+    expect(stdout).toContain('untrack a file with git rm --cached')
+  })
+
+  it('names a file git tracks under the machine folder, which the folder line cannot cover', () => {
+    const dir = makeTempRepo()
+    mkdirSync(join(sidecarRoot(dir), '.state'), { recursive: true })
+    writeFileSync(join(sidecarRoot(dir), '.state', 'STATE'), '\n')
+    git(dir, ['add', '-f', '.plumbbob/.state/STATE'])
+    git(dir, ['commit', '-q', '-m', 'tracked by mistake'])
+    const { stdout } = captureIo(() => setup(dir))
+    expect(stdout).toContain('Git still sees 1 control file ⚠ (.plumbbob/.state/)')
   })
 
   it('warns when the repo ignores .plumbbob/ whole by its own rules', () => {

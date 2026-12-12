@@ -6,7 +6,7 @@ import { handoff, isHarvestDetail } from '../handoff.ts'
 import { harvest } from '../harvest.ts'
 import { park } from '../park.ts'
 import { start } from '../start.ts'
-import { buildLogPath, checkpointsPath, detailPath, intentPath, readMark, readRelay, statsPath, stopPath, turnPath, writeControl } from '../../lib/sidecar.ts'
+import { buildLogPath, checkOutDir, checkpointsPath, detailPath, intentPath, readMark, readRelay, statsPath, stopPath, turnPath, writeControl } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 
@@ -93,8 +93,8 @@ async function atStop(opts: { detail?: string; card?: boolean } = {}): Promise<s
   for (const idea of ['one idea', 'another (tangent)', 'a third']) {
     captureIo(() => park(dir, [idea]))
   }
-  mkdirSync(join(dir, '.check'), { recursive: true })
-  writeFileSync(join(dir, '.check', 'summary.json'), JSON.stringify({ ok: true, checks: [{ name: 'test', ok: true }] }))
+  mkdirSync(checkOutDir(dir), { recursive: true })
+  writeFileSync(join(checkOutDir(dir), 'summary.json'), JSON.stringify({ ok: true, checks: [{ name: 'test', ok: true }] }))
   writeFileSync(detailPath(dir), opts.detail ?? RANGE_DETAIL)
   writeControl(turnPath(dir), '4\n')
   if (opts.card !== false) {

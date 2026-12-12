@@ -36,12 +36,11 @@ export function findRepoRoot(cwd: string): string | null {
 /**
  * Absolute path to a file inside the repo's *common* git dir.
  *
- * Plumbbob writes its control-plane excludes to the shared gitdir's
- * `info/exclude` (personal machinery, never the repo's `.gitignore`), and
  * `--git-path` maps common-dir entries like `info/exclude` to the shared file
  * even from a linked worktree (whose per-worktree gitdir has no `info/` and
- * which git never reads for excludes). The result is relative to `root` unless
- * already absolute.
+ * which git never reads for excludes). Plumbbob only reads that file now, for
+ * the lines an earlier version wrote there. The result is relative to `root`
+ * unless already absolute.
  */
 export function gitPath(root: string, relative: string): string {
   const out = runGit(root, ['rev-parse', '--git-path', relative])
@@ -410,9 +409,18 @@ function noIndexPatch(root: string, path: string): string {
 /**
  * Stage everything (`git add -A`): the checkpoint sweep that carries the work
  * plus plumbbob's own bookkeeping into one commit.
+ *
+ * `excluding` names repo-relative paths or globs the sweep must go around,
+ * passed to git as exclusion patterns: the plumbbob files a repo's own ignore
+ * rules leave uncovered, which would otherwise ride the commit. With none, the
+ * call is the plain `git add -A` it always was.
  */
-export function stageAll(root: string): void {
-  runGit(root, ['add', '-A'])
+export function stageAll(root: string, excluding: ReadonlyArray<string> = []): void {
+  if (excluding.length === 0) {
+    runGit(root, ['add', '-A'])
+    return
+  }
+  runGit(root, ['add', '-A', '--', '.', ...excluding.map((path) => `:(exclude)${path}`)])
 }
 
 /**
@@ -453,6 +461,31 @@ export function isIgnored(root: string, path: string): boolean {
       return false
     }
     throw error
+  }
+}
+
+/**
+ * Whether git tracks `path`: it is in the index, committed or staged.
+ *
+ * Best-effort: a probe that fails reads as not tracked. `path` may be
+ * absolute or repo-relative.
+ */
+export function isTracked(root: string, path: string): boolean {
+  return trackedPaths(root, [path]).length > 0
+}
+
+/**
+ * The repo-relative paths git tracks under any of `specs`, in one
+ * `git ls-files`. A spec may be a folder or a glob. Best-effort: a probe
+ * that fails reads as none tracked.
+ */
+export function trackedPaths(root: string, specs: ReadonlyArray<string>): ReadonlyArray<string> {
+  if (specs.length === 0) return []
+  try {
+    const out = runGit(root, ['ls-files', '--', ...specs])
+    return out.length === 0 ? [] : out.split('\n')
+  } catch {
+    return []
   }
 }
 

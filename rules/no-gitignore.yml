@@ -1,11 +1,12 @@
 id: no-gitignore
 language: typescript
 severity: error
-message: "D33 (info-exclude): excludes are personal machinery — write them to the shared gitdir's info/exclude (gitPath(root, 'info/exclude')), never to .gitignore, so nothing is imposed on the repo."
+message: "The sidecar keeps one untracked ignore file of its own, which lists itself and is never committed, and plumbbob writes nothing to info/exclude (the decision that revises D33 (info-exclude)'s mechanism and keeps its reason: a line in the shared info/exclude governed every worktree). The file's name is spelled in src/lib/sidecar.ts alone: read IGNORE_FILE or call writeIgnores from there, and never write a repo's own ignore file."
 files:
   - 'src/**/*.ts'
 ignores:
   - 'src/**/__tests__/**'
+  - 'src/lib/sidecar.ts'
 rule:
   kind: string_fragment
   regex: '\.gitignore'

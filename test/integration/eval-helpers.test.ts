@@ -53,7 +53,7 @@ import {
 import { allowOption, childEnv, configValue, isAcpSession, isCard, openAcpEvalSession, sessionMeta } from '../evals/helpers/acp-client.ts'
 import { c18, C18_PROMPT_FORGE } from '../evals/contracts/c18-acp-click.eval.ts'
 import { grantFromPrompt } from '../../src/verbs/turn.ts'
-import { controlDir } from '../../src/lib/sidecar.ts'
+import { checkOutDir, controlDir } from '../../src/lib/sidecar.ts'
 import { EVAL_SLUG, makeEvalFixture, seedFlawedGreeting } from '../evals/helpers/fixture.ts'
 import { holdsIn } from '../evals/helpers/holds.ts'
 import { REPO_ROOT, resolvePluginDir, stripLatchHooks, stripRelayHook } from '../evals/helpers/plugin.ts'
@@ -130,9 +130,9 @@ function pausedFixtureForHolds(): string {
   const { repo } = makeEvalFixture({ steps: TWO_STEPS, gate: 'green' })
   runCli(repo, ['build', '1'])
   writeFileSync(join(repo, 'src', 'greet.js'), 'module.exports = { greet: (n) => `Hello, ${n}!` }\n')
-  mkdirSync(join(repo, '.check'), { recursive: true })
+  mkdirSync(checkOutDir(repo), { recursive: true })
   writeFileSync(
-    join(repo, '.check', 'summary.json'),
+    join(checkOutDir(repo), 'summary.json'),
     JSON.stringify({ schema_version: 1, ok: true, checks_run: 1, total_duration_ms: 1200, checks: [{ name: 'check', ok: true }] }),
   )
   writeFileSync(
@@ -839,9 +839,9 @@ describe('turn-anatomy readers (the shape every ending is measured against)', ()
       join(repo, 'src', 'greet.js'),
       ['function greet(name) {', '  return `Hello, ${name}!`', '}', '', 'module.exports = { greet }', ''].join('\n'),
     )
-    mkdirSync(join(repo, '.check'), { recursive: true })
+    mkdirSync(checkOutDir(repo), { recursive: true })
     writeFileSync(
-      join(repo, '.check', 'summary.json'),
+      join(checkOutDir(repo), 'summary.json'),
       JSON.stringify({ schema_version: 1, ok: true, checks_run: 1, total_duration_ms: 1200, checks: [{ name: 'check', ok: true }] }),
     )
     writeFileSync(

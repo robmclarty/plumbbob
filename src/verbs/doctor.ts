@@ -21,10 +21,11 @@
 //
 // 3. Repo setup. Whether the repo is ready for a first build: the `.plumbbob/`
 //    folder, its settings.json, every control file ignored by git (by whatever
-//    rule: plumbbob's info/exclude lines or the repo's own), and a commit for
+//    rule: the sidecar's own ignore file or the repo's), and a commit for
 //    `start` to record as the baseline. Each gap is a ○ warning naming
 //    `plumbbob setup`, never a failure, since a person may set the repo up by
-//    hand however they like.
+//    hand however they like. A repo that tracks the sidecar's ignore file owns
+//    it, so the lines it lacks are named for a person to add.
 //
 // 4. Agent validation. Every resolvable user-authored agent gets its manifest and its
 //    `command` statically checked, so a broken agent surfaces here rather than mid-build.
@@ -84,13 +85,15 @@ import {
   buildDir,
   buildFolder,
   buildFolderIgnored,
-  excludeControl,
+  IGNORE_FILE,
   listBuilds,
+  missingIgnores,
   readTurn,
   setActiveBuild,
   sidecarRoot,
   slugify,
   unignoredControl,
+  writeIgnores,
 } from '../lib/sidecar.ts'
 import { resolveBoolean, resolveRecord, resolveString, settingsPath } from '../lib/settings.ts'
 
@@ -320,13 +323,12 @@ function moveInto(from: string, to: string, names: ReadonlyArray<string>): void 
 }
 
 /**
- * Replace the legacy blanket `.plumbbob/` exclude with the narrowed control-plane
- * patterns.
+ * Drop the legacy blanket `.plumbbob/` line from info/exclude.
  *
  * The flat layout excluded the whole sidecar via the shared gitdir's info/exclude;
- * dropping that line and writing the per-worktree control patterns is what lets the
- * moved `builds/` and `settings.json` become trackable while the control files stay
- * excluded.
+ * dropping that line is what lets the moved `builds/` and `settings.json` become
+ * trackable. The control files stay ignored by the sidecar's own ignore file,
+ * which the migration writes; every other line in info/exclude is left alone.
  */
 function narrowExcludes(root: string): void {
   const exclude = gitPath(root, 'info/exclude')
@@ -339,9 +341,8 @@ function narrowExcludes(root: string): void {
       })
     writeFileSync(exclude, kept.join('\n'))
   } catch {
-    /* no exclude yet: excludeControl creates it */
+    /* no exclude file: nothing to drop */
   }
-  excludeControl(root)
 }
 
 /**
@@ -407,6 +408,7 @@ export function migrateSidecar(root: string): string[] {
   rmSync(archiveDir, { recursive: true, force: true })
 
   narrowExcludes(root)
+  writeIgnores(root)
   const staged = stagePath(root, DIRNAME)
   actions.push(
     staged
@@ -472,7 +474,14 @@ function setupReport(cwd: string): { readonly lines: string[]; readonly failed: 
     gaps.push(`${unignored.length} ${files} not ignored by git (${named(unignored)})`)
   }
   for (const gap of gaps) lines.push(`  ○ repo: ${gap}`)
-  if (gaps.length > 0) {
+  // A repo that tracks the sidecar's ignore file owns it, so neither setup nor
+  // any verb writes to it: the lines it lacks are named for a person to add,
+  // and until then checkpoint and finish stage around the paths they cover.
+  const missing = missingIgnores(root)
+  if (missing.length > 0) {
+    lines.push(`  ○ repo: the tracked ${DIRNAME}/${IGNORE_FILE} lacks ${missing.length} line${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}`)
+    lines.push(`      → add ${missing.length === 1 ? 'it' : 'them'} to ${DIRNAME}/${IGNORE_FILE} and commit; plumbbob never edits a tracked copy`)
+  } else if (gaps.length > 0) {
     lines.push('      → plumbbob setup (or /plumbbob:setup) adds what is missing; a setup by hand works too')
   }
 

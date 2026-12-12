@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { applyTurn, grantFromPrompt, isNotice, mintFromPrompt, turn, turnContext, typedSkill, type BuildRead } from '../turn.ts'
@@ -315,10 +316,9 @@ describe("applyTurn and a run's grant — D96 (plan-names-the-grant), D16 (stop-
     expect([control(grantPath(dir)), control(runPath(dir))]).toEqual(['steps 5-9', '3'])
   })
 
-  it('git-excludes the mark beside the grant, so no checkpoint sweeps it into a commit', async () => {
+  it('git-ignores the mark beside the grant, so no checkpoint sweeps it into a commit', async () => {
     const dir = await startedSession()
-    const exclude = readFileSync(join(realpathSync(dir), '.git', 'info', 'exclude'), 'utf8').split('\n')
-    expect(exclude).toContain('.plumbbob/RUN')
+    expect(execFileSync('git', ['-C', dir, 'check-ignore', relative(dir, runPath(dir))], { encoding: 'utf8' }).trim()).toBe('.plumbbob/.state/RUN')
   })
 })
 

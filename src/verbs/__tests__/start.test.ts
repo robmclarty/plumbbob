@@ -6,7 +6,7 @@ import { start } from '../start.ts'
 import { status } from '../status.ts'
 import { parseStepFields } from '../../lib/intent.ts'
 import { parseBuildRanges } from '../../lib/orient.ts'
-import { activeBuild, buildDir, excludeControl, grantPath, hasSession, sidecarRoot, tickPath, TURN_HOOK_ENV, turnPath, writeControl } from '../../lib/sidecar.ts'
+import { activeBuild, buildDir, grantPath, hasSession, ignorePath, sidecarRoot, tickPath, TURN_HOOK_ENV, turnPath, writeControl, writeIgnores } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
@@ -59,20 +59,21 @@ describe('start', () => {
     expect(activeBuild(dir)).toBe(`${TODAY}-my-feature`)
   })
 
-  it('narrows info/exclude to the control patterns, tracking the artifact plane', async () => {
+  it('writes the sidecar ignore file and nothing to info/exclude, tracking the artifact plane', async () => {
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['My Feature']))
-    const exclude = readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8').split('\n')
-    expect(exclude).toContain('.plumbbob/settings.local.json')
-    expect(exclude).toContain('.plumbbob/builds/*/SEAM')
-    expect(exclude).not.toContain('.plumbbob/')
+    const lines = readFileSync(ignorePath(dir), 'utf8').split('\n')
+    expect(lines).toContain('/.state/')
+    expect(lines).toContain('/settings.local.json')
+    expect(lines).not.toContain('/intent.md') // the flat record lines are a --local session's alone
+    expect(readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8')).not.toContain('.plumbbob')
   })
 
   it('stamps the plan entry TICK from a surviving turn ledger — D64 (approval-latch)', async () => {
     const dir = makeTempRepo()
-    // A prior session left the ledger and its excludes behind: TURN is excluded
-    // control, so it must not read as the dirty tree `start` refuses on.
-    excludeControl(dir)
+    // A prior session left the ledger and its ignore file behind: TURN is
+    // ignored control, so it must not read as the dirty tree `start` refuses on.
+    writeIgnores(dir)
     mkdirSync(sidecarRoot(dir), { recursive: true })
     writeControl(turnPath(dir), '3\n')
     const { code } = await captureIoAsync(() => start(dir, ['My Feature']))
@@ -103,7 +104,7 @@ describe('start', () => {
 
   it('leaves a surviving ledger alone when the hook is said to be live', async () => {
     const dir = makeTempRepo()
-    excludeControl(dir)
+    writeIgnores(dir)
     mkdirSync(sidecarRoot(dir), { recursive: true })
     writeControl(turnPath(dir), '3\n')
     const saved = process.env[TURN_HOOK_ENV]
@@ -119,7 +120,7 @@ describe('start', () => {
 
   it('clears a stale GRANT left behind by an earlier session — D65 (human-typed-grants), one-turn lifetime', async () => {
     const dir = makeTempRepo()
-    excludeControl(dir)
+    writeIgnores(dir)
     mkdirSync(sidecarRoot(dir), { recursive: true })
     writeControl(turnPath(dir), '3\n')
     writeControl(grantPath(dir), 'auto\n') // an abandoned session's last tick minted this
@@ -150,7 +151,7 @@ describe('start', () => {
     const dir = makeTempRepo()
     mkdirSync(sidecarRoot(dir), { recursive: true })
     writeFileSync(join(sidecarRoot(dir), 'settings.local.json'), JSON.stringify({ check: 'true' }))
-    excludeControl(dir) // keep the untracked overlay from reading as a dirty tree
+    writeIgnores(dir) // keep the untracked overlay from reading as a dirty tree
     const { code, stdout } = await captureIoAsync(() => start(dir, ['Configured Repo']))
     expect(code).toBe(0)
     expect(stdout).not.toContain('no code checks')
@@ -209,8 +210,22 @@ describe('start', () => {
     expect(existsSync(join(dir, '.plumbbob', 'builds'))).toBe(false)
     expect(activeBuild(dir)).toBeNull() // STATE present but empty; no builds/ to fall back to
     expect(stdout).toContain('.plumbbob/intent.md')
-    const exclude = readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8').split('\n')
-    expect(exclude).toContain('.plumbbob/')
+    // The flat record and its seeded settings are listed in this worktree's
+    // ignore file, and nothing goes to the shared info/exclude.
+    const lines = readFileSync(ignorePath(dir), 'utf8').split('\n')
+    for (const line of ['/intent.md', '/build-log.md', '/checkpoints', '/settings.json', '/.state/']) {
+      expect(lines).toContain(line)
+    }
+    expect(readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8')).not.toContain('.plumbbob')
+    expect(execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })).toBe('')
+  })
+
+  it('an untracked sidecar ignore file left from before does not trip the clean-tree refusal, per D22 (clean-baseline)', async () => {
+    const dir = makeTempRepo()
+    writeIgnores(dir)
+    const { code, stderr } = await captureIoAsync(() => start(dir, ['My Feature']))
+    expect(stderr).not.toContain('dirty')
+    expect(code).toBe(0)
   })
 
   it('scaffolds an empty settings.json — no check, no auto; absence is the default — D32 (checkride-gate)', async () => {
@@ -358,8 +373,9 @@ describe('start', () => {
   })
 
   it('keeps an open session local before its plan commit lands — D117 (publish-on-the-card)', async () => {
-    // The plan card's way out: `--local` on the open build writes the blanket
-    // exclude a `--local` start writes, so git stops seeing the build folder.
+    // The plan card's way out: `--local` on the open build adds that build's
+    // folder to the worktree's ignore file, so git stops seeing it, and
+    // nothing goes to the shared info/exclude.
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['first']))
     const { code, stdout } = await captureIoAsync(() => start(dir, ['--local']))
@@ -369,13 +385,13 @@ describe('start', () => {
         lead: transition({
           label: 'Session',
           fact: 'kept local',
-          detail: ['.plumbbob/ excluded in this clone', 'the plan and finish commits land record-only'],
+          detail: ['the build folder is ignored in this worktree', 'the plan and finish commits land record-only'],
           remedy: 'plumbbob handoff --plan to show the plan card again',
         }),
       }),
     )
-    const exclude = readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8')
-    expect(exclude.split('\n')).toContain('.plumbbob/')
+    expect(readFileSync(ignorePath(dir), 'utf8').split('\n')).toContain(`/builds/${activeBuild(dir) ?? ''}/`)
+    expect(readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8')).not.toContain('.plumbbob')
     const ignored = execFileSync('git', ['check-ignore', '-q', '--', buildDir(dir, activeBuild(dir) ?? '')], { cwd: dir, stdio: 'pipe' })
     expect(ignored.toString()).toBe('') // exit 0: the build folder is ignored now
   })

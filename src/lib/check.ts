@@ -5,32 +5,38 @@
 //     tracked project defaults) is a shell command → spawn it verbatim, so any
 //     repo can gate through anything (test fixtures point it at `true`/`false`
 //     to keep throwaway repos deterministic), and leave the same
-//     `.check/summary.json` checkride would, so the pause's readout can
-//     measure the gate whichever path ran it;
+//     `summary.json` checkride would, so the pause's readout can measure the
+//     gate whichever path ran it;
 //   - no setting at all → checkride, our sibling package, imported
 //     programmatically rather than spawned: the typed summary comes back
-//     in-process, failing slots are reported with their `.check/` raw-output
-//     pointers, and an all-slots-skipped run REFUSES rather than green-lighting
-//     a repo checkride can't see (a vacuous pass is not a pass).
+//     in-process, failing slots are reported with their raw-output pointers,
+//     and an all-slots-skipped run REFUSES rather than green-lighting a repo
+//     checkride can't see (a vacuous pass is not a pass).
+// Everything plumbbob writes for a check run lands in its own output folder,
+// `.plumbbob/.state/check/` (checkOutDir), never in the repo's `.check/`: that
+// folder is the repo's own check tool's, and how it is ignored is the repo's
+// call. The readers still read a summary the repo's tool left there, and take
+// whichever of the two is newer.
 // Checkride's stream discipline holds: human progress goes to stderr. Exit 0 is
 // green, 1 is red, 2 means the harness itself broke: reported distinctly,
 // because a misconfigured gate must not read as broken code (both still block).
 // Ahead of both paths, an exported build's plan.json is held to its intent.md:
 // a file behind it, or a plan that fails its checks, is red before the gate runs.
 // Behind the gate, `checkpoint` runs the landing step's proof command through
-// the same shell, and that run leaves its own record under `.check/`.
+// the same shell, and that run leaves its own record in the same folder.
 // One more subprocess lives here because this is where the gate's do: the
 // optional question to atis about a step's reach, asked quietly and never held to.
 
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { runChecks, runDoctor } from 'checkride'
 import type { DoctorCheck, Summary } from 'checkride'
 import { parseSteps, proofRow, summaryCheckRow, type CheckSummary, type RecapRow } from './orient.ts'
 import { planDrift } from './planfile.ts'
 import { gateIsRunningFor, withGateMarker } from './reentry.ts'
 import { resolveString } from './settings.ts'
+import { checkOutDir } from './sidecar.ts'
 
 /**
  * The plan-time gate probe's answer: would the gate have anything to run in
@@ -155,7 +161,18 @@ export async function runCheck(root: string, flags: CheckFlags = {}, commandFlag
   return withGateMarker(root, () => (command.length > 0 ? runCommand(root, command, flags) : runCheckride(root, flags)))
 }
 
-/** The summary's name for the plan-drift check, and where its lines land, relative to `.check/`. */
+/** The aggregate report's name, in plumbbob's output folder and in the repo's `.check/` alike. */
+const SUMMARY_FILE = 'summary.json'
+
+/** The folder a repo's own checkride writes its runs to, repo-relative. */
+const REPO_CHECK_DIR = '.check'
+
+/** Plumbbob's output folder as text names it: repo-relative, for a pointer a person can follow. */
+function outLabel(root: string): string {
+  return relative(root, checkOutDir(root))
+}
+
+/** The summary's name for the plan-drift check, and where its lines land, relative to the output folder. */
 const PLAN_CHECK = 'plan'
 const PLAN_OUTPUT = 'plan.txt'
 
@@ -165,8 +182,8 @@ const PLAN_OUTPUT = 'plan.txt'
  *
  * It runs ahead of the gate because the fix is one command and the whole gate
  * would have to run again after it anyway. The lines go to stderr in the
- * spec's words, and the run leaves a one-check summary under `.check/` the
- * way the override path does, so the pause's check row reads
+ * spec's words, and the run leaves a one-check summary in plumbbob's output
+ * folder the way the override path does, so the pause's check row reads
  * `red: plan failing` and points at the lines rather than at a stale summary
  * from the last green run.
  */
@@ -187,7 +204,7 @@ function refusePlanDrift(root: string, drift: ReadonlyArray<string>): number {
   return 1
 }
 
-/** Where the configured command's combined output lands, relative to `.check/`. */
+/** Where the configured command's combined output lands, relative to the output folder. */
 const OVERRIDE_OUTPUT = 'check.stdout.txt'
 
 /** The longest a command may run as the summary's check name before it is cut with an ellipsis. */
@@ -195,7 +212,7 @@ const OVERRIDE_NAME_BUDGET = 40
 
 /**
  * The spawn override: stream the configured command's own output to the
- * terminal as it arrives, keep a copy under `.check/`, and return its exit
+ * terminal as it arrives, keep a copy in plumbbob's output folder, and return its exit
  * code. The command is trusted verbatim, no interpretation.
  *
  * The run leaves the same `summary.json` checkride would, with the command as
@@ -231,7 +248,7 @@ function runCommand(root: string, command: string, flags: CheckFlags): Promise<n
   })
 }
 
-/** Record a configured command's run as a one-check summary under `.check/`, beside its captured output. */
+/** Record a configured command's run as a one-check summary in plumbbob's output folder, beside its captured output. */
 function writeOverrideSummary(root: string, command: string, exitCode: number, durationMs: number, output: Buffer): void {
   writeSummary(
     root,
@@ -256,8 +273,8 @@ type OwnCheck = {
 }
 
 /**
- * Write a one-check summary under `.check/`, beside the check's captured
- * output, in the shape checkride writes for its own runs.
+ * Write a one-check summary in plumbbob's output folder, beside the check's
+ * captured output, in the shape checkride writes for its own runs.
  *
  * A summary that cannot be written is reported, never fatal: the gate's
  * verdict is the exit code, and a full disk must not turn a green run red.
@@ -284,13 +301,13 @@ function writeSummary(root: string, check: OwnCheck, output: Buffer): void {
     ],
   }
   try {
-    const dir = join(root, '.check')
+    const dir = checkOutDir(root)
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, check.outputFile), output)
-    writeFileSync(join(dir, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`)
+    writeFileSync(join(dir, SUMMARY_FILE), `${JSON.stringify(summary, null, 2)}\n`)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    process.stderr.write(`plumbbob: could not record the check summary under .check/ (${message}).\n`)
+    process.stderr.write(`plumbbob: could not record the check summary under ${outLabel(root)}/ (${message}).\n`)
   }
 }
 
@@ -301,9 +318,11 @@ export type ProofRun = {
   readonly exitCode: number
   readonly durationMs: number
   readonly at: string
+  // Where the run's captured output sits, repo-relative, for a red row to point at.
+  readonly output?: string
 }
 
-/** The proof run's record and its captured output, relative to `.check/`. */
+/** The proof run's record and its captured output, relative to the output folder. */
 const PROOF_RECORD = 'proof.json'
 const PROOF_OUTPUT = 'proof.txt'
 
@@ -312,7 +331,7 @@ const PROOF_OUTPUT = 'proof.txt'
  * configured check and an agent's command run, and return what it measured.
  *
  * The command's output streams to the terminal as it arrives and a copy lands
- * in `.check/proof.txt`, beside a `.check/proof.json` naming the step, the
+ * in `proof.txt` in plumbbob's output folder, beside a `proof.json` naming the step, the
  * command, its exit and its time; the pause's readout measures its `proof` row
  * from that file. The gate's own `summary.json` is left alone, since the check
  * row reads it. The run holds this root's gate marker, so a proof that drives
@@ -327,7 +346,14 @@ export function runProof(root: string, step: number, command: string): Promise<P
       new Promise<ProofRun>((resolve) => {
         const chunks: Buffer[] = []
         const done = (exitCode: number): void => {
-          const run: ProofRun = { step, command, exitCode, durationMs: Date.now() - started, at: new Date().toISOString() }
+          const run: ProofRun = {
+            step,
+            command,
+            exitCode,
+            durationMs: Date.now() - started,
+            at: new Date().toISOString(),
+            output: `${outLabel(root)}/${PROOF_OUTPUT}`,
+          }
           writeProofRun(root, run, Buffer.concat(chunks))
           resolve(run)
         }
@@ -358,7 +384,7 @@ export function runProof(root: string, step: number, command: string): Promise<P
 }
 
 /**
- * Record a proof run under `.check/`, beside its captured output.
+ * Record a proof run in plumbbob's output folder, beside its captured output.
  *
  * A record that cannot be written is reported, never fatal: the proof's
  * verdict is its exit code, and a full disk must not turn a green proof red.
@@ -374,44 +400,67 @@ function writeProofRun(root: string, run: ProofRun, output: Buffer): void {
     output_file: PROOF_OUTPUT,
   }
   try {
-    const dir = join(root, '.check')
+    const dir = checkOutDir(root)
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, PROOF_OUTPUT), output)
     writeFileSync(join(dir, PROOF_RECORD), `${JSON.stringify(record, null, 2)}\n`)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    process.stderr.write(`plumbbob: could not record the proof run under .check/ (${message}).\n`)
+    process.stderr.write(`plumbbob: could not record the proof run under ${outLabel(root)}/ (${message}).\n`)
   }
 }
 
 /**
- * The last proof run recorded under `.check/`, or null when the file is
- * absent, unreadable, or not in the shape `runProof` writes.
+ * The last proof run recorded in plumbbob's output folder, or null when the
+ * file is absent, unreadable, or not in the shape `runProof` writes. The row
+ * it feeds points at the captured output beside it.
  */
 export function readProofRun(root: string): ProofRun | null {
   try {
-    const parsed = JSON.parse(readFileSync(join(root, '.check', PROOF_RECORD), 'utf8')) as Record<string, unknown>
+    const parsed = JSON.parse(readFileSync(join(checkOutDir(root), PROOF_RECORD), 'utf8')) as Record<string, unknown>
     const { step, command, exit_code: exitCode, duration_ms: durationMs, timestamp } = parsed
     if (typeof step !== 'number' || typeof command !== 'string' || typeof exitCode !== 'number' || typeof durationMs !== 'number') {
       return null
     }
-    return { step, command, exitCode, durationMs, at: typeof timestamp === 'string' ? timestamp : '' }
+    const at = typeof timestamp === 'string' ? timestamp : ''
+    return { step, command, exitCode, durationMs, at, output: `${outLabel(root)}/${PROOF_OUTPUT}` }
   } catch {
     return null
   }
 }
 
 /**
- * The summary the last gate run left in `.check/summary.json`, or null when it
- * is absent or unreadable: nothing was measured, and a reader falls back to
- * whatever the model attested.
+ * The summary the last gate run left, or null when none is readable: nothing
+ * was measured, and a reader falls back to whatever the model attested.
+ *
+ * Two places can hold one: plumbbob's own output folder, which every gate run
+ * plumbbob makes writes, and the repo's `.check/`, which the repo's own
+ * checkride writes when a person runs it by hand. The newer of the two by its
+ * timestamp is read, plumbbob's on a tie or when neither carries one, and the
+ * summary records the folder it came from so a row points at the raw output
+ * beside it.
  */
 export function readCheckSummary(root: string): CheckSummary | null {
+  const own = readSummaryIn(root, outLabel(root))
+  const repo = readSummaryIn(root, REPO_CHECK_DIR)
+  if (own === null || repo === null) return own ?? repo
+  return stampOf(repo) > stampOf(own) ? repo : own
+}
+
+/** The summary in `dir` (repo-relative), tagged with that folder, or null when absent or unreadable. */
+function readSummaryIn(root: string, dir: string): CheckSummary | null {
   try {
-    return JSON.parse(readFileSync(join(root, '.check', 'summary.json'), 'utf8')) as CheckSummary
+    const parsed = JSON.parse(readFileSync(join(root, dir, SUMMARY_FILE), 'utf8')) as CheckSummary
+    return { ...parsed, dir }
   } catch {
     return null
   }
+}
+
+/** A summary's timestamp as a number, or minus infinity when it carries none that parses. */
+function stampOf(summary: CheckSummary): number {
+  const at = Date.parse(summary.timestamp ?? '')
+  return Number.isFinite(at) ? at : Number.NEGATIVE_INFINITY
 }
 
 /** What the last gate run and the last proof run measured for one step. */
@@ -468,6 +517,10 @@ async function runCheckride(root: string, flags: CheckFlags): Promise<number> {
   try {
     const result = await runChecks({
       cwd: root,
+      // The built-in gate writes into plumbbob's own folder, so a repo that
+      // never chose checkride gets no `.check/` to ignore. The folder sits
+      // inside the repo, so the run still ratchets the repo's baseline.
+      out: checkOutDir(root),
       bail: flags.bail ?? false,
       changed: flags.changed ?? false,
       all: flags.all ?? false,
@@ -509,7 +562,7 @@ async function runCheckride(root: string, flags: CheckFlags): Promise<number> {
     return 1
   }
   if (exitCode !== 0) {
-    reportFailingSlots(summary)
+    reportFailingSlots(summary, outLabel(root))
   }
   return exitCode
 }
@@ -519,16 +572,17 @@ async function runCheckride(root: string, flags: CheckFlags): Promise<number> {
  * (verify) reads the tool's own JSON instead of scraping scrollback.
  *
  * The summary is the canonical pointer: `output_file` is the adapter's
- * preferred name, but non-JSON output falls back to `.check/<slot>.stdout.txt`.
+ * preferred name, but non-JSON output falls back to `<slot>.stdout.txt`, both
+ * in `dir`, the run's output folder, repo-relative.
  */
-function reportFailingSlots(summary: Summary): void {
+function reportFailingSlots(summary: Summary, dir: string): void {
   const failing = summary.checks.filter((c) => !c.ok)
   const lines = failing.map((c) => {
     const adapter = c.adapter === null ? '' : ` (${c.adapter})`
-    const output = c.output_file === null ? `.check/${c.name}.stdout.txt` : `.check/${c.output_file}`
+    const output = c.output_file === null ? `${dir}/${c.name}.stdout.txt` : `${dir}/${c.output_file}`
     return `  ✘ ${c.name}${adapter} — raw output: ${output}`
   })
-  process.stderr.write(`plumbbob: failing slots:\n${lines.join('\n')}\n  Full report: .check/summary.json\n`)
+  process.stderr.write(`plumbbob: failing slots:\n${lines.join('\n')}\n  Full report: ${dir}/${SUMMARY_FILE}\n`)
 }
 
 /**

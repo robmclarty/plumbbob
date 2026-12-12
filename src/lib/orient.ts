@@ -2176,11 +2176,14 @@ const RECAP_VALUE_BUDGET = 67
 /** The continuation indent: a row's `- ` items and its `→ ` pointer align under the value column. */
 const RECAP_INDENT = ' '.repeat(13)
 
-/** Where a red check row points when no single slot owns the failure. */
-const CHECK_SUMMARY = '.check/summary.json'
+/** The folder a summary is read from when it names none: the repo's own `.check/`. */
+const CHECK_DIR = '.check'
 
-/** The check summary `plumbbob check` leaves in `.check/summary.json`, the fields the readout reads. */
+/** The check summary a gate run leaves in `summary.json`, the fields the readout reads. */
 export type CheckSummary = {
+  // The folder the summary was read from, repo-relative, which holds the raw
+  // output a red row points at; `.check` when absent.
+  readonly dir?: string
   readonly ok: boolean
   readonly timestamp?: string
   readonly total_duration_ms?: number
@@ -2197,10 +2200,12 @@ export type ProofMeasure = {
   readonly command: string
   readonly exitCode: number
   readonly durationMs: number
+  // Where the command's captured output sits, repo-relative: a red row's pointer.
+  readonly output?: string
 }
 
-/** Where a red proof row points: the command's captured output. */
-const PROOF_OUTPUT = '.check/proof.txt'
+/** Where a red proof row points when the run names no output of its own. */
+const PROOF_OUTPUT = 'proof.txt'
 
 /**
  * The measured proof row from the last run of the step's proof command: the
@@ -2217,7 +2222,7 @@ export function proofRow(run: ProofMeasure): RecapRow {
   const evidence = `${word}: \`${command}\`${tail}`
   return green
     ? { verdict: 'true', word, evidence, measured: true }
-    : { verdict: 'failing', word, evidence, pointer: PROOF_OUTPUT, measured: true }
+    : { verdict: 'failing', word, evidence, pointer: run.output ?? PROOF_OUTPUT, measured: true }
 }
 
 /**
@@ -2235,6 +2240,8 @@ export function proofRow(run: ProofMeasure): RecapRow {
  * refuses on red.
  */
 export function summaryCheckRow(summary: CheckSummary, landings = 0): RecapRow {
+  const dir = summary.dir ?? CHECK_DIR
+  const report = `${dir}/summary.json`
   const ran = summary.checks.filter((c) => c.skipped !== true)
   const skipped = summary.checks.filter((c) => c.skipped === true).map((c) => c.name)
   const named = skipped.length === 0 ? '' : ` · without ${skipped.join(', ')}`
@@ -2253,7 +2260,7 @@ export function summaryCheckRow(summary: CheckSummary, landings = 0): RecapRow {
       word: 'red',
       evidence: `red: ${failing.length} of ${ran.length} checks failing`,
       items: failing.map((c) => c.name),
-      pointer: CHECK_SUMMARY,
+      pointer: report,
     }
   }
   if (first !== undefined) {
@@ -2261,10 +2268,10 @@ export function summaryCheckRow(summary: CheckSummary, landings = 0): RecapRow {
       verdict: 'failing',
       word: 'red',
       evidence: fit(`red: ${first.name} failing${named}`, `red: ${first.name} failing`),
-      pointer: first.output_file == null ? CHECK_SUMMARY : `.check/${first.output_file}`,
+      pointer: first.output_file == null ? report : `${dir}/${first.output_file}`,
     }
   }
-  return { verdict: 'failing', word: 'red', evidence: fit(`red${named}`, 'red'), pointer: CHECK_SUMMARY }
+  return { verdict: 'failing', word: 'red', evidence: fit(`red${named}`, 'red'), pointer: report }
 }
 
 /**

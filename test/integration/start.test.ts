@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { controlDir } from '../../src/lib/sidecar.ts'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -19,6 +19,10 @@ function isIgnored(dir: string, rel: string): boolean {
   } catch {
     return false
   }
+}
+
+function gitStatus(dir: string): string {
+  return execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })
 }
 
 function commitAll(dir: string, message: string): void {
@@ -48,20 +52,25 @@ describe('plumbbob start', () => {
     expect(readSidecar(dir, 'build-log.md')).toContain('Build log: My change')
   })
 
-  it('narrows the git exclude to the control plane, leaving the artifact plane tracked — D17 (two-planes)', () => {
+  it('writes the sidecar ignore file for the control plane, leaving the artifact plane tracked, per D17 (two-planes)', () => {
     const dir = makeFixtureRepo()
+    const exclude = join(dir, '.git', 'info', 'exclude')
+    const before = existsSync(exclude) ? readFileSync(exclude, 'utf8') : null
     runCli(dir, ['start', 'Excluded'])
 
-    const exclude = readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8').split('\n')
-    expect(exclude).toContain('.plumbbob/settings.local.json')
-    expect(exclude).toContain('.plumbbob/builds/*/SEAM')
-    expect(exclude).not.toContain('.plumbbob/') // the whole-directory exclude is gone
+    // One untracked, self-ignoring file in the sidecar, and nothing written to
+    // the shared info/exclude.
+    const lines = readFileSync(join(dir, '.plumbbob', '.gitignore'), 'utf8').split('\n')
+    for (const line of ['/.gitignore', '/.state/', '/settings.local.json', '/builds/*/detail.md', '/builds/*/evidence/']) {
+      expect(lines).toContain(line)
+    }
+    expect(existsSync(exclude) ? readFileSync(exclude, 'utf8') : null).toBe(before)
 
     // The per-worktree control files are git-ignored; the tracked artifact plane
     // is not — it rides the branch into the PR per D17 (two-planes), showing as
     // ordinary uncommitted work until the plan/step commits land it — the
     // accepted dirty window D36 (plan-commit) closes.
-    expect(exclude).toContain('.plumbbob/.state/')
+    expect(isIgnored(dir, '.plumbbob/.gitignore')).toBe(true)
     expect(isIgnored(dir, '.plumbbob/settings.local.json')).toBe(true)
     expect(isIgnored(dir, '.plumbbob/.state/STATE')).toBe(true)
     expect(isIgnored(dir, '.plumbbob/.state/builds/excluded/SEAM')).toBe(true)
@@ -69,24 +78,50 @@ describe('plumbbob start', () => {
     expect(isIgnored(dir, '.plumbbob/settings.json')).toBe(false)
   })
 
-  it('runs inside a linked worktree: writes the exclude to the common gitdir — D33 (info-exclude)', () => {
+  it('runs inside a linked worktree and leaves the main checkout as it was: its git status and info/exclude', () => {
     const main = makeFixtureRepo()
-    const wt = join(main, 'wt')
+    // The worktree sits outside the main checkout, so the main checkout's
+    // status says nothing about the worktree's own files.
+    const wt = join(makeNonGitDir(), 'wt')
     execFileSync('git', ['-C', main, 'worktree', 'add', '-q', wt, '-b', 'wt-branch'])
+    const exclude = join(main, '.git', 'info', 'exclude')
+    const excludeBefore = existsSync(exclude) ? readFileSync(exclude, 'utf8') : null
+    const statusBefore = gitStatus(main)
 
     const result = runCli(wt, ['start', 'Worktree change'])
     expect(result.status).toBe(0)
     expect(sidecarExists(wt, 'STATE')).toBe(true)
 
-    // The exclude line lands in the common gitdir's info/exclude — the file git
-    // reads — not the per-worktree gitdir, whose absent info/ was the crash.
-    const commonExclude = readFileSync(join(main, '.git', 'info', 'exclude'), 'utf8').split('\n')
-    expect(commonExclude).toContain('.plumbbob/settings.local.json')
+    // Nothing reached the shared gitdir or the main checkout.
+    expect(existsSync(exclude) ? readFileSync(exclude, 'utf8') : null).toBe(excludeBefore)
+    expect(gitStatus(main)).toBe(statusBefore)
+    expect(existsSync(join(main, '.plumbbob', '.gitignore'))).toBe(false)
 
-    // The control files stay ignored from inside the worktree, proving the
-    // common-dir exclude took effect there.
+    // The control files stay ignored from inside the worktree, by the
+    // worktree's own ignore file.
     expect(isIgnored(wt, '.plumbbob/settings.local.json')).toBe(true)
     expect(isIgnored(wt, '.plumbbob/.state/STATE')).toBe(true)
+    expect(isIgnored(main, '.plumbbob/.state/STATE')).toBe(false)
+  })
+
+  it('a repo that tracks its own .plumbbob/.gitignore keeps it untouched: the tracked ignore file is theirs', () => {
+    const dir = makeFixtureRepo()
+    writeSidecar(dir, '.gitignore', '/.state/\n')
+    commitAll(dir, 'track the sidecar ignore file')
+
+    expect(runCli(dir, ['start', 'Theirs']).status).toBe(0)
+    expect(readFileSync(join(dir, '.plumbbob', '.gitignore'), 'utf8')).toBe('/.state/\n')
+  })
+
+  it('a repo whose own ignore file covers .plumbbob/ still hears the record-only notice', () => {
+    const dir = makeFixtureRepo()
+    writeFileSync(join(dir, '.gitignore'), '.plumbbob/\n')
+    commitAll(dir, 'ignore the sidecar')
+
+    const result = runCli(dir, ['start', 'Ignored whole'])
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('This repo gitignores .plumbbob/')
+    expect(result.stdout).toContain('record-only')
   })
 
   it('refuses on a dirty tree, but --allow-dirty records HEAD with a warning', () => {

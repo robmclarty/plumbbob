@@ -34,6 +34,7 @@ import {
   turnPath,
   writeControl,
   controlDir,
+  checkOutDir,
 } from '../../lib/sidecar.ts'
 import { planEditHeldMessage, planEditMessage } from '../../lib/latch.ts'
 import { advisory } from '../../lib/notice.ts'
@@ -102,8 +103,8 @@ function built(dir: string, step: number): void {
   expect(captureIo(() => build(dir, [String(step)])).code).toBe(0)
   mkdirSync(join(dir, 'src'), { recursive: true })
   writeFileSync(join(dir, 'src', `${'abc'[step - 1] ?? 'z'}.ts`), `export const step = ${step}\n`)
-  mkdirSync(join(dir, '.check'), { recursive: true })
-  writeFileSync(join(dir, '.check', 'summary.json'), JSON.stringify({ schema_version: 1, ok: true, checks_run: 1, checks: [{ name: 'check', ok: true }] }))
+  mkdirSync(checkOutDir(dir), { recursive: true })
+  writeFileSync(join(checkOutDir(dir), 'summary.json'), JSON.stringify({ schema_version: 1, ok: true, checks_run: 1, checks: [{ name: 'check', ok: true }] }))
   writeFileSync(detailPath(dir), detailFor(step))
 }
 

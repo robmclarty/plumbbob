@@ -18,6 +18,7 @@ import {
   findRoot,
   activeBuild,
   buildFolder,
+  buildFolderIgnored,
   buildLogPath,
   buildScope,
   bumpStepStat,
@@ -31,10 +32,11 @@ import {
   readPause,
   readRun,
   readStats,
-  refreshExcludes,
   seamPath,
   stampStepStat,
   stepPath,
+  unignoredControl,
+  writeIgnores,
   writePause,
 } from '../lib/sidecar.ts'
 import { runCheck, runProof } from '../lib/check.ts'
@@ -76,9 +78,10 @@ export async function checkpoint(cwd: string, args: ReadonlyArray<string>): Prom
   }
 
   // Before either staging path: `-A` below, and the plan commit's folder-scoped
-  // add, which also leans on the excludes to skip the in-flight markers inside
-  // the build folder.
-  refreshExcludes(root)
+  // add. A plumbbob upgraded mid-build can add a file the running session's
+  // ignore file never listed, so the lines are brought up to date here, where
+  // the cost is one read and, most of the time, no write.
+  writeIgnores(root)
 
   // Ahead of the gate and of either commit: a hand edit to intent.md since the
   // last export would otherwise fail the plan check, or ride the plan commit as
@@ -180,8 +183,12 @@ export async function checkpoint(cwd: string, args: ReadonlyArray<string>): Prom
   // it) but printed inside the ending below, where the fixed order puts it: the
   // fact, the Verdict it earned a rung on, then what qualifies it.
   let drift = ''
+  // A repo that tracks the sidecar's ignore file keeps it as it is, so a line
+  // it lacks leaves a plumbbob path uncovered: the sweep goes around those
+  // paths and the ending says once where to look.
+  const uncovered = unignoredControl(root)
   if (isDirty(root)) {
-    stageAll(root)
+    stageAll(root, uncovered)
     drift = scopeDriftNotice(root, step)
     const body = withMarker(`plumbbob step ${step}`, bodyResult.body ?? fallbackBody(root, step))
     sha = commit(root, messageArg(args) ?? subjectForStep(root, step), body)
@@ -247,11 +254,26 @@ export async function checkpoint(cwd: string, args: ReadonlyArray<string>): Prom
     ...(owes === null ? {} : { owes }),
     text: ending({
       lead: transition({ label: 'Checkpoint', fact: `Step ${step} complete`, detail: leadDetail(sha, pointer) }),
-      advisories: [drift, planNote, flipNotice, planNotice],
+      advisories: [drift, planNote, flipNotice, planNotice, uncoveredAdvisory(uncovered)],
       state: landed.state,
     }),
   })
   return 0
+}
+
+/**
+ * The one advisory for plumbbob paths git does not ignore here, which the
+ * commit went around, or empty when every path is covered. It names `doctor`,
+ * which prints the lines a tracked ignore file lacks; the file is the repo's,
+ * so nothing here writes to it.
+ */
+export function uncoveredAdvisory(uncovered: ReadonlyArray<string>): string {
+  if (uncovered.length === 0) return ''
+  return advisory({
+    fact: `git does not ignore ${uncovered.length} plumbbob path${uncovered.length === 1 ? '' : 's'}`,
+    detail: ['left out of the commit'],
+    remedy: 'plumbbob doctor names the ignore lines this repo lacks',
+  })
 }
 
 /**
@@ -321,9 +343,9 @@ function checkpointPlan(root: string, args: ReadonlyArray<string>): number {
     return 1
   }
 
-  // A repo that gitignores the sidecar (its `.gitignore`, not plumbbob's own
-  // info/exclude) makes this folder-scoped add impossible; stagePath skips it
-  // and reports false, and the plan still lands as a valid record-only commit:
+  // A repo whose own ignore rules cover the sidecar, or a session kept local,
+  // makes this folder-scoped add impossible: the record is ignored, nothing is
+  // staged, and the plan still lands as a valid record-only commit:
   // its body carries the plan, the files stay untracked, and `--allow-empty`
   // (in commit) makes the empty diff legal. History still reads baseline → plan
   // → steps.
@@ -331,7 +353,7 @@ function checkpointPlan(root: string, args: ReadonlyArray<string>): number {
   // seam reaches, so the answers ride this commit. Silent whatever comes back.
   refreshReach(root, activeBuild(root))
   const first = readStep(root) === null && !planLanded(root)
-  const staged = stagePath(root, buildFolder(root))
+  const staged = !buildFolderIgnored(root) && stagePath(root, buildFolder(root))
   const sha = commit(root, planSubject(root), withMarker('plumbbob plan', bodyResult.body ?? undefined))
   appendFileSync(checkpointsPath(root), `plan ${sha}\n`)
   // The plan the human just approved is the plan as sanctioned. Only the

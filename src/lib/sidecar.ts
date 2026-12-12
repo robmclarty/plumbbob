@@ -6,7 +6,7 @@
 // Two planes share the directory: the tracked ARTIFACT plane (settings.json and
 // each build's `builds/<slug>/` folder: intent, build-log, checkpoints, report,
 // and the `reach.json` atis answered into when it is on PATH),
-// which rides its branch into the PR, and the git-excluded CONTROL plane, which
+// which rides its branch into the PR, and the git-ignored CONTROL plane, which
 // stays per-worktree and never commits. Every control file only the CLI and the
 // hooks touch (STATE, the turn ledger, the relay record, and each build's
 // in-flight markers) lives in one folder, `.state/`, a build's markers at
@@ -25,7 +25,7 @@
 
 import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { findRepoRoot, gitPath, ignoredPaths, isIgnored } from './git.ts'
+import { findRepoRoot, gitPath, ignoredPaths, isIgnored, isTracked, trackedPaths } from './git.ts'
 
 /**
  * The sidecar folder's name, repo-relative. The one place the name is spelled;
@@ -86,6 +86,17 @@ export function controlDir(root: string): string {
 }
 
 /**
+ * Where plumbbob keeps the output of the check runs it makes itself:
+ * `.state/check/`, beside the session's other machine files and covered by
+ * the same ignore line. The built-in gate, the summary recorded for a
+ * configured command, and the proof run all write here; the `.check/` folder
+ * at the repo root belongs to the repo's own check tool.
+ */
+export function checkOutDir(root: string): string {
+  return join(controlDir(root), 'check')
+}
+
+/**
  * Where a build's in-flight markers live: `.state/builds/<slug>/` for the
  * resolved build, else `.state/` itself, which covers the `--local` layout and
  * any no-cursor, no-build repo.
@@ -128,17 +139,19 @@ const MARKER_FILES: ReadonlyArray<string> = ['STEP', 'SEAM', 'SPIKE', 'TICK', 'P
  * an old control file, or when `builds/` sits there with no `.state/` beside
  * it yet; the pass then makes `.state/`, an empty folder git never sees, so
  * the walk is not repeated. Idempotent: a second pass finds nothing to move.
+ * Returns whether the pass had anything to do, so a caller that may run git
+ * can write the ignore file that covers `.state/` in the same pass.
  */
-export function migrateLayout(root: string): void {
+export function migrateLayout(root: string): boolean {
   let top: ReadonlyArray<string>
   try {
     top = readdirSync(sidecarRoot(root))
   } catch {
-    return
+    return false
   }
   const flat = [...SESSION_FILES, ...MARKER_FILES].filter((name) => top.includes(name))
   const buildsUnmoved = top.includes('builds') && !top.includes(CONTROL_DIRNAME)
-  if (flat.length === 0 && !buildsUnmoved) return
+  if (flat.length === 0 && !buildsUnmoved) return false
   for (const name of flat) {
     moveIfAbsent(join(sidecarRoot(root), name), join(controlDir(root), name))
   }
@@ -152,6 +165,7 @@ export function migrateLayout(root: string): void {
   } catch {
     // A read-only tree: the next verb walks again, and still moves nothing.
   }
+  return true
 }
 
 /**
@@ -174,11 +188,14 @@ function moveIfAbsent(from: string, to: string): void {
  *
  * The verbs that find their root through git call this in place of
  * `findRepoRoot`, so the first verb to run after an upgrade moves the
- * session's control files before it reads one.
+ * session's control files before it reads one, and writes the ignore file
+ * that keeps the moved files out of `git status`. The old `info/exclude`
+ * lines name the old paths, so without it a repo at rest would read as dirty
+ * to `start` the moment its leftovers moved.
  */
 export function findRoot(cwd: string): string | null {
   const root = findRepoRoot(cwd)
-  if (root !== null) migrateLayout(root)
+  if (root !== null && migrateLayout(root)) writeIgnores(root)
   return root
 }
 
@@ -321,16 +338,22 @@ export function buildFolder(root: string, slug?: string | null): string {
 }
 
 /**
- * Whether git ignores the build folder here, by the repo's own `.gitignore` or
- * by a `.plumbbob/` line in info/exclude (`--local`): the probe `checkpoint
- * --plan` acts on, since an ignored folder lands its plan commit record-only.
+ * Whether git ignores the build's record here: the probe `checkpoint --plan`
+ * acts on, since an ignored record lands its plan commit record-only.
+ *
+ * A build's folder is probed as a folder. A `--local` session's record sits
+ * flat at the sidecar's top, which the sidecar's own ignore file covers file
+ * by file and cannot cover as a folder, so there the probe is the record's
+ * `intent.md`. A repo whose own ignore rules cover `.plumbbob/`, or an earlier
+ * `--local` start's blanket line in info/exclude, reads as ignored either way.
  *
  * Best-effort: a probe that throws (a fatal `git check-ignore`) reads as not
  * ignored, so a caller only warning about it stays quiet rather than crashing.
  */
 export function buildFolderIgnored(root: string, slug?: string | null): boolean {
+  const folder = buildFolder(root, slug)
   try {
-    return isIgnored(root, buildFolder(root, slug))
+    return isIgnored(root, folder === sidecarRoot(root) ? join(folder, 'intent.md') : folder)
   } catch {
     return false
   }
@@ -646,7 +669,7 @@ export function nextSpikeReportPath(root: string, slug: string | null, spikeSlug
  * thread earlier results into the next call's `context[]`: the CLI itself is
  * memoryless between runs, and the file survives context-window compaction where
  * inline stdout does not. It is in-flight control state like STEP/SEAM:
- * untracked (excludeControl), scoped to the current step, cleared when the step
+ * untracked (the ignore file covers `.state/`), scoped to the current step, cleared when the step
  * checkpoints (`clearHandoff`).
  */
 export function handoffPath(root: string, slug?: string | null): string {
@@ -704,7 +727,7 @@ export function clearHandoff(root: string, slug?: string | null): void {
  * it in its envelope's `evidence[]`.
  *
  * It is the one place under `.plumbbob/` an agent writes, and git never sees
- * it (excludeControl): the files stay in this worktree for as long as the
+ * it (the sidecar's ignore file lists it): the files stay in this worktree for as long as the
  * person keeps them, and the build log keeps each path and caption. Nothing in
  * plumbbob makes the folder or removes it; the agent makes it when it has
  * something to show.
@@ -1540,136 +1563,158 @@ function settled(root: string): string {
 }
 
 /**
- * Append `patterns` to the repo's info/exclude, each at most once.
- *
- * Idempotent: a re-`start` after finish must not double-add. `gitPath` resolves
- * to the *common* gitdir's exclude (the only one git reads) so this works from
- * a linked worktree, whose per-worktree gitdir has no `info/`. info/exclude
- * keeps the exclusion personal machinery, never something imposed on the repo's
- * own tracked ignore file.
+ * The ignore file's name inside the sidecar. The one place in `src/` it is
+ * spelled: `doctor` reads it from here to name the lines a tracked copy lacks.
  */
-function addExcludes(root: string, patterns: ReadonlyArray<string>): ReadonlyArray<string> {
-  const exclude = gitPath(root, 'info/exclude')
-  mkdirSync(dirname(exclude), { recursive: true })
-  let current = ''
+export const IGNORE_FILE = '.gitignore'
+
+/**
+ * The sidecar's own ignore file, `.plumbbob/.gitignore`: untracked, it lists
+ * itself, so it never shows in `git status` and nothing is imposed on the repo.
+ * It sits inside the worktree, so it governs that worktree alone, where a line
+ * in the shared `info/exclude` governed every checkout of the repo.
+ */
+export function ignorePath(root: string): string {
+  return join(sidecarRoot(root), IGNORE_FILE)
+}
+
+/**
+ * The lines the ignore file carries, each anchored to the sidecar. A path a
+ * person reads stays in sight on disk and out of git; the machine's folder is
+ * out of both.
+ */
+const IGNORE_LINES: ReadonlyArray<string> = [
+  // The file itself: it is never committed, so it imposes nothing on the repo.
+  `/${IGNORE_FILE}`,
+  // The machine's folder: every control file only the CLI and the hooks touch,
+  // and the output of plumbbob's own check runs.
+  `/${CONTROL_DIRNAME}/`,
+  // The personal settings overlay.
+  '/settings.local.json',
+  // A build's detail file and the evidence an agent saved for a person: in
+  // sight beside the build, never in a commit.
+  '/builds/*/detail.md',
+  '/builds/*/evidence/',
+  // The flat detail file and the flat evidence folder of a session with no
+  // build named, where both still live today.
+  '/detail.md',
+  '/evidence/',
+]
+
+/**
+ * The extra lines a `--local` session adds: its record still lives flat at the
+ * sidecar's top, beside a settings file it seeds, and none of it may ride a
+ * commit. Each line names a flat file the tracked layout never writes, so the
+ * lines stay harmless once the session is over.
+ */
+export const LOCAL_IGNORE_LINES: ReadonlyArray<string> = [
+  '/settings.json',
+  '/intent.md',
+  '/build-log.md',
+  '/checkpoints',
+  '/research.md',
+  '/plan.json',
+  '/stats.json',
+  '/report.md',
+  '/reach.json',
+  '/harness.json',
+  '/spike-*.md',
+]
+
+/**
+ * The ignore line that keeps one build's folder out of git, for a session kept
+ * local after it opened: that build stays untracked where it is, and every
+ * other build beside it stays tracked.
+ */
+export function buildDirIgnoreLine(slug: string): string {
+  return `/builds/${slug}/`
+}
+
+/** The ignore lines the file has none of yet, read from its text, in `lines` order. */
+function absentLines(text: string, lines: ReadonlyArray<string>): ReadonlyArray<string> {
+  const present = new Set(text.split('\n').map((line) => line.trim()))
+  return lines.filter((line) => !present.has(line))
+}
+
+/** The ignore file's text, or empty when it is absent or unreadable. */
+function readIgnores(root: string): string {
   try {
-    current = readFileSync(exclude, 'utf8')
+    return readFileSync(ignorePath(root), 'utf8')
   } catch {
-    current = ''
+    return ''
   }
-  const present = new Set(current.split('\n').map((line) => line.trim()))
-  const missing = patterns.filter((pattern) => !present.has(pattern))
+}
+
+/** Whether the repo tracks the sidecar's ignore file, which then is the repo's own and is never written. */
+export function ignoreFileTracked(root: string): boolean {
+  return isTracked(root, `${DIRNAME}/${IGNORE_FILE}`)
+}
+
+/**
+ * The ignore lines a tracked ignore file lacks, for `doctor` to name; none
+ * when the file is untracked, since plumbbob writes that one itself.
+ */
+export function missingIgnores(root: string): ReadonlyArray<string> {
+  return ignoreFileTracked(root) ? absentLines(readIgnores(root), IGNORE_LINES) : []
+}
+
+/**
+ * Write the sidecar's ignore file: add each line it lacks, `extra` after the
+ * standard ones, and return the lines added.
+ *
+ * It only ever appends, so a line a person added stays, and a line plumbbob
+ * wrote once is never taken back. A repo that tracks the file owns it, and it
+ * is left untouched: that case returns nothing, and the paths it leaves
+ * uncovered are staged around (`unignoredControl`). Nothing is written to
+ * `info/exclude`.
+ */
+export function writeIgnores(root: string, extra: ReadonlyArray<string> = []): ReadonlyArray<string> {
+  if (ignoreFileTracked(root)) return []
+  const current = readIgnores(root)
+  const missing = absentLines(current, [...IGNORE_LINES, ...extra])
   if (missing.length === 0) return missing
+  const head = current.length === 0 ? "# plumbbob's own: this file ignores itself and never rides a commit.\n" : ''
   const prefix = current.length > 0 && !current.endsWith('\n') ? '\n' : ''
-  appendFileSync(exclude, `${prefix}${missing.join('\n')}\n`)
+  mkdirSync(sidecarRoot(root), { recursive: true })
+  appendFileSync(ignorePath(root), `${head}${prefix}${missing.join('\n')}\n`)
   return missing
 }
 
 /**
- * The control-plane patterns git must never track: one per per-worktree file
- * plumbbob writes, in the order `excludeControl` appends them.
+ * The plumbbob paths git does not ignore here, repo-relative, in the ignore
+ * file's order: none when plumbbob's own ignore file stands.
  *
- * `doctor` probes each one to say whether a repo is ready, so a control file
- * added here is one the writer and the reader both learn at once.
- */
-const CONTROL_EXCLUDES: ReadonlyArray<string> = [
-  // The machine's folder: every control file only the CLI and the hooks touch.
-  // The flat names below it are the layout before it, kept so a file an older
-  // plumbbob writes there still never rides a commit.
-  `${DIRNAME}/${CONTROL_DIRNAME}/`,
-  `${DIRNAME}/STATE`,
-  `${DIRNAME}/settings.local.json`,
-  // The turn ledger and its one-turn grant: per-worktree control the model
-  // never writes, and never commits.
-  `${DIRNAME}/TURN`,
-  `${DIRNAME}/GRANT`,
-  // The range a typed run is landing, written beside the grant.
-  `${DIRNAME}/RUN`,
-  // The id of the last prompt the turn hook saw, which tells a notice folded
-  // into the running turn from one that starts its own.
-  `${DIRNAME}/PROMPT`,
-  // What the person typed after a build or a run this turn, for `status --typed`.
-  `${DIRNAME}/INVOKED`,
-  // The in-flight step's detail file: flat per-session control the model
-  // overwrites before every pause. checkpoint records it in the build-log's
-  // Log and then clears it, so its archive is the tracked ledger, never this
-  // path; excluding it keeps stageAll from ever sweeping it into a step commit.
-  `${DIRNAME}/detail.md`,
-  // The ending the CLI printed last, for the Stop check: per-worktree
-  // control, rewritten by every ending, and never a step commit's to carry.
-  `${DIRNAME}/RELAY`,
-  `${DIRNAME}/builds/*/STEP`,
-  `${DIRNAME}/builds/*/SEAM`,
-  `${DIRNAME}/builds/*/SPIKE`,
-  // The entry stamp is in-flight control like STEP/SEAM: checkpoint's
-  // stageAll must never sweep it into a step commit.
-  `${DIRNAME}/builds/*/TICK`,
-  // The pause stamp is in-flight control too: which card has shown, so a
-  // later handoff prints its one line. It must never ride a step commit.
-  `${DIRNAME}/builds/*/PAUSE`,
-  // The stop stamp likewise: the range whose card has shown, and the turn it
-  // printed in, for the reminder and the record's latch.
-  `${DIRNAME}/builds/*/STOP`,
-  // The plan mark is a whole copy of intent.md, kept to tell an edit from the
-  // plan as it was approved. Tracked, it would ride every step commit twice.
-  `${DIRNAME}/builds/*/MARK`,
-  // The run's plan base is a second copy of intent.md, as it stood when a
-  // grant allowing plan edits was typed.
-  `${DIRNAME}/builds/*/BASE`,
-  // The agent-run handoff ledger is step-scoped in-flight state, not a
-  // tracked artifact: it must never ride a step commit into the PR.
-  `${DIRNAME}/builds/*/handoff.json`,
-  // What an agent saved for the person to look at. Screenshots would ride
-  // every PR and swell the repo, so they stay in the worktree and the build
-  // log keeps their paths and captions. The flat form covers a session with no
-  // build named.
-  `${DIRNAME}/builds/*/evidence/`,
-  `${DIRNAME}/evidence/`,
-  // The checkride gate writes raw tool output to `.check/`; checkpoint's
-  // stageAll must never sweep it into a step commit.
-  '.check/',
-]
-
-/**
- * Git-exclude the control plane while the artifact plane stays tracked, and
- * return the patterns this call added (none when info/exclude already had them
- * all).
- *
- * With `builds/<slug>/` tracked, only the per-worktree control files are
- * excluded: the session sentinel STATE (whose content is the active-build
- * cursor), the personal settings overlay, the turn ledger, and the in-flight
- * markers inside every build. Everything else under `.plumbbob/` (settings.json,
- * and each build's intent/build-log/checkpoints/report) rides the branch into
- * the PR.
- */
-export function excludeControl(root: string): ReadonlyArray<string> {
-  return addExcludes(root, CONTROL_EXCLUDES)
-}
-
-/**
- * The control-plane patterns git does not ignore yet, in `CONTROL_EXCLUDES`
- * order.
- *
- * Read from git itself rather than from info/exclude, so a repo that ignores
- * the control files its own way (a `.gitignore` line, a global excludes file)
- * reads as covered. A build-scoped pattern is probed through a placeholder
- * build folder, and a directory pattern through a file inside it, since the
- * paths need not exist for git to answer.
+ * Read from git itself, so a repo that covers the paths its own way (its root
+ * ignore file, a global excludes file) reads as covered, and a path the repo
+ * brings back with a negated pattern reads as uncovered. So does a line with
+ * a file git already tracks under it, since no ignore rule reaches a tracked
+ * file and `git add -A` would stage its changes.
+ * A build-scoped line is probed through a placeholder build folder, and a
+ * folder line through a file inside it, since the paths need not exist for
+ * git to answer. The ignore file's own line is left out: a tracked copy is the
+ * repo's to keep. `checkpoint` and `finish` stage around what this returns,
+ * and `setup` and `doctor` name it.
  */
 export function unignoredControl(root: string): ReadonlyArray<string> {
+  const paths = IGNORE_LINES.filter((line) => line !== `/${IGNORE_FILE}`).map((line) => `${DIRNAME}${line}`)
   const probe = (pattern: string): string => pattern.replace('/*/', '/example/').replace(/\/$/, '/example')
-  const ignored = ignoredPaths(root, CONTROL_EXCLUDES.map(probe))
-  return CONTROL_EXCLUDES.filter((pattern) => !ignored.has(probe(pattern)))
+  const ignored = ignoredPaths(root, paths.map(probe))
+  const tracked = trackedPaths(root, paths)
+  return paths.filter((pattern) => !ignored.has(probe(pattern)) || tracked.some((path) => coveredBy(pattern, path)))
 }
 
 /**
- * `start --local`: opt out of the tracked layout into a fully untracked sidecar:
- * some team repos won't accept tool folders in-tree.
- *
- * Excludes the whole `.plumbbob/` directory.
+ * Whether the repo-relative `path` falls under an ignore `pattern` written the
+ * way the ignore file writes them: a folder line covers everything inside it,
+ * and a `*` stands for one path segment.
  */
-export function excludeSidecar(root: string): void {
-  addExcludes(root, [`${DIRNAME}/`, '.check/'])
+function coveredBy(pattern: string, path: string): boolean {
+  const body = pattern
+    .replace(/\/$/, '')
+    .split('*')
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/]+')
+  return new RegExp(pattern.endsWith('/') ? `^${body}/` : `^${body}$`).test(path)
 }
 
 /**
@@ -1689,28 +1734,10 @@ function hasExclude(root: string, pattern: string): boolean {
 }
 
 /**
- * Re-apply the control-plane excludes on the way into a `git add -A`.
- *
- * `start` writes them once, but a plumbbob upgraded mid-build can add a control
- * file the running session's exclude never learned (TICK, GRANT and
- * handoff.json all arrived that way) and checkpoint/finish stage with `-A`,
- * which would sweep the unexcluded file into the commit and ride it into the PR.
- * Idempotent, so the common path is one read and no write.
- *
- * A fully untracked sidecar is already covered by its blanket `.plumbbob/` line;
- * layering the narrow patterns underneath would only add noise, so skip it. That
- * check reads info/exclude rather than the cursor because a null cursor means
- * "`--local` OR no build named", and calling excludeSidecar on the tracked
- * layout would untrack the whole artifact plane.
- */
-export function refreshExcludes(root: string): void {
-  if (sidecarExcluded(root)) return
-  excludeControl(root)
-}
-
-/**
  * Whether this clone keeps the whole sidecar untracked: info/exclude carries
- * the blanket `.plumbbob/` line a `start --local` writes.
+ * the blanket `.plumbbob/` line an earlier plumbbob's `start --local` wrote.
+ * Nothing writes that line now; it is read so a session that predates the
+ * ignore file is still told apart.
  */
 export function sidecarExcluded(root: string): boolean {
   return hasExclude(root, `${DIRNAME}/`)

@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import type { DoctorCheck, RunOptions, RunResult, Summary, SummaryCheck } from 'checkride'
-import { detectGate, gateDetectsTools, readProofRun, runCheck, runProof } from '../check.ts'
+import { detectGate, gateDetectsTools, readCheckSummary, readProofRun, runCheck, runProof } from '../check.ts'
 import type { CheckFlags, ProofRun } from '../check.ts'
-import { buildDir, sidecarRoot, writeControl, statePath } from '../sidecar.ts'
+import { buildDir, checkOutDir, sidecarRoot, writeControl, statePath } from '../sidecar.ts'
 import { freshPlan, planJsonPath } from '../planfile.ts'
 import { settingsPath, localSettingsPath } from '../settings.ts'
 import { cleanupTempRepos, makeTempDir } from '../../../test/helpers/temp-repo.ts'
@@ -54,13 +54,13 @@ describe('runCheck (spawn override) — D24 (configurable-check)', () => {
     expect(await runCheck(dir)).toBe(3)
   })
 
-  it('leaves a one-check summary and the captured output under .check/, so the pause can measure an override gate', async () => {
+  it('leaves a one-check summary and the captured output in plumbbob\'s own folder, so the pause can measure an override gate', async () => {
     const dir = makeTempDir()
     writeSettings(dir, 'echo hello from the gate && exit 3')
     const { code, stdout } = await captureIoAsync(() => runCheck(dir))
     expect(code).toBe(3)
     expect(stdout).toContain('hello from the gate') // still streamed to the terminal
-    const summary = JSON.parse(readFileSync(join(dir, '.check', 'summary.json'), 'utf8')) as Summary
+    const summary = JSON.parse(readFileSync(join(checkOutDir(dir), 'summary.json'), 'utf8')) as Summary
     expect(summary.ok).toBe(false)
     expect(summary.checks_run).toBe(1)
     expect(summary.checks).toHaveLength(1)
@@ -71,14 +71,14 @@ describe('runCheck (spawn override) — D24 (configurable-check)', () => {
       exit_code: 3,
       output_file: 'check.stdout.txt',
     })
-    expect(readFileSync(join(dir, '.check', 'check.stdout.txt'), 'utf8')).toContain('hello from the gate')
+    expect(readFileSync(join(checkOutDir(dir), 'check.stdout.txt'), 'utf8')).toContain('hello from the gate')
   })
 
   it('records a green override as one check run, so the readout reads green: 1 of 1 checks', async () => {
     const dir = makeTempDir()
     writeSettings(dir, 'true')
     expect(await runCheck(dir)).toBe(0)
-    const summary = JSON.parse(readFileSync(join(dir, '.check', 'summary.json'), 'utf8')) as Summary
+    const summary = JSON.parse(readFileSync(join(checkOutDir(dir), 'summary.json'), 'utf8')) as Summary
     expect(summary.ok).toBe(true)
     expect(summary.checks_run).toBe(1)
     expect(summary.checks[0]).toMatchObject({ name: 'true', ok: true, exit_code: 0 })
@@ -89,7 +89,7 @@ describe('runCheck (spawn override) — D24 (configurable-check)', () => {
     const long = 'true # a configured check command far longer than the forty-column name budget'
     writeSettings(dir, long)
     expect(await runCheck(dir)).toBe(0)
-    const summary = JSON.parse(readFileSync(join(dir, '.check', 'summary.json'), 'utf8')) as Summary
+    const summary = JSON.parse(readFileSync(join(checkOutDir(dir), 'summary.json'), 'utf8')) as Summary
     expect(summary.checks[0]?.name).toBe(`${long.slice(0, 39)}…`)
     expect(summary.checks[0]?.description).toContain(long)
   })
@@ -169,7 +169,7 @@ function exportBuild(root: string, slug: string): void {
 }
 
 function readSummary(root: string): Summary {
-  return JSON.parse(readFileSync(join(root, '.check', 'summary.json'), 'utf8')) as Summary
+  return JSON.parse(readFileSync(join(checkOutDir(root), 'summary.json'), 'utf8')) as Summary
 }
 
 describe('runCheck (plan.json drift) — D14 (cli-keeps-current), C4 (single-stream-unchanged)', () => {
@@ -207,7 +207,7 @@ describe('runCheck (plan.json drift) — D14 (cli-keeps-current), C4 (single-str
     const summary = readSummary(dir)
     expect(summary.ok).toBe(false)
     expect(summary.checks.map((c) => [c.name, c.ok, c.output_file])).toEqual([['plan', false, 'plan.txt']])
-    expect(readFileSync(join(dir, '.check', 'plan.txt'), 'utf8')).toBe(stderr)
+    expect(readFileSync(join(checkOutDir(dir), 'plan.txt'), 'utf8')).toBe(stderr)
   })
 
   it('fails a plan that no longer passes its checks with the findings, then the export that brings it current', async () => {
@@ -248,6 +248,15 @@ describe('runCheck — D32 (checkride-gate)', () => {
     expect(stderr).not.toContain('failing slots')
   })
 
+  it('writes the built-in gate\'s output into plumbbob\'s own folder, leaving no .check/ for the repo to ignore', async () => {
+    const dir = makeTempDir()
+    writeCheckrideStub(dir, 0)
+    expect((await captureIoAsync(() => runCheck(dir))).code).toBe(0)
+    expect(existsSync(join(checkOutDir(dir), 'summary.json'))).toBe(true)
+    expect(existsSync(join(dir, '.check'))).toBe(false)
+    expect(readCheckSummary(dir)?.dir).toBe('.plumbbob/.state/check')
+  })
+
   it('returns 1 and names the failing slot with its raw-output pointer', async () => {
     const dir = makeTempDir()
     writeCheckrideStub(dir, 1)
@@ -255,7 +264,7 @@ describe('runCheck — D32 (checkride-gate)', () => {
     expect(code).toBe(1)
     expect(stderr).toContain('failing slots')
     expect(stderr).toContain('stub')
-    expect(stderr).toContain('.check/summary.json')
+    expect(stderr).toContain('.plumbbob/.state/check/summary.json')
   })
 
   it('returns 2 when the harness itself breaks (malformed config)', async () => {
@@ -349,7 +358,7 @@ describe('runCheck (checkride seam, mocked runChecks)', () => {
     const { runCheck: run, calls } = await loadWithRunChecksReturning(greenResult())
     expect(await run(dir)).toBe(0)
     expect(calls).toEqual([
-      { cwd: dir, bail: false, changed: false, all: false, only: null, skip: null, include: null, strict: true },
+      { cwd: dir, out: checkOutDir(dir), bail: false, changed: false, all: false, only: null, skip: null, include: null, strict: true },
     ])
   })
 
@@ -366,7 +375,7 @@ describe('runCheck (checkride seam, mocked runChecks)', () => {
     }
     expect(await run(dir, flags)).toBe(0)
     expect(calls).toEqual([
-      { cwd: dir, bail: true, changed: true, all: true, only: ['types'], skip: ['lint'], include: ['docs'], strict: true },
+      { cwd: dir, out: checkOutDir(dir), bail: true, changed: true, all: true, only: ['types'], skip: ['lint'], include: ['docs'], strict: true },
     ])
   })
 
@@ -395,9 +404,9 @@ describe('runCheck (checkride seam, mocked runChecks)', () => {
     expect(code).toBe(1)
     expect(stderr).toContain(
       'plumbbob: failing slots:\n' +
-        '  ✘ types (tsc) — raw output: .check/types.tsc.json\n' +
-        '  ✘ stub — raw output: .check/stub.stdout.txt\n' +
-        '  Full report: .check/summary.json\n',
+        '  ✘ types (tsc) — raw output: .plumbbob/.state/check/types.tsc.json\n' +
+        '  ✘ stub — raw output: .plumbbob/.state/check/stub.stdout.txt\n' +
+        '  Full report: .plumbbob/.state/check/summary.json\n',
     )
     expect(stderr).not.toContain('✘ lint')
     expect(stderr).not.toContain('✘ docs')
@@ -469,7 +478,7 @@ describe('runProof (a step\'s proof command)', () => {
     const dir = makeTempDir()
     const { result } = await proved(dir, 3, 'true')
     expect(result).toMatchObject({ step: 3, command: 'true', exitCode: 0 })
-    const record = JSON.parse(readFileSync(join(dir, '.check', 'proof.json'), 'utf8')) as Record<string, unknown>
+    const record = JSON.parse(readFileSync(join(checkOutDir(dir), 'proof.json'), 'utf8')) as Record<string, unknown>
     expect(record).toMatchObject({ schema_version: 1, step: 3, command: 'true', exit_code: 0, output_file: 'proof.txt' })
     expect(typeof record.duration_ms).toBe('number')
     expect(readProofRun(dir)).toEqual(result)
@@ -480,8 +489,8 @@ describe('runProof (a step\'s proof command)', () => {
     const { result, stdout } = await proved(dir, 1, 'echo nope; exit 3')
     expect(result.exitCode).toBe(3)
     expect(stdout).toContain('nope') // streamed as it ran
-    expect(readFileSync(join(dir, '.check', 'proof.txt'), 'utf8')).toBe('nope\n')
-    expect(existsSync(join(dir, '.check', 'summary.json'))).toBe(false)
+    expect(readFileSync(join(checkOutDir(dir), 'proof.txt'), 'utf8')).toBe('nope\n')
+    expect(existsSync(join(checkOutDir(dir), 'summary.json'))).toBe(false)
   })
 
   it('runs through the shell at the repo root', async () => {
@@ -493,10 +502,37 @@ describe('runProof (a step\'s proof command)', () => {
   it('readProofRun is null for a missing or malformed record', () => {
     const dir = makeTempDir()
     expect(readProofRun(dir)).toBeNull()
-    mkdirSync(join(dir, '.check'), { recursive: true })
-    writeFileSync(join(dir, '.check', 'proof.json'), '{ "step": "one" }')
+    mkdirSync(checkOutDir(dir), { recursive: true })
+    writeFileSync(join(checkOutDir(dir), 'proof.json'), '{ "step": "one" }')
     expect(readProofRun(dir)).toBeNull()
-    writeFileSync(join(dir, '.check', 'proof.json'), 'not json')
+    writeFileSync(join(checkOutDir(dir), 'proof.json'), 'not json')
     expect(readProofRun(dir)).toBeNull()
+  })
+})
+
+describe('readCheckSummary (where the last gate run left its summary)', () => {
+  /** Write a summary stamped `timestamp` into `folder`, repo-relative. */
+  function summaryIn(dir: string, folder: string, timestamp: string, name: string): void {
+    mkdirSync(join(dir, folder), { recursive: true })
+    writeFileSync(join(dir, folder, 'summary.json'), JSON.stringify({ ok: true, timestamp, checks: [{ name, ok: true }] }))
+  }
+
+  it('is null when neither folder holds one', () => {
+    expect(readCheckSummary(makeTempDir())).toBeNull()
+  })
+
+  it('reads a summary the repo\'s own checkride left in .check/, tagged with that folder', () => {
+    const dir = makeTempDir()
+    summaryIn(dir, '.check', '2026-12-12T10:00:00Z', 'repo')
+    expect(readCheckSummary(dir)).toMatchObject({ dir: '.check', checks: [{ name: 'repo' }] })
+  })
+
+  it('takes the newer of the two folders, plumbbob\'s own on a tie', () => {
+    const dir = makeTempDir()
+    summaryIn(dir, '.plumbbob/.state/check', '2026-12-12T10:00:00Z', 'own')
+    summaryIn(dir, '.check', '2026-12-12T11:00:00Z', 'repo')
+    expect(readCheckSummary(dir)?.checks[0]?.name).toBe('repo')
+    summaryIn(dir, '.check', '2026-12-12T10:00:00Z', 'repo')
+    expect(readCheckSummary(dir)?.checks[0]?.name).toBe('own')
   })
 })

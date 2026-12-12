@@ -4,7 +4,7 @@
 // clean baseline is the contract; `--allow-dirty` overrides), an existing
 // session, or a non-git directory.
 
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { detectGate } from '../lib/check.ts'
 import { readTemplate, stampTemplate } from '../lib/templates.ts'
@@ -20,10 +20,12 @@ import {
   buildLogPath,
   beginSession,
   hasSession,
-  excludeControl,
-  excludeSidecar,
+  writeIgnores,
+  LOCAL_IGNORE_LINES,
+  buildDirIgnoreLine,
   buildFolderIgnored,
   planCommitted,
+  activeBuild,
   setGrant,
   seedTurn,
   stampTick,
@@ -104,6 +106,11 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
     )
     return 1
   }
+  // The sidecar's ignore file comes first when the folder is already here, so
+  // control files an earlier session left at rest (moved into `.state/` by
+  // findRoot) read as ignored rather than as a dirty tree. The file ignores
+  // itself, so it dirties nothing either.
+  if (existsSync(sidecarRoot(root))) writeIgnores(root)
   // The settings scaffold `setup` leaves untracked is the same file start
   // would write next, so it does not dirty the baseline; the first step
   // commit sweeps it in as it would have anyway.
@@ -159,18 +166,21 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
   // (see scaffoldSettings).
   scaffoldSettings(root)
 
-  // `--local` keeps a fully untracked flat layout (the whole `.plumbbob/`
-  // git-excluded); the default plants a tracked `builds/<slug>/` folder (the
-  // build's record [intent, build-log, checkpoints] rides its branch into the
-  // PR) and git-excludes only the per-worktree control files. The slug is
-  // date-prefixed when derived (see datedSlug) and validated unique above;
-  // the CLI refuses a collision, never auto-suffixes.
+  // `--local` keeps a fully untracked flat layout (the record at the
+  // sidecar's top, each flat file listed in the sidecar's ignore file); the
+  // default plants a tracked `builds/<slug>/` folder (the build's record
+  // [intent, build-log, checkpoints] rides its branch into the PR) and the
+  // ignore file covers only the machine's folder and a person's own files.
+  // Either way the lines go in the worktree's own file, never in the shared
+  // info/exclude, so no other checkout is touched. The slug is date-prefixed
+  // when derived (see datedSlug) and validated unique above; the CLI refuses
+  // a collision, never auto-suffixes.
   let intentLocation: string
   if (local) {
     writeFileSync(checkpointsPath(root), `baseline ${sha}\n`)
     writeFileSync(intentPath(root), stampBuild(readTemplate('intent.md'), title))
     writeFileSync(buildLogPath(root), stampBuild(readTemplate('build-log.md'), title))
-    excludeSidecar(root)
+    writeIgnores(root, LOCAL_IGNORE_LINES)
     intentLocation = '.plumbbob/intent.md'
   } else {
     const dir = buildDir(root, slug)
@@ -178,7 +188,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
     writeFileSync(join(dir, 'checkpoints'), `baseline ${sha}\n`)
     writeFileSync(join(dir, 'intent.md'), stampBuild(readTemplate('intent.md'), title))
     writeFileSync(join(dir, 'build-log.md'), stampBuild(readTemplate('build-log.md'), title))
-    excludeControl(root)
+    writeIgnores(root)
     intentLocation = `.plumbbob/builds/${slug}/intent.md`
   }
 
@@ -201,7 +211,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
 
 
   // The tracked layout plants `builds/<slug>/` to ride the branch into the PR,
-  // but a repo whose own `.gitignore` excludes `.plumbbob/` overrides that, and
+  // but a repo whose own ignore file covers `.plumbbob/` overrides that, and
   // an explicit `git add` of an ignored folder is a hard error. Detect it here,
   // once, so the record-only mode (plan/finish commits land empty; their bodies
   // carry the record, the files stay untracked) is a known mode from the start
@@ -276,12 +286,12 @@ function datedSlug(title: string): string {
  * is open and its plan not yet committed, the way out the plan card offers
  * (D117 (publish-on-the-card)).
  *
- * It writes the blanket `.plumbbob/` line to this clone's info/exclude, the
- * line a `--local` start writes, so the plan and finish commits land
- * record-only and nothing under `.plumbbob/` rides the branch. The folder
- * keeps its place and its slug; only git's view of it changes. Refuses once the
- * plan has landed, since the folder is in a commit by then and an exclude
- * cannot take it back.
+ * It adds the build's folder to the sidecar's ignore file, so the plan and
+ * finish commits land record-only and the folder never rides the branch,
+ * while every other build beside it stays tracked and no other checkout is
+ * touched. The folder keeps its place and its slug; only git's view of it
+ * changes. Refuses once the plan has landed, since the folder is in a commit
+ * by then and an ignore line cannot take it back.
  */
 function keepLocal(root: string): number {
   if (planCommitted(root)) {
@@ -294,7 +304,8 @@ function keepLocal(root: string): number {
     )
     return 1
   }
-  excludeSidecar(root)
+  const slug = activeBuild(root)
+  writeIgnores(root, slug === null ? LOCAL_IGNORE_LINES : [buildDirIgnoreLine(slug)])
   printEnding(root, {
     tier: 'driver',
     render: 'start',
@@ -302,7 +313,7 @@ function keepLocal(root: string): number {
       lead: transition({
         label: 'Session',
         fact: 'kept local',
-        detail: ['.plumbbob/ excluded in this clone', 'the plan and finish commits land record-only'],
+        detail: ['the build folder is ignored in this worktree', 'the plan and finish commits land record-only'],
         remedy: 'plumbbob handoff --plan to show the plan card again',
       }),
     }),
