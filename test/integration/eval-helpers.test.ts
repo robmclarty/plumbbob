@@ -1325,6 +1325,28 @@ describe('turn-anatomy readers (the shape every ending is measured against)', ()
     expect(transitionLabel(a)).toBe('Checkpoint')
   })
 
+  it('files the moved-root state line and the both-layouts advisory inside the ending, never as strays — D12 (state-line-when-moved), D17 (two-layouts-reported)', () => {
+    const boundary = [
+      '**Checkpoint**: Step 3 complete (f2b83e17c)',
+      '',
+      'state: ../task-state',
+      '⚠ control files in both layouts: .plumbbob/STATE beside their copies in .plumbbob/.state/, which this plumbbob reads; an older plumbbob wrote the others',
+      '',
+      '| **Verdict** | ● Clean |',
+      '| --- | --- |',
+      '| Next Up | **Step 4** - Fourth (details: [intent.md:9](../task-state/local/intent.md#L9)) |',
+      '',
+    ].join('\n')
+    const a = readAnatomy(boundary)
+    expect(a.strays).toEqual([])
+    expect(a.advisories).toHaveLength(1)
+    expect(endingRenders(a, 'boundary')).toBe(true)
+    // After the relay it still belongs to the part above it.
+    expect(readAnatomy(`${boundary}\nstate: /tmp/state`).endsOn).toBe('Next Up')
+    // Only the line itself: prose that opens on the word is still a stray.
+    expect(readAnatomy(`${boundary}\nstate:missing a space`).strays).toEqual(['state:missing a space'])
+  })
+
   it('folds the probes a contract reads a turn through, every one informational', () => {
     const { stdout } = runCli(pausedFixture(), ['handoff'])
     const checks = anatomyChecks(stdout, 'decision')

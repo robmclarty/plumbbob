@@ -10,10 +10,12 @@
 // `grain` setting other than the default adds one line beneath the dashboard,
 // and an `orchestration` setting of `host` another, both beneath either
 // sentinel too, since the plan skill reads this output before it opens a
-// session.
+// session. Under a moved state root a `state:` line names where the state
+// lives, and control files left in both layouts get one advisory line, both
+// beneath the dashboard and beneath either sentinel.
 
 import { readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { gateReading } from '../lib/check.ts'
 import { PLAN_COMMIT_MARKER, commitsSince } from '../lib/git.ts'
 import {
@@ -32,6 +34,8 @@ import {
   buildFolder,
   buildLogPath,
   checkpointsPath,
+  controlDir,
+  controlInBothLayouts,
   hasSession,
   inSpike,
   intentPath,
@@ -40,6 +44,9 @@ import {
   readPause,
   resolveBuild,
   localSession,
+  shownPath,
+  sidecarRoot,
+  stateMoved,
   stepPath,
   type TypedSkill,
 } from '../lib/sidecar.ts'
@@ -159,7 +166,7 @@ export function statusOutput(cwd: string, args: ReadonlyArray<string> = []): str
     // The sentinel stays the first line, exact; the grain and the orchestration
     // ride beneath it, read from the settings a repo keeps between sessions. `--questions`
     // asked for the questions alone, so its sentinel stays bare.
-    const grain = json || questions || root === null ? [] : planSection(root)
+    const grain = json || questions || root === null ? [] : [...stateSection(root), ...planSection(root)]
     return json ? stateJson('no-session', [PLAN_MOVE], [], []) : `${['NO ACTIVE SESSION', ...grain].join('\n')}\n`
   }
   // A session with builds but no resolvable cursor (finish cleared it, or the repo
@@ -173,7 +180,7 @@ export function statusOutput(cwd: string, args: ReadonlyArray<string> = []): str
       return stateJson('no-build', [...builds.map(useMove), { ...PLAN_MOVE, primary: false }], [], [])
     }
     if (builds.length > 0) {
-      const listed = ['NO ACTIVE BUILD — pick one with `plumbbob use <slug>`:', ...builds.map((b) => `  ${b}`), ...(questions ? [] : planSection(root))]
+      const listed = ['NO ACTIVE BUILD — pick one with `plumbbob use <slug>`:', ...builds.map((b) => `  ${b}`), ...(questions ? [] : [...stateSection(root), ...planSection(root)])]
       return `${listed.join('\n')}\n`
     }
   }
@@ -181,7 +188,7 @@ export function statusOutput(cwd: string, args: ReadonlyArray<string> = []): str
     // The open questions alone, as the plan card tables them: the view a skill
     // relays when the human asks what is still open (D118 (questions-table)),
     // with the deferred ones in their own table (D120 (deferred-questions)).
-    const part = questionsPart(parseOpenQuestionRows(readOr(intentPath(root, slug))), relative(root, intentPath(root, slug)))
+    const part = questionsPart(parseOpenQuestionRows(readOr(intentPath(root, slug))), shownPath(root, intentPath(root, slug)))
     return part === null ? notice({ fact: 'no open questions in this plan' }) : blocks([part])
   }
   const inFlightRaw = readOr(stepPath(root, slug)).trim()
@@ -230,7 +237,7 @@ export function statusOutput(cwd: string, args: ReadonlyArray<string> = []): str
     run === null
       ? formatOrientation(orient(input))
       : withPlanEdits(withWaiting(formatRunDashboard(input, resolveRunArgs(run, input), grantText(readGrant(root))), card), root, slug)
-  const lines = [dashboard, ...planSection(root), ...harnessSection(root, slug)]
+  const lines = [dashboard, ...stateSection(root), ...planSection(root), ...harnessSection(root, slug)]
   return `${lines.join('\n')}\n`
 }
 
@@ -332,6 +339,48 @@ function withPlanEdits(dashboard: string, root: string, slug: string | null): st
     .split('\n')
     .map((l) => (l.startsWith('     grant: ') ? `${l} · plan edits allowed` : l))
     .join('\n')
+}
+
+/**
+ * Where the state lives, as its own block beneath whatever status printed
+ * above it: a blank line, then the lines `stateLines` gives. Nothing when the
+ * root is the default and one layout is live, so a repo that sets no state
+ * dir prints the bytes it printed before.
+ */
+function stateSection(root: string): string[] {
+  const lines = stateLines(root)
+  return lines.length === 0 ? [] : ['', ...lines]
+}
+
+/**
+ * The lines that say where the state is, each only when it says something the
+ * tree does not: `state: <dir>` under a moved root, the directory named as the
+ * variable gave it, and one advisory when control files sit in both layouts,
+ * naming the layout this CLI reads and the plugin version to check. Nothing
+ * is merged or moved. Shared with the turn hook, which opens its context on
+ * the same lines; filesystem reads only, so the hook stays git-free.
+ */
+export function stateLines(root: string): string[] {
+  const lines = stateMoved() ? [`state: ${shownPath(root, sidecarRoot(root))}`] : []
+  const both = controlInBothLayouts(root)
+  if (both.length > 0) {
+    const reads = `${shownPath(root, controlDir(root))}/`
+    lines.push(
+      `⚠ control files in both layouts: ${named(both)} beside their copies in ${reads}, which this plumbbob reads; ` +
+        'an older plumbbob wrote the others, likely on another host: check the plumbbob plugin version there. Nothing merges them.',
+    )
+  }
+  return lines
+}
+
+/**
+ * A list of paths for one line: all of them up to three, else the first two
+ * and a count of the rest, the way `doctor` names them.
+ */
+function named(items: ReadonlyArray<string>): string {
+  if (items.length <= 3) return items.join(', ')
+  const rest = items.length - 2
+  return `${items.slice(0, 2).join(', ')}, and ${rest} other${rest === 1 ? '' : 's'}`
 }
 
 /**

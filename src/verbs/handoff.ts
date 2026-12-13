@@ -46,7 +46,7 @@
 
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join, relative } from 'node:path'
+import { basename, join } from 'node:path'
 import {
   type NumstatEntry,
   PLAN_COMMIT_MARKER,
@@ -89,6 +89,7 @@ import {
   readTurn,
   resolveBuild,
   seamPath,
+  shownPath,
   stepPath,
   tickPath,
   writePause,
@@ -220,9 +221,10 @@ export function handoff(cwd: string, args: ReadonlyArray<string> = []): number {
   const inFlight = readMarker(stepPath(root, slug))
   const rawDetail = readOr(detailPath(root, slug))
   // Where a pointer sends the reader to read the step itself: the intent file
-  // as the human would type it, relative to the repo root.
-  const where = relative(root, intentPath(root, slug))
-  const detailWhere = relative(root, detailPath(root, slug))
+  // as the human would type it, relative to the repo root, or under a moved
+  // state root the state dir as it was given joined to the file.
+  const where = shownPath(root, intentPath(root, slug))
+  const detailWhere = shownPath(root, detailPath(root, slug))
 
   if (rest.includes('--plan')) {
     // The plan pause judges the plan, so nothing is measured and no Verdict
@@ -434,7 +436,7 @@ export function boundaryEnding(root: string, slug: string | null, step: number |
   const intent = readOr(intentPath(root, slug))
   const steps = parseOrderedSteps(intent)
   const nextUp = steps.find((s) => !s.done && s.n !== step)
-  const where = relative(root, intentPath(root, slug))
+  const where = shownPath(root, intentPath(root, slug))
   const landed = landedRange(intent, steps, step)
   return {
     state: stateRows({
@@ -544,7 +546,7 @@ function stopCard(root: string, slug: string | null, named: string | null, full:
       notice({
         fact: 'no stop card to render',
         detail: [`the detail file is not range ${range.item}'s`],
-        remedy: `write range ${range.item}'s detail in ${relative(root, detailPath(root, slug))}, then plumbbob handoff --stop`,
+        remedy: `write range ${range.item}'s detail in ${shownPath(root, detailPath(root, slug))}, then plumbbob handoff --stop`,
       }),
     )
     return 1
@@ -561,7 +563,7 @@ function stopCard(root: string, slug: string | null, named: string | null, full:
     ])
   }
   writeStop(root, slug, { range: range.item, turn })
-  const where = relative(root, intentPath(root, slug))
+  const where = shownPath(root, intentPath(root, slug))
   const review = stopReview(root, slug, intent, range, detail)
   const parks = parkList(readOr(buildLogPath(root, slug)))
   const proposals = harvestProposals(detail)
@@ -594,7 +596,7 @@ function stopCard(root: string, slug: string | null, named: string | null, full:
   // short card from the PAUSE stamp the landing left, and a card shown whole
   // on request comes back whole (D119 (short-stop-after-a-halt)).
   const command = reprintCommand(full ? '--stop --full' : '--stop', undefined, named)
-  const detailWhere = relative(root, detailPath(root, slug))
+  const detailWhere = shownPath(root, detailPath(root, slug))
   // The short card keeps the link, one line that repeats nothing, and leaves
   // the recommendation the pause card just gave.
   const foot = short ? [...parts, `[more details](${detailWhere})`] : cardFoot(parts, detail, detailWhere)
@@ -886,7 +888,7 @@ export function tableCard(root: string, slug: string | null, which: TableCardKin
     parts = [
       `${title === null ? 'The plan' : `**${title}**`}: ${steps.length} step${steps.length === 1 ? '' : 's'}, in build order`,
       steps.map((s) => `- ${s.done ? '✓ ' : ''}${stepPhrase(s.n, steps)}`).join('\n'),
-      questionsPart(parseOpenQuestionRows(intent), relative(root, intentPath(root, slug))),
+      questionsPart(parseOpenQuestionRows(intent), shownPath(root, intentPath(root, slug))),
     ]
   }
   const text = blocks(parts).trimEnd()
@@ -940,7 +942,7 @@ const LEAN_TABLE_HEAD = '| Park | Why it matters | Lean |'
 
 /** A card's link to a park: its line in the build log, from the session root. */
 function parkLine(root: string, slug: string | null): (park: Park) => string {
-  const log = relative(root, buildLogPath(root, slug))
+  const log = shownPath(root, buildLogPath(root, slug))
   return (park) => `${log}#L${park.line}`
 }
 
@@ -964,7 +966,7 @@ function harvestCard(root: string, slug: string | null): number {
       notice({
         fact: 'no harvest to render',
         detail: ["the detail file is not a harvest's"],
-        remedy: `write the proposals in ${relative(root, detailPath(root, slug))} under \`# Detail · Harvest\`, then plumbbob handoff --harvest`,
+        remedy: `write the proposals in ${shownPath(root, detailPath(root, slug))} under \`# Detail · Harvest\`, then plumbbob handoff --harvest`,
       }),
     )
     return 1
@@ -1214,7 +1216,7 @@ export function driverPointer(root: string, slug: string | null): string {
   // work already recorded.
   const landed = parseLastCheckpoint(readOr(checkpointsPath(root, slug)))?.n ?? null
   const forward = steps.find((s) => !s.done && s.n !== (inFlight ?? landed))
-  return driver ?? nextUpLine(forward, relative(root, intentPath(root, slug)))
+  return driver ?? nextUpLine(forward, shownPath(root, intentPath(root, slug)))
 }
 
 /**
@@ -1846,7 +1848,7 @@ function planPublish(root: string, slug: string | null): Publish {
   if (planCommitted(root, slug)) {
     return null
   }
-  return buildFolderIgnored(root, slug) ? { kind: 'record-only' } : { kind: 'tracked', folder: `${relative(root, buildFolder(root, slug))}/` }
+  return buildFolderIgnored(root, slug) ? { kind: 'record-only' } : { kind: 'tracked', folder: `${shownPath(root, buildFolder(root, slug))}/` }
 }
 
 /**

@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 7 — feat(state-dir): PLUMBBOB_STATE_DIR moves the root
+**Current step:** 8 — feat(status): say where the state is when it has moved
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -29,7 +29,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 4. feat(start): a local session in its own folder
 - ☑ 5. feat(detail): the detail beside its build
 - ☑ 6. fix(hooks): the shell hooks read the new layout
-- ☐ 7. feat(state-dir): PLUMBBOB_STATE_DIR moves the root
+- ☑ 7. feat(state-dir): PLUMBBOB_STATE_DIR moves the root
 - ☐ 8. feat(status): say where the state is when it has moved
 - ☐ 9. fix(skills): the skills name no state path of their own
 - ☐ 10. fix(notices): notices and remedies print the resolved path
@@ -232,3 +232,5 @@ folder, so it rides the branch into the PR.)*
   **5.** Words still name the old paths, as the plan expects.
 
   The skills still tell the model to write `.plumbbob/detail.md` and read `.check/summary.json` (step 9), the finish ending still says `.plumbbob/` rides the PR for a local session (step 10), and the docs and `docs/decisions.md` still describe `links.ts` and the flat paths (steps 11 and 12). Until step 9 lands, P2's hazard is live for any model on the old skill text, which includes this session's own installed plugin, harmlessly, since it reads the old layout.
+
+- 2026-12-13 — step 7 checkpointed · be7702cad — feat(state-dir): PLUMBBOB_STATE_DIR moves the root (157m)

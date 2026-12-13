@@ -27,12 +27,13 @@
 // (D171 (plan-reply-on-disk)). Every tool
 // call comes before that answer and none after it, since a client that folds
 // text written ahead of a tool call would show the line and hide the answer
-// (D121 (reply-after-the-tools)). Guidance
+// (D121 (reply-after-the-tools)). Under a moved state root, that context
+// opens on a `state: <dir>` line, and on one advisory when control files sit
+// in both layouts, the lines `status` prints too. Guidance
 // only: it blocks nothing. It ALWAYS exits 0 and any failure degrades to no
 // output, so neither the tick nor the emit can ever wedge prompting.
 
 import { readFileSync } from 'node:fs'
-import { relative } from 'node:path'
 import { parseBuildRanges, parseOrderedSteps, readRunArgs, resolveRun, type RunInput } from '../lib/orient.ts'
 import {
   activeBuild,
@@ -48,6 +49,7 @@ import {
   readRun,
   setGrant,
   setRun,
+  shownPath,
   stepPath,
   turnPath,
   writeControl,
@@ -57,6 +59,7 @@ import {
 import { basePlan, planCard, settlePlan } from '../lib/planmark.ts'
 import { hasStep, normalizeStepList, readBuildArgs } from '../lib/steplist.ts'
 import { waitingCard } from './handoff.ts'
+import { stateLines } from './status.ts'
 import { planDecided } from '../lib/moves.ts'
 
 /**
@@ -106,11 +109,19 @@ export function turn(cwd: string, _args: ReadonlyArray<string>): number {
  * since none of the build, run, or park prose may be in context after
  * compaction or on a scripted turn. Exported because an in-process test cannot
  * read the hook's real stdout.
+ *
+ * Above the beat, the context opens on the lines `status` prints about where
+ * the state is: `state: <dir>` when the root has moved, since a fresh session
+ * cannot see it from the tree, and one advisory when control files sit in both
+ * layouts. Each renders only when it holds, so with neither the context is the
+ * beat alone, or nothing.
  */
 export function turnContext(cwd: string, prompt = ''): string | null {
   const root = findSessionRoot(cwd)
   if (root === null) return null
-  const text = nudgeText(root, SHOW_REQUEST.test(prompt), QUESTIONS_REQUEST.test(prompt))
+  const nudge = nudgeText(root, SHOW_REQUEST.test(prompt), QUESTIONS_REQUEST.test(prompt))
+  const lines = [...stateLines(root), ...(nudge === null ? [] : [nudge])]
+  const text = lines.length === 0 ? null : lines.join('\n')
   return text === null ? null : `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } })}\n`
 }
 
@@ -159,7 +170,7 @@ function beatText(root: string, showing: boolean): string | null {
   if (step !== null) {
     const shown = readPause(root)
     if (shown?.kind !== 'pause' || shown.step !== step) return parkNudge(step)
-    return showing ? showNudge(`step ${step}'s card`, 'plumbbob handoff --full') : pauseNudge(step, relative(root, detailPath(root)))
+    return showing ? showNudge(`step ${step}'s card`, 'plumbbob handoff --full') : pauseNudge(step, shownPath(root, detailPath(root)))
   }
   const slug = activeBuild(root)
   let intent = ''
@@ -189,7 +200,7 @@ function planBeat(root: string, slug: string | null, intent: string, showing: bo
   if (card === null || parseOrderedSteps(intent).length === 0 || planDecided(readLedger(root, slug))) {
     return null
   }
-  return showing ? showNudge('the plan card', 'plumbbob handoff --plan') : planNudge(relative(root, intentPath(root, slug)), relative(root, detailPath(root, slug)), card === 'changed')
+  return showing ? showNudge('the plan card', 'plumbbob handoff --plan') : planNudge(shownPath(root, intentPath(root, slug)), shownPath(root, detailPath(root, slug)), card === 'changed')
 }
 
 /** The build's checkpoints ledger, or '' when it cannot be read. */

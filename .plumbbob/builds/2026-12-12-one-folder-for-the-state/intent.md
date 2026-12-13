@@ -151,7 +151,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
    - model: sonnet (lookups, each with a fallback)
    - note: built first in its range. `test/integration/hooks.test.ts` opens its sessions with the source CLI's `start`, so the hooks have to read the new layout before step 2 moves `STATE`, and the fallback to the old path is what makes landing first safe.
    - note: `STEP` has four homes to try, in order: `.state/builds/<slug>/STEP`, `.state/STEP` for a local session, then the two old paths. The hooks keep plumbbob D28 (state-cursor)'s rule that an empty `STATE` means a local session. Write both layouts' fixtures by hand, so step 2 changes none of them.
-7. [ ] feat(state-dir): PLUMBBOB_STATE_DIR moves the root
+7. [x] feat(state-dir): PLUMBBOB_STATE_DIR moves the root
    - seam: `src/lib/sidecar.ts`, `src/lib/settings.ts`, `src/lib/git.ts`, `src/lib/agents.ts`, `src/verbs/start.ts`, `src/verbs/acp.ts`, `src/verbs/revert.ts`, `src/verbs/agent.ts`, `src/cli-core.ts`, `hooks/`, `src/lib/__tests__/`, `src/verbs/__tests__/`, `test/`
    - proof: `pnpm vitest run test/integration/state-dir.test.ts test/integration/hooks.test.ts` passes; with the variable set, `start`, `build`, `checkpoint`, `handoff`, `status` and `finish` leave the worktree holding only the work, and the same suite with it unset is unchanged
    - model: opus (the feature itself, and the guard)

@@ -1,5 +1,5 @@
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { status, statusOutput } from '../status.ts'
 import { handoff } from '../handoff.ts'
@@ -1126,5 +1126,125 @@ describe('status — harness bindings — D48 (doctor-validates-agents)', () => 
     expect(code).toBe(0) // status never fails; it reports
     expect(stdout).toContain('harness bindings: ✗')
     expect(stdout).toContain('not valid JSON')
+  })
+})
+
+describe('status — where the state is — D12 (state-line-when-moved), D17 (two-layouts-reported)', () => {
+  const PLAN = [
+    '# Moved',
+    '',
+    '## Steps',
+    '',
+    '1. [ ] First',
+    '   - seam: `a.txt`',
+    '2. [ ] Second',
+    '   - seam: `b.txt`',
+    '',
+    '## Open questions',
+    '',
+    '- <a id="q1"></a>**Q1 (cache)**: Cache the parse? *resolve by:* decide',
+    '  - *plain:* It changes the seam.',
+    '  - *lean:* No, parse each time.',
+    '',
+  ].join('\n')
+
+  /** Run `fn` with PLUMBBOB_STATE_DIR set to `value`, or unset for null, and put the environment back after. */
+  async function withStateDir<T>(value: string | null, fn: () => T | Promise<T>): Promise<T> {
+    const before = process.env['PLUMBBOB_STATE_DIR']
+    if (value === null) delete process.env['PLUMBBOB_STATE_DIR']
+    else process.env['PLUMBBOB_STATE_DIR'] = value
+    try {
+      return await fn()
+    } finally {
+      if (before === undefined) delete process.env['PLUMBBOB_STATE_DIR']
+      else process.env['PLUMBBOB_STATE_DIR'] = before
+    }
+  }
+
+  /** A session opened with the variable as given (null for unset), its plan written and its card shown. */
+  async function planShown(value: string | null, dir = makeTempRepo()): Promise<string> {
+    await withStateDir(value, async () => {
+      await captureIoAsync(() => start(dir, ['Moved']))
+      writeFileSync(intentPath(dir), PLAN)
+      captureIo(() => handoff(dir, ['--plan']))
+    })
+    return dir
+  }
+
+  /** A value's shape: its keys, in order, with each leaf's type, so two states compare by structure and not by text. */
+  function shape(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(shape)
+    if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape(v)]))
+    return value === null ? 'null' : typeof value
+  }
+
+  it('prints no state line with the variable unset', async () => {
+    const dir = await planShown(null)
+    await withStateDir(null, () => {
+      expect(statusOutput(dir)).not.toMatch(/^state: /m)
+      expect(statusOutput(makeTempRepo())).toBe('NO ACTIVE SESSION\n')
+    })
+  })
+
+  it('names a moved root as it was given, beneath the dashboard and beneath the sentinel', async () => {
+    const absolute = join(makeTempDir(), 'state')
+    const dir = await planShown(absolute)
+    await withStateDir(absolute, () => {
+      const out = statusOutput(dir)
+      expect(out).toContain('PlumbBob — Moved')
+      expect(out).toContain(`\n\nstate: ${absolute}\n`)
+      // One line, once: it renders beneath the dashboard and nowhere else.
+      expect(out.match(/^state: /gm)).toHaveLength(1)
+    })
+    const bare = makeTempRepo()
+    await withStateDir('../bare-state', () => {
+      const out = statusOutput(bare)
+      // The sentinel stays the first line, exact, for the skills that read it.
+      expect(out.split('\n')[0]).toBe('NO ACTIVE SESSION')
+      expect(out).toBe('NO ACTIVE SESSION\n\nstate: ../bare-state\n')
+      expect(statusOutput(bare, ['--json'])).not.toContain('state: ')
+    })
+  })
+
+  it('keeps --json the same keys and types with the variable set and unset, and the card links follow the file', async () => {
+    const unset = await planShown(null)
+    const repo = makeTempRepo()
+    // Relative, so the links read as the variable gave it; the folder sits in a temp dir the suite cleans up.
+    const relativeState = relative(repo, join(makeTempDir(), 'state')).split(sep).join('/')
+    const moved = await planShown(relativeState, repo)
+    const plain = await withStateDir(null, () => JSON.parse(statusOutput(unset, ['--json'])) as { card: { text: string } | null })
+    const set = await withStateDir(relativeState, () => JSON.parse(statusOutput(moved, ['--json'])) as { card: { text: string } | null })
+    expect(plain.card).not.toBeNull()
+    expect(shape(set)).toEqual(shape(plain))
+    // The card's text names the plan where it is: in the repo when unset, and
+    // under a moved root as the state dir was given joined to the file.
+    expect(plain.card?.text).toMatch(/\]\(\.plumbbob\/builds\/[^)/]+\/intent\.md#L\d+\)/)
+    expect(set.card?.text).toContain(`](${relativeState}/local/intent.md#L`)
+    expect(set.card?.text).not.toContain('.plumbbob/')
+    // --questions prints no state line either.
+    await withStateDir(relativeState, () => {
+      expect(statusOutput(moved, ['--questions'])).not.toContain('state: ')
+    })
+  })
+
+  it('prints one advisory for control files in both layouts, moves nothing, and leaves --json as it was', async () => {
+    const dir = await planShown(null)
+    await withStateDir(null, () => {
+      const before = statusOutput(dir, ['--json'])
+      // An older plumbbob on another host opened its own session the old way.
+      const old = join(sidecarRoot(dir), 'STATE')
+      writeFileSync(old, 'their-build\n')
+      const out = statusOutput(dir)
+      const advisories = out.split('\n').filter((l) => l.includes('control files in both layouts'))
+      expect(advisories).toEqual([
+        '⚠ control files in both layouts: .plumbbob/STATE beside their copies in .plumbbob/.state/, which this plumbbob reads; ' +
+          'an older plumbbob wrote the others, likely on another host: check the plumbbob plugin version there. Nothing merges them.',
+      ])
+      expect(out).not.toMatch(/^state: /m)
+      expect(readFileSync(old, 'utf8')).toBe('their-build\n')
+      expect(statusOutput(dir, ['--json'])).toBe(before)
+      rmSync(old)
+      expect(statusOutput(dir)).not.toContain('both layouts')
+    })
   })
 })

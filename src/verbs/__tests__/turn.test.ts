@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { applyTurn, grantFromPrompt, isNotice, mintFromPrompt, turn, turnContext, typedSkill, type BuildRead } from '../turn.ts'
@@ -25,7 +25,7 @@ import {
   writeControl,
 } from '../../lib/sidecar.ts'
 import { formatHelp } from '../../cli-core.ts'
-import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
+import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { runCli } from '../../../test/helpers/fixture-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 
@@ -792,6 +792,64 @@ describe('turn (the verb)', () => {
     // A cwd that holds no session, as a payload replayed from another machine does, falls back to the process's.
     expect(runCli(dir, ['turn'], {}, JSON.stringify({ prompt: 'carry on', cwd: '/nowhere/at/all' })).status).toBe(0)
     expect(readFileSync(turnPath(dir), 'utf8').trim()).toBe('2')
+  })
+})
+
+describe('turn — where the state is — D12 (state-line-when-moved), D17 (two-layouts-reported)', () => {
+  /** The hook's additionalContext for one prompt, or null when it printed nothing. */
+  function hookContext(dir: string, env: Record<string, string>, prompt: string): string | null {
+    const result = runCli(dir, ['turn'], env, JSON.stringify({ prompt, cwd: dir }))
+    expect(result.status).toBe(0)
+    if (result.stdout === '') return null
+    return (JSON.parse(result.stdout) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext
+  }
+
+  it('opens every typed turn under a moved root on the state line, alone or above the beat, and a notice prints nothing', () => {
+    const dir = makeTempRepo()
+    const state = join(makeTempDir(), 'state')
+    const env = { PLUMBBOB_STATE_DIR: state }
+    expect(runCli(dir, ['start', 'Moved'], env).status).toBe(0)
+    // No beat to keep: the state line is the whole context, since a fresh
+    // session cannot see where the state is from the tree.
+    expect(hookContext(dir, env, 'hello')).toBe(`state: ${state}`)
+    writeFileSync(join(state, '.state', 'STEP'), '2\n')
+    const context = hookContext(dir, env, 'carry on') ?? ''
+    expect(context.split('\n')[0]).toBe(`state: ${state}`)
+    expect(context.split('\n')[1]).toMatch(/^plumbbob: step 2 is in flight\./)
+    expect(hookContext(dir, env, '<task-notification>done</task-notification>')).toBeNull()
+  })
+
+  it('names a relative root as it was given', () => {
+    const dir = makeTempRepo()
+    const given = relative(dir, join(makeTempDir(), 'state')).split(sep).join('/')
+    const env = { PLUMBBOB_STATE_DIR: given }
+    expect(runCli(dir, ['start', 'Moved'], env).status).toBe(0)
+    expect(hookContext(dir, env, 'hello')).toBe(`state: ${given}`)
+  })
+
+  it('prints no state line with the variable unset', async () => {
+    const dir = await startedSession()
+    expect(hookContext(dir, {}, 'hello')).toBeNull()
+    writeControl(stepPath(dir), '2\n')
+    expect(hookContext(dir, {}, 'carry on')).not.toMatch(/^state: /m)
+  })
+
+  it('opens on one advisory while control files sit in both layouts, and moves nothing', async () => {
+    const dir = await startedSession()
+    applyTurn(dir, hookJson('hello')) // this CLI's ledger, in .state/
+    // An older plumbbob's hook on another host ticks the old ledger.
+    const old = join(dir, '.plumbbob', 'TURN')
+    writeFileSync(old, '7\n')
+    const context = turnContext(dir) ?? ''
+    expect(context).not.toBe('')
+    const text = (JSON.parse(context) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext
+    expect(text).toBe(
+      '⚠ control files in both layouts: .plumbbob/TURN beside their copies in .plumbbob/.state/, which this plumbbob reads; ' +
+        'an older plumbbob wrote the others, likely on another host: check the plumbbob plugin version there. Nothing merges them.',
+    )
+    expect(readFileSync(old, 'utf8')).toBe('7\n')
+    rmSync(old)
+    expect(turnContext(dir)).toBeNull()
   })
 })
 

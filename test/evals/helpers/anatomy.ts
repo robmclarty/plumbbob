@@ -53,6 +53,11 @@ const RULE = /^-{3,}$/
 // The advisory glyph. An advisory and its indented remedy line are the two
 // lines an ending carries that wear no label of their own.
 const WARN = '⚠'
+// The line that names a moved state root, `state: <dir>`, which `status` and
+// the turn hook print only when the state lives outside the tree (D12
+// (state-line-when-moved)). Like an advisory it wears no label: it belongs to
+// the part above it, so a relay that carries it reads whole, never as a stray.
+const STATE_LINE = /^state: \S/
 // The stop card's lock-in line: the one flush line beneath the Your Call label,
 // ahead of the moves, while a park is open (D106 (leans-harvested)). It belongs
 // to Your Call, so it is no stray.
@@ -247,6 +252,10 @@ export function readAnatomy(text: string): Anatomy {
       continue
     }
 
+    if (STATE_LINE.test(line)) {
+      endsOn = current
+      continue
+    }
     // An advisory rides the ending unlabeled, with its remedy on an indented
     // arrow line beneath it; a wrapped item or lead continues the part above.
     if (line.includes(WARN)) {
