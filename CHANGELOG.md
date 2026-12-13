@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.1] - 2026-12-12
+
+- **Fixed:** `doctor --migrate` no longer deletes what it cannot carry forward. The legacy
+  `config` is removed only when `settings.json` holds everything it held; a config with any
+  other line, or a check that differs, moves to `.plumbbob/.state/legacy-config` and the
+  report says so. `archive/` is removed only once it is empty, and a loose file left in it
+  is named rather than deleted. The shared `info/exclude` is not written at all when it
+  carries no blanket `.plumbbob/` line, and is otherwise replaced in one step, so no
+  checkout ever reads it half written. C4 (never-destroy).
+
 ## [0.18.0] - 2026-12-12
 
 - **Changed:** the files only the CLI and the hooks touch now live in `.plumbbob/.state/`,
