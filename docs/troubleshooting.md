@@ -119,8 +119,9 @@ found.
 | `the session in <dir> is another repo's` | the session's baseline commit is not in this repo | point it at this repo's own state dir, or unset it |
 | `the session in <dir> was started on branch <a>` | this worktree is on branch `<b>` | point it at this worktree's own state dir; after a rename, write the new branch name to the `BRANCH` file the notice names |
 
-A state dir the model cannot write to is another failure: the build stalls, or the model
-reports it cannot save a file. Grant the directory with `--add-dir`, as
+A state dir the shell cannot reach is another failure: a `cat` or a `>` aimed at it is
+refused as outside the working directories, and the model spends turns working around it.
+Grant the directory with `--add-dir`, as
 [`drivers.md`](drivers.md#where-the-model-can-write) says.
 
 ### `status` shows `NO ACTIVE SESSION`

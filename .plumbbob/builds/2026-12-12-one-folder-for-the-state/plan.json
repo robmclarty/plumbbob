@@ -6,7 +6,7 @@
   },
   "source": {
     "path": ".plumbbob/builds/2026-12-12-one-folder-for-the-state/intent.md",
-    "sha256": "e6af89638c20e708b5c9f926ff45ef442323611f996a9e666db05ea413a50e7b"
+    "sha256": "9b7f04615684bb1848e1ce9b50f0416e4a8de2e82b50c776c2de6acc40fe3a03"
   },
   "contract_paths": [],
   "decisions": [
@@ -435,7 +435,7 @@
         "three more from the research: a repo at rest holding flat `TURN`, `PROMPT` and `RELAY` and no `STATE`; `start --local` beside a lone tracked build; an old session whose first verb after the upgrade is `checkpoint`. The old layouts are written by hand, since the source CLI no longer writes them.",
         "three more from the questions settled on 2026-12-12: a moved root pointed at another worktree of the same repo (D10 (guard-by-baseline)); control files present in both layouts, left where they are and reported by `doctor` (D17 (two-layouts-reported)); a tracked `.plumbbob/.gitignore` with no `.state/` line, where a landed step's commit holds no control file (D18 (stage-around-uncovered))."
       ],
-      "landed": false
+      "landed": true
     },
     {
       "id": "step-14",

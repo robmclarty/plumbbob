@@ -194,7 +194,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
     - note: from range 3's stop: D12 (state-line-when-moved) is recorded as built and approved at step 8's pause, with `state: <dir>` opening every turn's context under a moved root, not only a session's first, because the turn hook cannot tell a first prompt from a later one and a driver's headless call is one prompt per session.
     - note: D14 (dispatched-build) is how this build was run and is not recorded. The spec's constraints are this build's own and are cited by slug, never as plumbbob's C numbers.
     - note: the text `keyframes.md` needs is written out in the agent's report for the stop card: D17 (two-planes), M2 (lib), M6 (record), and one line per new decision in the form the file keeps. The build edits nothing there (C11 (keyframes-stay)).
-13. [ ] test: the upgrade matrix
+13. [x] test: the upgrade matrix
     - seam: `test/integration/upgrade-matrix.test.ts`
     - proof: `pnpm vitest run test/integration/upgrade-matrix.test.ts` passes; each case drives `node src/cli.ts` in a temp repo and asserts `git status`, each file's final home, and that no file's content changed
     - model: sonnet (cases from a list, each a few commands)

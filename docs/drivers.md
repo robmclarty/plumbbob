@@ -33,27 +33,32 @@ only the work.
 ## Where the model can write
 
 The model writes the plan, the log and the detail file with its own file tools, and those
-files are now outside its working directory. Whether a host lets it depends on the host's
-permission mode, so the driver grants the directory.
+files are now outside its working directory. A live run on Claude Code 2.1.336 settled what
+a host allows there: four headless arms, `acceptEdits` and `bypassPermissions` each with and
+without the flag, and a fifth under `acceptEdits` with `Edit` and `Write` taken out of
+`--allowedTools`.
 
 - **Reachable from wherever the model runs.** If the model runs in a container or a
   sandbox, the directory has to be mounted at a path the process there can open, and the
   variable has to hold that path. A path that exists on the host alone is a session nobody
   can find.
-- **`--add-dir <state dir>` under any mode that confines edits to the working
-  directories.** In Claude Code that is `acceptEdits`, which approves an edit inside the
-  working directory and the directories added to it, and a headless run denies whatever
-  would otherwise prompt. A mode that skips the prompt, `bypassPermissions`, needs no flag,
-  but a driver that is unsure should pass it anyway.
-- **A user-level `permissions.additionalDirectories` does the same.** A project-level key
-  does not work headless, so a driver cannot rely on a settings file it keeps in the repo.
+- **The file tools reach it without the flag.** PlumbBob's skills allow `Read`, `Edit` and
+  `Write` by name, with no path, so the plan and the detail file landed in the state dir in
+  every arm, the fifth included.
+- **The Bash tool does not, under `acceptEdits`.** A `cat`, an `ls` or a `>` aimed at the
+  state dir is refused as outside the working directories, and the model spends turns
+  finding its way back to the file tools. `--add-dir <state dir>` lifts that, and
+  `bypassPermissions` never had it. Pass the flag under any mode that confines the shell,
+  since a session that never needs it pays nothing for it.
+- **A user-level `permissions.additionalDirectories` does the same as the flag.** A
+  project-level key does not work headless, so a driver cannot rely on a settings file it
+  keeps in the repo.
 - **Under a sandbox, the granted root is a sibling of volley's state root, never a child.**
   Grant the session's directory as a directory of its own beside the driver's, so one grant
   does not open the other.
 
-This section is written on what Claude Code's documentation says about permission modes. It
-has not yet been run end to end with and without the flag, in both modes; the live run for
-this build settles it, and this page changes if the run disagrees.
+The variable itself reached every Bash call and both kinds of hook, the shell scripts and
+the CLI's `turn` and `relay`, in every arm.
 
 ## What a card names
 
@@ -83,8 +88,10 @@ when:
   A detached `HEAD` at `start` records no branch, and the baseline alone decides. After a
   branch is renamed, the notice names the file to write the new name into.
 
-`init`, `turn` and `relay` are not held by it. A refusal is a notice with a remedy, never a
-silent move: point the variable at this worktree's own directory, or unset it.
+`init`, `turn` and `relay` are not held by it. Under a state dir that holds another repo's
+session, the turn hook still ticks that session's `TURN` and `MARK`, since the guard needs a
+git call the hooks may not make. A refusal is a notice with a remedy, never a silent move:
+point the variable at this worktree's own directory, or unset it.
 
 ## Where this is on the CLI
 

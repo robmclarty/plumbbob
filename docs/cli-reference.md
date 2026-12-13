@@ -1473,9 +1473,10 @@ are still read where they are; `start` writes none of them and no ignore file.
   value inside the work tree is refused by every verb but `init`, `turn` and `relay`, with a
   notice naming the path.
 - **The directory must be reachable from wherever the model runs.** The model writes the plan,
-  the log and the detail file with its own file tools, so under any permission mode that
-  confines edits to the working directories (Claude Code's `acceptEdits`, for one) the host
-  needs `--add-dir <dir>`, or a user-level `permissions.additionalDirectories`. A project-level
+  the log and the detail file with its own file tools, which PlumbBob's skills allow by name,
+  so they reach the directory in any mode. The Bash tool does not under a mode that confines
+  the shell to the working directories (Claude Code's `acceptEdits`, for one), so grant it
+  with `--add-dir <dir>`, or a user-level `permissions.additionalDirectories`. A project-level
   key does not work headless. [`drivers.md`](drivers.md) has the whole list, including the
   sandbox case.
 - **A session under it is guarded.** A verb refuses, naming both sides, when the session's
