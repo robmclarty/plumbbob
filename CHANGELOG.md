@@ -5,6 +5,42 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] - 2026-12-12
+
+- **Changed:** the files only the CLI and the hooks touch now live in `.plumbbob/.state/`,
+  and a person's files stay in sight: the record in `builds/<slug>/`, the detail file
+  beside its build's `intent.md` (no longer `.plumbbob/detail.md`), and the settings at the
+  root. The first verb to run moves an old layout, file by file, and never over a file that
+  is there. Upgrade the plugin everywhere at once: an older plumbbob beside a moved session
+  sees none and opens a second one in the old layout, which `doctor`, `status` and the turn
+  hook report and nothing merges. D175 (machine-files-hidden), D178 (detail-beside-intent),
+  D179 (move-on-first-verb), D189 (two-layouts-reported).
+- **Changed:** plumbbob writes nothing to `info/exclude`. One untracked, self-ignoring
+  `.plumbbob/.gitignore` keeps the machine's files out of git, so a `--local` session in one
+  worktree no longer hides `.plumbbob/` in every checkout. Lines an earlier plumbbob wrote
+  there are left alone, except the blanket `.plumbbob/` line, which `doctor` reports and
+  `doctor --migrate` removes. A repo that tracks its own `.plumbbob/.gitignore` keeps it
+  untouched, and `checkpoint` and `finish` stage around what it does not cover.
+  D176 (ignore-in-the-sidecar), D180 (old-lines-stay), D190 (stage-around-uncovered).
+- **Changed:** a `--local` session keeps its record in `.plumbbob/local/` and is known by
+  that record, never by an empty cursor, so `start --local` can no longer write over a
+  repo's lone tracked build. Its check output, and the built-in gate's, goes under
+  `.state/check/`; plumbbob writes no ignore at the repo root. D177 (local-in-its-folder),
+  D192 (check-output-under-state).
+- **Added:** `PLUMBBOB_STATE_DIR` moves the state's root outside the work tree, for every
+  verb, hook and skill, so a driver can keep the session off a task's worktree. A value
+  inside the tree is refused, the repo's settings and agents are still read where they are,
+  and a verb refuses a session whose baseline is not in this repo or whose recorded branch
+  differs. `status` and every turn print `state: <dir>` when the root has moved, and a
+  reused state dir with a record in `local/` makes `start` refuse until it is moved.
+  `docs/drivers.md` is the page for drivers: under `acceptEdits`, pass `--add-dir` for the
+  state dir, since the Bash tool cannot reach it without the flag. D181 (state-dir-env),
+  D183 (guard-by-baseline), D185 (state-line-when-moved).
+- **Changed:** the skills and every notice print the resolved state path rather than
+  composing one, and the records copy links as written; D116 (links-re-rooted) is retired.
+  `status --json` keeps every key and type. D184 (path-printed-not-composed),
+  D188 (json-keys-frozen).
+
 ## [0.17.5] - 2026-12-11
 
 - **Added:** `plumbbob acp`, a proxy in front of Claude's ACP bridge that serves a build
