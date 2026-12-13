@@ -54,7 +54,7 @@
 //
 // Functional, node builtins plus checkride.
 
-import { accessSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -372,17 +372,95 @@ function moveInto(from: string, to: string, names: ReadonlyArray<string>): void 
  */
 function narrowExcludes(root: string): void {
   const exclude = gitPath(root, 'info/exclude')
+  let lines: string[]
   try {
-    const kept = readFileSync(exclude, 'utf8')
-      .split('\n')
-      .filter((line) => {
-        const t = line.trim()
-        return t !== `${DIRNAME}/` && t !== DIRNAME
-      })
-    writeFileSync(exclude, kept.join('\n'))
+    lines = readFileSync(exclude, 'utf8').split('\n')
   } catch {
-    /* no exclude file: nothing to drop */
+    return // no exclude file: nothing to drop
   }
+  const kept = lines.filter((line) => {
+    const t = line.trim()
+    return t !== `${DIRNAME}/` && t !== DIRNAME
+  })
+  if (kept.length === lines.length) return
+  // The file is shared by every checkout of the repo, so it is never left half
+  // written: the new text lands beside it and then takes its name in one step.
+  const tmp = `${exclude}.plumbbob-${process.pid}`
+  writeFileSync(tmp, kept.join('\n'))
+  renameSync(tmp, exclude)
+}
+
+/**
+ * The `check` command a tracked settings.json holds, or null when it holds
+ * none or cannot be read.
+ */
+function settingsCheck(root: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(settingsPath(root), 'utf8'))
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const check: unknown = (parsed as Record<string, unknown>)['check']
+    return typeof check === 'string' ? check : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether a legacy config holds nothing settings.json does not already
+ * carry: no line but its `check` (blank lines and comments aside), and that
+ * check is the one settings.json holds.
+ */
+function configCarried(root: string, configPath: string): boolean {
+  let lines: string[]
+  try {
+    lines = readFileSync(configPath, 'utf8').split('\n')
+  } catch {
+    return false
+  }
+  const meaningful = lines.map((line) => line.trim()).filter((t) => t.length > 0 && !t.startsWith('#') && !t.startsWith(';'))
+  const check = configCheck(configPath)
+  if (meaningful.length > (check === null ? 0 : 1)) return false
+  return check === null || settingsCheck(root) === check
+}
+
+/**
+ * Take the legacy config out of the sidecar once its migration is done.
+ *
+ * It is deleted only when settings.json carries everything it held. Any
+ * other line, or a check settings.json does not share, keeps the file: it
+ * moves into `.state/`, out of git's sight and out of the legacy detection,
+ * and the returned line names where it went. A move that finds the name
+ * taken leaves the config where it was.
+ */
+function retireConfig(root: string, configPath: string): string[] {
+  if (configCarried(root, configPath)) {
+    rmSync(configPath, { force: true })
+    return []
+  }
+  const kept = join(controlDir(root), 'legacy-config')
+  if (moveIfAbsent(configPath, kept)) {
+    return [`config kept as ${shownPath(root, kept)}: it held lines settings.json does not carry`]
+  }
+  return [`config left in place: it held lines settings.json does not carry, and ${shownPath(root, kept)} already exists`]
+}
+
+/**
+ * Remove the emptied legacy `archive/` folder, or keep it and name what is
+ * left when it holds anything that is not a build: a loose file is never
+ * deleted with it.
+ */
+function retireArchive(archiveDir: string): string[] {
+  let left: string[]
+  try {
+    left = readdirSync(archiveDir).sort()
+  } catch {
+    return [] // no archive/: nothing to retire
+  }
+  if (left.length === 0) {
+    rmdirSync(archiveDir) // fails rather than deletes, should anything land in between
+    return []
+  }
+  return [`archive/ kept: it still holds ${named(left)}, which are not builds`]
 }
 
 /**
@@ -415,7 +493,7 @@ export function migrateSidecar(root: string): string[] {
       writeFileSync(settingsPath(root), `${JSON.stringify(settings, null, 2)}\n`)
       actions.push(check === null ? 'config → settings.json' : `config → settings.json (check: ${check})`)
     }
-    rmSync(configPath, { force: true })
+    actions.push(...retireConfig(root, configPath))
   }
 
   // The flat active session → its own build folder, and the active-build cursor
@@ -445,7 +523,7 @@ export function migrateSidecar(root: string): string[] {
     renameSync(join(archiveDir, name), target)
     actions.push(`archive/${name} → builds/${slug}`)
   }
-  rmSync(archiveDir, { recursive: true, force: true })
+  actions.push(...retireArchive(archiveDir))
 
   narrowExcludes(root)
   writeIgnores(root)

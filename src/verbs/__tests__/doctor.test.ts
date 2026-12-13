@@ -9,7 +9,7 @@
 // test/integration/doctor.test.ts drives the same checks through the real CLI).
 
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -288,6 +288,7 @@ describe('doctor — migration', () => {
     const actions = migrateSidecar(dir)
     expect(actions).toEqual([
       'config → settings.json (check: pnpm run check)',
+      'config kept as .plumbbob/.state/legacy-config: it held lines settings.json does not carry', // the near-miss line
       'staged the move (builds/ + settings.json) — commit it yourself',
     ])
     expect(settingsJson(dir)).toEqual({ check: 'pnpm run check' }) // only what the config held (no invented auto)
@@ -307,8 +308,56 @@ describe('doctor — migration', () => {
     })
     const actions = migrateSidecar(dir)
     expect(settingsJson(dir)).toEqual({ check: 'keep' })
-    expect(existsSync(join(dir, '.plumbbob', 'config'))).toBe(false) // still consumed
-    expect(actions).toEqual(['staged the move (builds/ + settings.json) — commit it yourself'])
+    // settings.json does not carry the config's check, so the config is kept, out of the way
+    expect(existsSync(join(dir, '.plumbbob', 'config'))).toBe(false)
+    expect(readFileSync(join(controlDir(dir), 'legacy-config'), 'utf8')).toBe('check=clobber\n')
+    expect(actions).toEqual([
+      'config kept as .plumbbob/.state/legacy-config: it held lines settings.json does not carry',
+      'staged the move (builds/ + settings.json) — commit it yourself',
+    ])
+  })
+
+  // C4 (never-destroy): the config is deleted only when settings.json carries
+  // all of it. A line the migration does not carry keeps the whole file.
+  it('keeps a config that held more than its check line, in .state/', () => {
+    const dir = partialLegacyRepo((sc) => writeFileSync(join(sc, 'config'), '# mine\ncheck=pnpm run check\nreviewer=ollama\n'))
+    const actions = migrateSidecar(dir)
+    expect(settingsJson(dir)).toEqual({ check: 'pnpm run check' })
+    expect(readFileSync(join(controlDir(dir), 'legacy-config'), 'utf8')).toContain('reviewer=ollama')
+    expect(actions).toContain('config kept as .plumbbob/.state/legacy-config: it held lines settings.json does not carry')
+    expect(inspectLegacy(dir)).toBeNull() // the kept copy no longer reads as a legacy layout
+  })
+
+  it('deletes a config whose only line settings.json now carries, comments aside', () => {
+    const dir = partialLegacyRepo((sc) => writeFileSync(join(sc, 'config'), '# note\n\ncheck=pnpm run check\n'))
+    migrateSidecar(dir)
+    expect(existsSync(join(dir, '.plumbbob', 'config'))).toBe(false)
+    expect(existsSync(join(controlDir(dir), 'legacy-config'))).toBe(false)
+  })
+
+  it('keeps archive/ and its loose files once the builds move out', () => {
+    const dir = partialLegacyRepo((sc) => {
+      mkdirSync(join(sc, 'archive', 'old-one'), { recursive: true })
+      writeFileSync(join(sc, 'archive', 'old-one', 'report.md'), '# done\n')
+      writeFileSync(join(sc, 'archive', 'notes.txt'), 'not a build\n')
+    })
+    const actions = migrateSidecar(dir)
+    expect(existsSync(join(buildDir(dir, 'old-one'), 'report.md'))).toBe(true)
+    expect(readFileSync(join(dir, '.plumbbob', 'archive', 'notes.txt'), 'utf8')).toBe('not a build\n')
+    expect(actions).toContain('archive/ kept: it still holds notes.txt, which are not builds')
+    expect(inspectLegacy(dir)).toBeNull() // no build folder left in it, so not legacy any more
+  })
+
+  // info/exclude is shared by every checkout: a migration with no blanket line
+  // to drop leaves the file as it found it, unwritten.
+  it('leaves info/exclude unwritten when it carries no blanket line', () => {
+    const dir = partialLegacyRepo((sc) => writeFileSync(join(sc, 'config'), 'check=x\n'))
+    const exclude = gitPath(dir, 'info/exclude')
+    writeFileSync(exclude, 'node_modules/\n')
+    utimesSync(exclude, 1_000_000, 1_000_000)
+    migrateSidecar(dir)
+    expect(statSync(exclude).mtimeMs).toBe(1_000_000_000)
+    expect(readFileSync(exclude, 'utf8')).toBe('node_modules/\n')
   })
 
   it('creates no settings.json when the legacy sidecar has no config', () => {
