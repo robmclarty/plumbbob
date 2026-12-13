@@ -17,8 +17,14 @@ Three ground rules apply to all of them:
   which wins. Type the verb and pick plumbbob's from the menu, or write the full form.
 - **The CLI renders the ending.** At every pause and boundary, the block you read is
   `plumbbob handoff`'s or the transition verb's own output, relayed whole; the model's
-  judgment reaches it through `.plumbbob/detail.md`, never the chat
+  judgment reaches it through the build's detail file, never the chat
   ([the turn anatomy](presentation.md); [D83 (card-teaches-itself)](decisions.md#d83)).
+- **The CLI prints the detail file's path.** The file sits beside the build's
+  `intent.md`, `.plumbbob/builds/<slug>/detail.md` by default, but a skill never writes
+  that path out: it writes to the path the CLI printed (`build`'s last line, the card's
+  `more details` link, a refusal's remedy), which still holds when
+  `PLUMBBOB_STATE_DIR` moves the state out of the repo. The links the model writes inside
+  the file are written from the build folder, and the record copies them as written.
 
 ## At a glance
 
@@ -40,7 +46,7 @@ Three ground rules apply to all of them:
 | [`/plumbbob:abandon`](#abandon) | none | drop the in-flight step, keep its work in the tree; the step stays planned |
 | [`/plumbbob:spike`](#spike) | `<slug> \| report <slug> \| done` | throwaway worktree experiment for a fork the plan can't settle; `report` scaffolds the report alone, for a planned spike step |
 | [`/plumbbob:recover`](#recover) | `[--fix]` | reconcile the session's own state when the dashboard looks wrong |
-| [`/plumbbob:setup`](#setup) | none | ready a repo for its first build: `.plumbbob/`, `settings.json`, the control-file excludes |
+| [`/plumbbob:setup`](#setup) | none | ready a repo for its first build: `.plumbbob/`, `settings.json`, the folder's ignore file |
 | [`/plumbbob:doctor`](#doctor) | none | check the install, and whether this repo is set up, from inside a session |
 
 ## The loop skills
@@ -103,7 +109,7 @@ author `harness.json` beside `intent.md`: the per-step [slot bindings](#the-harn
 reviewed at the same plan pause.
 
 At that pause it gives the framed plan a cold read (one adversarial pass under refine's
-lens, surfacing without appending) and writes the result into `.plumbbob/detail.md` as the
+lens, surfacing without appending) and writes the result into the detail file as the
 recommendation `plumbbob handoff --plan` prints last: `Approve it`, or `Sharpen <the worst
 hole> first`, naming `/plumbbob:refine` when the read found more than one. A direction at
 the pause changes the plan, so the skill gives the changed plan the read again before it
@@ -186,7 +192,8 @@ move that walks one; `/plumbbob:build` stays the granular one. A range landed by
 carries a `Stop` row saying why the build stops there, relayed with the rest of the
 checkpoint's block; a bare range's pause is its stop, so the recommendation there speaks to the plan's
 call. At a pause (the default
-path, or a halt on a red check or a mismatch) it writes its judgment into `.plumbbob/detail.md`,
+path, or a halt on a red check or a mismatch) it writes its judgment into the detail file
+`plumbbob build` named,
 runs `plumbbob handoff`, and pastes the block; you reply with one of the moves the block
 names: `looks good`, `expand`, a direction, `revert`, and a fifth inside a range that lands
 its steps with more still ahead, `/plumbbob:run`, which rides second. On `looks good` the
@@ -201,7 +208,7 @@ links beneath the Readout ([D157 (evidence-is-shown)](decisions.md#d157)). A red
 halts `--auto` and a range the way a red check does
 ([D154 (red-proof-holds)](decisions.md#d154)). While a
 run's stop card waits for its reply, `plumbbob build` enters no step, since the step's
-pause would write over the range's review in `.plumbbob/detail.md`; the skill relays the
+pause would write over the range's review in the detail file; the skill relays the
 refusal, which names the reply that records the card, and ends the turn
 ([D103 (stop-latched)](decisions.md#d103)).
 
@@ -333,7 +340,7 @@ for the rest, so the full attack stays optional and arrives when the read says i
 pay. Refine is where the real adversary looks; the cold read is an estimate.
 
 Refine writes `intent.md`, `research.md` on a restamp you agreed to, and
-`.plumbbob/detail.md` at the plan pause, and nothing else. While the plan is not yet
+the detail file at the plan pause, and nothing else. While the plan is not yet
 decided, the card's recommendation is a read of the plan as it was, so once its edits are
 written refine reads the plan cold as it now stands, overwrites the detail file in the plan
 skill's shape (`# Detail · Plan · <title>`, three numbered findings at most,
@@ -398,9 +405,11 @@ destructive by design).
 
 Readies a repo that has never used plumbbob for its first `/plumbbob:plan` (a thin driver
 for `plumbbob setup`). It adds only what is missing: the `.plumbbob/` folder, a
-`settings.json` seeded as `{}`, and the `info/exclude` lines that keep the control files
-(`STATE`, `TURN`, `PROMPT`, `RELAY`, each build's evidence folder, and the rest) out of git. An existing folder, settings
-file, or exclude line is left as it is, so a second run adds nothing and says so. It opens
+`settings.json` seeded as `{}`, and the folder's own `.gitignore`, which lists itself and
+keeps the control files under `.state/` (`STATE`, `TURN`, `PROMPT`, `RELAY`, and the
+rest), each build's `detail.md` and evidence folder, and the personal settings out of git.
+An existing folder, settings file, or ignore line is left as it is, so a second run adds
+nothing and says so. It opens
 no session; `/plumbbob:plan` does that ([D126 (setup-before-start)](decisions.md#d126)).
 
 ### doctor

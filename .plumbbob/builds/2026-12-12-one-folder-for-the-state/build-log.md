@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 8 — feat(status): say where the state is when it has moved
+**Current step:** 9 — fix(skills): the skills name no state path of their own
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -30,7 +30,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 5. feat(detail): the detail beside its build
 - ☑ 6. fix(hooks): the shell hooks read the new layout
 - ☑ 7. feat(state-dir): PLUMBBOB_STATE_DIR moves the root
-- ☐ 8. feat(status): say where the state is when it has moved
+- ☑ 8. feat(status): say where the state is when it has moved
 - ☐ 9. fix(skills): the skills name no state path of their own
 - ☐ 10. fix(notices): notices and remedies print the resolved path
 - ☐ 11. docs: the layout, the ignore file, and the state dir
@@ -48,6 +48,11 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - [x] a flat detail.md rewritten after the move (model on old skill text) is shadowed by the moved copy, nothing reports the clash, and since /detail.md left the ignore lines a later stageAll can commit it; report it as two layouts and write the /detail.md line whenever the flat file remains (flat-detail-shadow)
 - [x] an older CLI writing builds/<slug>/STEP after .state/ exists is never migrated and the new CLI does not see the step in flight; doctor reports it, but turn or status could print a one-line two-layouts advisory (two-layouts-silent)
 - [x] doctor migrateSidecar predates this build but deletes: rmSync of config drops lines other than check, rmSync of archive/ drops loose files; and narrowExcludes rewrites the shared info/exclude non-atomically even when nothing changed (doctor-deletes)
+- [ ] start under PLUMBBOB_STATE_DIR writes over a finished local/ record that no finish commit carries, so a reused state dir loses it (start.ts writes, stateDirProblem returns null with no session) (C2 read, phase 6)
+- [ ] moveIfAbsent never migrates where linkSync fails (EXDEV, EPERM, ENOTSUP): the file stays put, re-tried each verb, unreported by controlInBothLayouts; an exclusive copy then unlink would still never overwrite (C2 read, phase 6)
+- [ ] moveFlatDetail files a stale flat detail.md under the cursor's build, which a later record could log against the wrong build (C2 read, phase 6)
+- [ ] under another repo's state dir the turn hook still ticks that session's TURN and MARK, since the guard needs a git call the hooks may not make; worth a line in docs/drivers.md (step 13 draft)
+- [ ] D11 names status as a printer of the resolved path, but status prints no detail or build-folder path, nothing names the detail path before the plan's first cold read, and report.md's path prints only once finish writes it, so those skills compose it from intent.md's folder (step 9 report)
 
 ## Harvest  *(run `/plumbbob:harvest` at each step boundary, after green)*
 
@@ -234,3 +239,107 @@ folder, so it rides the branch into the PR.)*
   The skills still tell the model to write `.plumbbob/detail.md` and read `.check/summary.json` (step 9), the finish ending still says `.plumbbob/` rides the PR for a local session (step 10), and the docs and `docs/decisions.md` still describe `links.ts` and the flat paths (steps 11 and 12). Until step 9 lands, P2's hazard is live for any model on the old skill text, which includes this session's own installed plugin, harmlessly, since it reads the old layout.
 
 - 2026-12-13 — step 7 checkpointed · be7702cad — feat(state-dir): PLUMBBOB_STATE_DIR moves the root (157m)
+- 2026-12-13 — step 8 checkpointed · 6d8e8950c — feat(status): say where the state is when it has moved (20m)
+
+  **Summary**: Under a moved root, `status` prints `state: <dir>` beneath the dashboard, the value as given in `PLUMBBOB_STATE_DIR`. Every card and nudge link to a state file now goes through `shownPath`, which prints the same bytes when the variable is unset. `status --json` keeps the same keys and types with the variable set and unset. `status` and the turn hook also print one advisory line when control files sit in both layouts, and merge nothing. One call is yours: D12 (state-line-when-moved) says the turn hook prints the line on a session's first turn, but the hook has no way to tell a first prompt from a later one, so it prints the line on every turn while the root is moved.
+
+  1. The state line rides every turn under a moved root, not only the first
+  2. The both-layouts advisory, for an older plumbbob on the same repo
+  3. Card links follow their file (D16 (json-keys-frozen), D19 (state-paths-as-given))
+  4. Left for step 10
+
+  **Readout**:
+
+  ```text
+  check        green: 1 of 1 checks
+  proof        met: `pnpm vitest run src/verbs/__tests__/status…` · exit 0 · 68.4s
+  decisions    bent: D12 (state-line-when-moved) prints on every turn
+               → the turn hook cannot tell a session's first prompt from a later one
+  constraints  14 of 14 honored
+  plumb        seam 7 · reach 0 · out 0
+  diff         +298 -27 across 7 files
+               - src/verbs/__tests__/status.test.ts +121 -1
+               - src/verbs/__tests__/turn.test.ts +60 -2
+               - src/verbs/handoff.ts +15 -13
+               - src/verbs/status.ts +55 -6
+               - src/verbs/turn.ts +16 -5
+               - test/evals/helpers/anatomy.ts +9 -0
+               - test/integration/eval-helpers.test.ts +22 -0
+  spent        20 min · 1 turn · 150s gate · green first run
+  ```
+
+  **Verdict**: ○ Out of plumb (decisions bent)
+
+  **Recommendation**: Approve it with the line on every turn: say `looks good`. Under a moved root the line is the one fact the tree cannot show, a driver's every call is a fresh session, and once per session would need a new marker file that this plan never listed. If you want once per session, say so, and I'll fold a marker step into a later range and record D12's wording at the stop card.
+
+  **1.** The state line rides every turn under a moved root, not only the first
+
+  `turn.ts` has no session-opening line. The hook writes context only when there is a beat, and `TURN` carries over from one session to the next, so nothing marks a harness session's first prompt. Printing once per session would need a new marker keyed on the payload's `session_id`, in `sidecar.ts`, which is outside this step's seam and outside D2 (machine-files-hidden)'s file list. The build prints `state: <dir>` at the top of every typed turn's context under a moved root, about ten tokens. A driver's headless `claude -p` call is one prompt per session, so for a driver every turn is a first turn anyway. With the variable unset the hook prints exactly what it printed before.
+
+  **2.** The both-layouts advisory, for an older plumbbob on the same repo
+
+  From range 2's stop (P3): `status` and the turn hook print one line, worded like `doctor`'s row, when `controlInBothLayouts` finds control files in both layouts: `⚠ control files in both layouts: <up to 3 paths> beside their copies in .plumbbob/.state/, which this plumbbob reads; an older plumbbob wrote the others, likely on another host: check the plumbbob plugin version there. Nothing merges them.` Like the state line, it shows on every turn while the condition holds, and it costs the hook about twenty `existsSync` calls and a listing of `builds/`, with no git call. D17 (two-layouts-reported) still holds: nothing is moved or merged.
+
+  **3.** Card links follow their file (D16 (json-keys-frozen), D19 (state-paths-as-given))
+
+  Eleven `relative(root, ...)` sites in `handoff.ts`, one in `status.ts` and two in `turn.ts` now use `shownPath`. A test compares the key-and-type shape of `status --json` set against unset, with a plan card holding an open question. The card's text links through the given value under a moved root and through `.plumbbob/builds/<slug>/` when unset. The eval anatomy reader files the new `state:` line with the part above it, never as a stray.
+
+  **4.** Left for step 10
+
+  `build.ts:163` still names the detail file with `relative(...)`, and `controlInBothLayouts` prints `.plumbbob/...` literals. Both are outside this seam and in step 10's notice sweep. A four-line `named()` helper is copied from `doctor.ts`'s private one; the full check, `dead` slot included, is green.
+
+- 2026-12-13 — range 3 of 5's stop recorded — review `PLUMBBOB_STATE_DIR` and where it shows, before the skills and the docs describe it
+
+  **Summary**: `PLUMBBOB_STATE_DIR` now moves the state's root. A value inside the work tree is refused before any verb runs. A session under a moved root is a local one: it writes no ignore file and no settings, while the repo's settings and agents stay where they are. The guard refuses a session whose baseline is not in this repo, or whose recorded branch differs from this worktree's. `status` and every turn print `state: <dir>` under a moved root, and print one advisory when control files sit in both layouts. The two blockers from range 2's stop are fixed too: moves can no longer overwrite, and a flat `detail.md` keeps its ignore line. One thing for range 4: D12's text still says the line prints on the session's first turn, and step 12 should record it as printing on every turn, the way you approved it.
+
+  1. D12 (state-line-when-moved) now prints on every turn, not only the first
+  2. The variable, the refusal and the guard (step 7)
+  3. The two blockers from range 2's stop
+  4. Where it shows (step 8)
+  5. Left for step 10's sweep
+
+  **Readout**:
+
+  ```text
+  steps        2 of 2 landed
+               - 7 be7702c · 8 6d8e895
+  check        green: 1 of 1 checks, 2 landings
+  proof        met
+  decisions    7 of 7 honored
+  constraints  14 of 14 honored
+  seam         held: 2 of 2 steps, no strays
+  diff         +1271 -122 across 24 files
+               - hooks/post-edit.sh +27 -1
+               - hooks/pre-bash-commit.sh +35 -9
+               - src/cli-core.ts +49 -0
+               - src/lib/__tests__/sidecar.test.ts +77 -0
+               - src/lib/agents.ts +42 -16
+               - src/lib/git.ts +13 -0
+               - src/lib/sidecar.ts +241 -33
+               - and 17 more
+  spent        2h 58m · green first run at every landing
+  ```
+
+  **Verdict**: ● Plumb
+
+  **Recommendation**: Confirm the range and type the next run: `looks good`, then `/plumbbob:run` for steps 9 to 12. The state dir works end to end and the full check is green. The one loose end is D12's wording, which step 12 records, and the stale endings, which step 10's sweep already covers.
+
+  **1.** D12 (state-line-when-moved) now prints on every turn, not only the first
+
+  The turn hook cannot tell a harness session's first prompt from a later one, so under a moved root `state: <dir>` opens every turn's context. You approved that at step 8's pause. The plan's D12 still says "the turn hook's first line of a session". When step 12 writes D12 into `docs/decisions.md`, it should say every turn, with the reason: a driver's headless call is one prompt per session, and printing once per session would need a marker file the plan never listed.
+
+  **2.** The variable, the refusal and the guard (step 7)
+
+  `sidecarRoot` resolves the variable, and a relative value resolves against the repo root. `cli-core.ts` refuses every verb except `init`, `turn` and `relay` when the value sits inside the work tree, the repo root itself included and symlinks resolved. `start` records the branch in `.state/BRANCH` in both layouts, and records none on a detached `HEAD`. The refusal for a renamed branch tells the person to write the new name into that file. `turn`, `relay` and both shell hooks find a moved root with one `git rev-parse --show-toplevel` call and stay git-free when the variable is unset (C6 (hooks-never-wedge)). The guard does not run inside the hooks, since its baseline check needs a second git call. Under another repo's state dir the hooks would still tick that session's `TURN`, while every verb that acts on it refuses.
+
+  **3.** The two blockers from range 2's stop
+
+  P1: `moveIfAbsent` moves a file by `linkSync` and then `unlinkSync`, which fails if anything is already at the destination. `doctor`'s `moveInto` now uses the same helper. A test shows a destination written first survives (C2 (nothing-lost)). P2: `findRoot` writes the `/detail.md` ignore line whenever a flat `detail.md` exists, and `controlInBothLayouts` reports one beside the build's copy.
+
+  **4.** Where it shows (step 8)
+
+  Fourteen card and nudge links to state files go through `shownPath`. Under a moved root it names a file as the value as given joined to the path, and with the variable unset it prints the same bytes as before (D19 (state-paths-as-given)). `status --json` keeps its keys and types (C5 (status-json-stays)). The eval anatomy reader files the new line with the part above it.
+
+  **5.** Left for step 10's sweep
+
+  A few endings still print `.plumbbob/` text that is wrong under a moved root: the plan commit's "record-only, .plumbbob/ is gitignored", finish's ".plumbbob/ rides your branch", `build.ts:163`'s detail link, and the paths `controlInBothLayouts` names. A flat local session without the variable prints the same lines, so step 10's notice sweep is where they belong. `finish` leaves `.state/BRANCH` behind, and the next `start` overwrites or clears it.

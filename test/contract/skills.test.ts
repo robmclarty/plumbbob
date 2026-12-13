@@ -6,7 +6,7 @@
 // status pre-injection, wrong-state refusal, /park is Bash-only, and the
 // refine/harvest propose-then-confirm handoffs.
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -640,10 +640,10 @@ describe('refine — keep intent.md true: attack for holes + repair drift', () =
   it('writes a fresh cold read at the plan pause and ends on the plan card', () => {
     expect(data['allowed-tools']).toContain('Bash(plumbbob handoff:*)')
     expect(body).toMatch(/At the plan pause, the card follows the edit/)
-    expect(body).toMatch(/overwrite `\.plumbbob\/detail\.md`/)
+    expect(body).toMatch(/overwrite the detail file, at the path the plan card's\s+`more details` link printed/)
     expect(body).toMatch(/`plumbbob handoff --plan`'s block, relayed\s+whole/)
     // The scope line names every file the skill may write.
-    expect(body).toMatch(/touches `intent\.md`, `research\.md`\s+on a restamp the human agreed to, and `\.plumbbob\/detail\.md` at the plan pause/)
+    expect(body).toMatch(/touches `intent\.md`, `research\.md`\s+on a restamp the human agreed to, and the detail file at the plan pause/)
   })
 
   it('works at any point, refusing only with no active session', () => {
@@ -868,7 +868,7 @@ describe('a stop card waiting for its reply holds the step skills — D103 (stop
 
   it('verify refuses to write over a waiting range detail, keyed on the dashboard mark', () => {
     expect(flat('verify')).toMatch(
-      /If `\.plumbbob\/detail\.md` opens on a `# Detail · Range <N>` header and the dashboard above marks that range `← stop card waiting`, that card is still waiting: \*\*refuse\*\*/,
+      /If the detail file opens on a `# Detail · Range <N>` header and the dashboard above marks that range `← stop card waiting`, that card is still waiting: \*\*refuse\*\*/,
     )
   })
 
@@ -896,7 +896,7 @@ describe('a new step never joins a landed range — D92 (build-ranges)', () => {
   it('run and finish move a step that joined the landed range, then record again without re-rendering the card', () => {
     const run = flat('run')
     expect(run).toContain('`step 13 joined it after it landed`')
-    expect(run).toMatch(/leave `\.plumbbob\/detail\.md` as it is, fold nothing again, and run `plumbbob harvest` once more in the same turn/)
+    expect(run).toMatch(/leave the detail file as it is, fold nothing again, and run `plumbbob harvest` once more in the same turn/)
     const finish = flat('finish')
     expect(finish).toContain('`step 13 joined it after it landed`')
     expect(finish).toMatch(/leave the detail file as it is, fold nothing again, and run `plumbbob harvest` once more/)
@@ -1046,5 +1046,71 @@ describe('plan — the parts read on demand — D169 (build-on-demand)', () => {
     expect(readBeside('plan', 'agents.md')).toContain('bindings + prose only, never a conditional')
     expect(body).toContain('read `orchestration.md` beside this skill')
     expect(readBeside('plan', 'orchestration.md')).toContain("write each wide step's split")
+  })
+})
+
+describe('the skills write a state path the CLI printed, never one they compose', () => {
+  /** Every markdown file under a skill's folder, its SKILL.md and the parts it reads on demand. */
+  const files = readdirSync(skillsDir, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => ({ name: f, text: readFileSync(join(skillsDir, f), 'utf8') }))
+
+  /** A skill's body with its line breaks folded to spaces. */
+  const flat = (dir: string): string => parseSkill(dir).body.replace(/\s+/g, ' ')
+
+  it('no skill names the flat .plumbbob/detail.md, or the repo .check/ folder as plumbbob\'s output', () => {
+    for (const { name, text } of files) {
+      expect(text, name).not.toContain('`.plumbbob/detail.md`')
+      expect(text, name).not.toMatch(/`\.check\/(summary\.json|proof\.txt)`/)
+    }
+  })
+
+  it('every .plumbbob/ path a skill names is a default form or a repo path that stays in the repo', () => {
+    // settings.json and agents/ are read from the repo even under a moved root,
+    // so a skill may name them as they stand; any other state path is shown only
+    // as the default form of a path the CLI prints.
+    const allowed = /^\.plumbbob\/(settings(\.local)?\.json|agents\/|\.gitignore|\.state\/|builds\/<slug>\/((intent|detail)\.md)?|\.state\/check\/proof\.txt)?$/
+    for (const { name, text } of files) {
+      for (const [path] of text.matchAll(/\.plumbbob\/[^\s`'"),]*/g)) {
+        expect(path, `${name}: ${path}`).toMatch(allowed)
+      }
+    }
+  })
+
+  for (const [dir, printed] of [
+    ['build', "Its last line names the step's detail file (`the step's detail file is …`, `.plumbbob/builds/<slug>/detail.md` by default)"],
+    ['verify', "at the path `plumbbob build` printed as its last line when it entered the step (`the step's detail file is …`, `.plumbbob/builds/<slug>/detail.md` by default)"],
+    ['run', "the one each step's `plumbbob build` named as its last line (`the step's detail file is …`, `.plumbbob/builds/<slug>/detail.md` by default)"],
+    ['harvest', "the path `plumbbob build` prints as its last line, `the step's detail file is …`, `.plumbbob/builds/<slug>/detail.md` by default"],
+    ['finish', "at the path the card's `more details` link and `plumbbob build`'s last line print (`.plumbbob/builds/<slug>/detail.md` by default)"],
+    ['plan', '`detail.md` in the folder of the `intent.md` that `start` printed (`.plumbbob/builds/<slug>/detail.md` by default)'],
+    ['refine', "at the path the plan card's `more details` link printed (`detail.md` beside `intent.md`, `.plumbbob/builds/<slug>/detail.md` by default)"],
+  ] as const) {
+    it(`${dir} says where the CLI prints the detail file, with the default form shown once`, () => {
+      expect(flat(dir)).toContain(printed)
+      expect(flat(dir).split('.plumbbob/builds/<slug>/detail.md').length - 1).toBe(1)
+    })
+  }
+
+  it('the plan names intent.md at the path start printed', () => {
+    expect(flat('plan')).toContain('its remedy line names the plan\'s file (`frame and decide in …`)')
+    expect(flat('plan')).toContain('(`intent.md`, at the path `start` printed, `.plumbbob/builds/<slug>/intent.md` by default)')
+  })
+
+  it('build writes a link from the build folder, and the record copies it as written', () => {
+    expect(flat('build')).toContain('Write a relative link from the folder the detail file sits in, the build folder, so the plan is `intent.md`')
+    expect(flat('build')).toContain('so the record copies the link as written')
+    expect(flat('build')).not.toContain('the record re-aims it')
+  })
+
+  it('build and verify read a red proof at the path its refusal names', () => {
+    for (const dir of ['build', 'verify'] as const) {
+      expect(flat(dir)).toContain("read the proof's output at the path the refusal names (`its output is in …`, `.plumbbob/.state/check/proof.txt` by default)")
+    }
+  })
+
+  it('build and verify read a red check from the paths it prints', () => {
+    expect(flat('build')).toContain('Read the files the red check names: each failing slot\'s `raw output:` and the `Full report:` beneath them')
+    expect(flat('verify')).toContain('read the file its `Full report:` line names, then the failing slot\'s own file (its `raw output:` line)')
   })
 })

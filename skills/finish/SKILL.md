@@ -17,7 +17,9 @@ record.
 
 ## What this skill does, in order
 
-1. **Settle a stop card still waiting.** Read `.plumbbob/detail.md`. When it opens on a
+1. **Settle a stop card still waiting.** Read the build's detail file, at the path the
+   card's `more details` link and `plumbbob build`'s last line print
+   (`.plumbbob/builds/<slug>/detail.md` by default). When it opens on a
    `# Detail · Range <N>` header, the last range's stop card is waiting for its reply, and
    `/plumbbob:finish` typed at it is that reply, the move its Your Call block names
    (D102 (settle-in-one-reply)).
@@ -31,8 +33,8 @@ record.
    still to come, or a bare range of its own, leave the detail file as it is, fold nothing
    again, and run `plumbbob harvest` once more. On any other refusal, report what it names
    and stop before the report. Any other detail file, or none, has nothing waiting.
-2. **Write the report** to the active build's `report.md`
-   (`.plumbbob/builds/<slug>/report.md`), from `intent.md` + `build-log.md`.
+2. **Write the report** to the active build's `report.md`, in the same folder as the
+   detail file and `intent.md`, from `intent.md` + `build-log.md`.
    The build-log's `## Log` is already the chronological history; `plumbbob checkpoint`
    wrote a dated line for every step as it landed. **Read it as the spine; do not
    re-narrate it.** The report adds only what the log does not already carry, one `##`

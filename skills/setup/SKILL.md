@@ -1,6 +1,6 @@
 ---
 name: setup
-description: "Human-triggered driver for `plumbbob setup`: get a repo that has never used plumbbob ready for its first build. It adds only what is missing: the `.plumbbob/` folder, an empty `settings.json`, and the git excludes for the control files."
+description: "Human-triggered driver for `plumbbob setup`: get a repo that has never used plumbbob ready for its first build. It adds only what is missing: the `.plumbbob/` folder, an empty `settings.json`, and the folder's own ignore file for the control files."
 disable-model-invocation: true
 model: haiku
 allowed-tools: Bash(plumbbob setup:*)
@@ -19,14 +19,15 @@ when it is missing:
 
 - the `.plumbbob/` folder at the repo root;
 - `.plumbbob/settings.json`, seeded as `{}`, since an absent key already is the default;
-- one line per control file (`STATE`, `TURN`, `PROMPT`, `RELAY`, the in-flight markers
-  and the evidence folder inside each build, and `.check/`) in the clone's
-  `.git/info/exclude`, so git never tracks them.
+- `.plumbbob/.gitignore`, the folder's own ignore file, which lists itself, the `.state/`
+  folder that holds every control file (`STATE`, `TURN`, `PROMPT`, `RELAY`, the in-flight
+  markers, plumbbob's check output), the personal `settings.local.json`, and each build's
+  `detail.md` and `evidence/`, so git never tracks them. It is never committed, so it
+  imposes nothing on the repo.
 
 Every write is additive. An existing folder or settings file is left as it is, a line
-already in the exclude file is not written twice, and a clone that keeps the whole sidecar
-local (the `.plumbbob/` line a `plumbbob start --local` writes) keeps it that way. A second
-run adds nothing and says so.
+already in the ignore file is not written twice, and a repo that tracks that file owns it,
+so setup leaves it untouched. A second run adds nothing and says so.
 
 ## What it does
 
@@ -39,6 +40,9 @@ run adds nothing and says so.
      initial commit before `/plumbbob:plan`;
    - **git still sees a control file**: the file is already tracked, or a pattern
      re-includes it; the advisory's own remedy says which fix applies;
+   - **the shared info/exclude ignores `.plumbbob/` whole**: an earlier `--local` start
+     wrote the line, it hides build folders in every checkout, and
+     `plumbbob doctor --migrate` removes it;
    - **the repo ignores `.plumbbob/`**: build folders cannot ride the branch, and plan and
      finish commits land record-only.
 4. A refusal (not a git repository, or a legacy flat sidecar that `plumbbob doctor

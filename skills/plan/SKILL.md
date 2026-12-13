@@ -50,14 +50,16 @@ The argument only seeds how you get there.
 ## What this skill does
 
 1. **Scaffold.** If there is no active session, run `plumbbob start "<title>"`
-   to create `.plumbbob/` (baseline recorded, session opened). If a session already
-   exists, say so and edit the existing `intent.md` rather than starting over.
+   to open one (baseline recorded, build folder created); its remedy line names the plan's
+   file (`frame and decide in …`). If a session already exists, say so and edit the
+   existing `intent.md` rather than starting over.
    - **If `start` warns that the gate sees no code checks**, surface that to the
      human now (while they're still deciding, not at the first refused
      checkpoint) and offer to set the `check` key in `.plumbbob/settings.json`
      (for example `"check": "npm test"`) before any step is built.
-2. **Frame** (`intent.md` in the build folder, `.plumbbob/builds/<slug>/intent.md`), with the human: the **Problem** in plain words,
-   the **smallest thing** that solves it, what **done looks like**, and what you are
+2. **Frame** (`intent.md`, at the path `start` printed, `.plumbbob/builds/<slug>/intent.md`
+   by default), with the human: the **Problem** in plain words, the **smallest thing**
+   that solves it, what **done looks like**, and what you are
    **explicitly NOT doing**. This is the human's convergence: propose wording, but
    the human decides every line.
 3. **Research**, sized to the work. A plan is written from what you remember, and that
@@ -289,7 +291,7 @@ The argument only seeds how you get there.
    plan pause. Skip it when no step uses an agent; the loop runs identically without it.
 8. **Commit the plan.** Once the human approves the frame and steps, run
    `plumbbob checkpoint --plan` to commit the scaffold on its own: subject
-   `chore(<scope>): plan` (with a `plumbbob plan` body marker), only `.plumbbob/builds/<slug>/`,
+   `chore(<scope>): plan` (with a `plumbbob plan` body marker), only the build folder,
    a `plan <sha>` line in
    `checkpoints`. This keeps the first step's diff clean, so history reads
    baseline → plan → steps. Pass a proportional `--body` (the single-quoted stdin
@@ -299,7 +301,7 @@ The argument only seeds how you get there.
    - **The plan pause is a decision turn.** Present the framed plan for the human's call,
      its build ranges with it (each range's command and its stop, since a stop is where
      the human will be asked, and moving one is cheapest now), then give it the cold
-     read (**§ The cold read**), write the result into `.plumbbob/detail.md`, and relay `plumbbob handoff --plan`'s block whole: the CLI
+     read (**§ The cold read**), write the result into the detail file, and relay `plumbbob handoff --plan`'s block whole: the CLI
      renders the your-call block with the moves that apply before anything is recorded,
      the state table headed by Next Up, your recommendation, and a `more details` link to
      the cold read (the decision tier of the
@@ -350,8 +352,8 @@ The argument only seeds how you get there.
      (teammates will see the plan and build record in review), and a `keep it local` row
      offers the way out. You compose neither note, before the
      card or after it. When the human picks `keep it local`, run `plumbbob start --local`
-     on the open session: it excludes `.plumbbob/` in this clone, so the plan and finish
-     commits land record-only and the folder never rides the branch. Then run
+     on the open session: it ignores the build folder in this worktree, so the plan and
+     finish commits land record-only and the folder never rides the branch. Then run
      `plumbbob handoff --plan` and end on the card, which now says record-only. Once the
      plan has landed, the folder is in a commit and `start --local` refuses.
      - **Record-only variant.** When the repo's own `.gitignore` excludes `.plumbbob/`, or
@@ -380,8 +382,10 @@ Open questions, and keep it to one screen of reading. The lens:
 - a range that runs through a call the plan leaves open, so the model would make it;
 - a range that stops where no call is due, a pause the human did not need.
 
-Write what you found into `.plumbbob/detail.md`, overwriting whatever a past session
-left, the findings first and the recommendation last:
+Write what you found into the detail file, `detail.md` in the folder of the `intent.md`
+that `start` printed (`.plumbbob/builds/<slug>/detail.md` by default), overwriting
+whatever a past session left, the findings first and the recommendation last. Write each
+link from that folder, so the plan is `intent.md`:
 
 ```markdown
 # Detail · Plan · <the title>

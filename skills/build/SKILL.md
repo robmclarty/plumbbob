@@ -60,9 +60,12 @@ Without its cue a file does not apply, so leave it unread.
    step is checkpointed.
 2. **Enter the step.** Run `plumbbob build <n>`, or bare `plumbbob build` to enter the
    next undone step (records the in-flight STEP + SEAM so `/plumbbob:status` shows the step in
-   flight; the seam is awareness, not a lock). When it refuses with `no step entered` because
-   a stop card is waiting for its reply, relay the refusal whole and end the turn: the card's
-   reply is the human's, and no step is built until it records.
+   flight; the seam is awareness, not a lock). Its last line names the step's detail file
+   (`the step's detail file is …`, `.plumbbob/builds/<slug>/detail.md` by default): every
+   pause below is written to that path as printed, never to one you compose. When it
+   refuses with `no step entered` because a stop card is waiting for its reply, relay the
+   refusal whole and end the turn: the card's reply is the human's, and no step is built
+   until it records.
    - **Mirror the steps on the host's task list.** When your tools include a task list
      (`TaskCreate` and `TaskUpdate`, or `TodoWrite`), run `plumbbob status --json` once
      the step is entered and read its `tasks`: the steps of the range in play, in build
@@ -133,15 +136,17 @@ Without its cue a file does not apply, so leave it unread.
    Constraints (one structured read, citing each by its slug from `intent.md`,
    `C1 (no-new-deps)`, never a bare `C1`) → validate → **PAUSE for the human's
    approval** → only on approval, `plumbbob checkpoint <n> --body <<'BODY' … BODY`.
-   - **A red check.** Read `.check/summary.json` and the failing slot's raw output under
-     `.check/`; narrow the loop with `plumbbob check --bail --only <slots>` while you fix
-     it (the checkpoint still runs everything). A red `plan` slot alone means `plan.json`
+   - **A red check.** Read the files the red check names: each failing slot's
+     `raw output:` and the `Full report:` beneath them. Narrow the loop with
+     `plumbbob check --bail --only <slots>` while you fix it (the checkpoint still runs
+     everything). A red `plan` slot alone means `plan.json`
      is behind `intent.md`: run `plumbbob export` and check again, and treat it as red
      only when the export refuses.
    - **The checkpoint runs the proof.** When the `- proof:` line opens on a command, the
      checkpoint runs it once the gate is green, and a non-zero exit refuses and records
-     nothing: read `.check/proof.txt` and fix the code, never the proof line. Run the
-     command yourself while you build.
+     nothing: read the proof's output at the path the refusal names (`its output is in …`,
+     `.plumbbob/.state/check/proof.txt` by default), and fix the code, never the proof
+     line. Run the command yourself while you build.
    - **The body.** Proportional to the step: a line for a trivial change, a short
      paragraph for a meatier one. The CLI writes the subject and the build-log entry;
      omit `--body` for its proof, seam and diffstat fallback. `--body` reads stdin only:
@@ -161,13 +166,13 @@ Without its cue a file does not apply, so leave it unread.
      `agents.md`.
 
    **Render the pause: write the file, run handoff, paste, end the turn.** The pause is
-   one block you author none of in chat: your judgment goes into `.plumbbob/detail.md`,
+   one block you author none of in chat: your judgment goes into the detail file,
    `plumbbob handoff` renders the turn from it and its own measurements, and you paste the
    output with nothing before or after it. The latch refuses a checkpoint in the turn
    that built the step, and that refusal is the pause working: the human's next message
    is what lets it land.
 
-   *Write the detail file.* Overwrite `.plumbbob/detail.md` for this step:
+   *Write the detail file.* Overwrite the file `plumbbob build` named for this step:
 
    ```markdown
    # Detail · Step <N> · <the step title>
@@ -212,8 +217,10 @@ Without its cue a file does not apply, so leave it unread.
      reason. Never hard-wrap the Summary or the Recommendation, and never type the
      `**Recommendation**:` label. A shell command for the human gets its own fenced `sh`
      block after a colon, never a place inside a sentence.
-   - **Links and citations.** Write a relative link from `.plumbbob/`, where the file
-     lives (`builds/<slug>/intent.md`); the record re-aims it. Cite the plan's items by
+   - **Links and citations.** Write a relative link from the folder the detail file sits
+     in, the build folder, so the plan is `intent.md` and a repo file climbs out of it
+     (`../../../src/cli.ts` from `.plumbbob/builds/<slug>/`); the build log sits in the
+     same folder, so the record copies the link as written. Cite the plan's items by
      slug in plain text (`D5 (no-link-no-reconnect)`), since the plan carries no anchors.
 
    **A bare range's pause is its stop.** When the dashboard lists this step as a bare

@@ -29,8 +29,10 @@ blocker among them is caught there before the next range builds on it. A run's s
 carries its harvest
 (D100 (stop-card)):
 every open park is on the card with a proposed lean, and the reply that settles the card
-records them, so there is nothing left for this skill to do there. If
-`.plumbbob/detail.md` opens on a `# Detail · Range <N>` header, that card is still waiting:
+records them, so there is nothing left for this skill to do there. If the build's detail
+file (the path `plumbbob build` prints as its last line, `the step's detail file is …`,
+`.plumbbob/builds/<slug>/detail.md` by default) opens on a
+`# Detail · Range <N>` header, that card is still waiting:
 **refuse**, since writing this skill's detail file would overwrite the range's review, and
 point the human at the card's own reply (`looks good`, or a change to a lean).
 
@@ -53,7 +55,7 @@ one reply per item is what made a harvest a chore, and seeing every proposal at 
 the call on each one theirs. The detail file you write first is the proposal; record
 **only after** that reply confirms them:
 
-- Write the proposals into `.plumbbob/detail.md` first, under a `# Detail · Harvest`
+- Write the proposals into the detail file first, under a `# Detail · Harvest`
   header, one proposal per open item in a `## Harvest` section, with two lines indented
   beneath it:
 

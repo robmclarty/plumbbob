@@ -158,7 +158,10 @@ each. The checkpoint that landed the range's last step marked its ending as owin
 and the turn will not close on that boundary
 (D103 (stop-latched)).
 
-*Write the range's detail file.* Overwrite `.plumbbob/detail.md` in the range's shape:
+*Write the range's detail file.* Overwrite the build's detail file, the one each step's
+`plumbbob build` named as its last line (`the step's detail file is …`,
+`.plumbbob/builds/<slug>/detail.md` by default), in the range's shape; a `no stop card to
+render` refusal names the same path in its remedy:
 
 ```markdown
 # Detail · Range <N> · <the stop, as the plan words it>
@@ -286,7 +289,7 @@ parked) and a class outside the three, and it refuses a range no card showed; fi
 refusal names, run `plumbbob handoff --stop` again, and end the turn on what it prints. One refusal takes another
 path: `step 13 joined it after it landed` means a blocker went into the range the card
 reviews. Move that step to a range still to come, or a bare range of its own, leave
-`.plumbbob/detail.md` as it is, fold nothing again, and run `plumbbob harvest` once more in
+the detail file as it is, fold nothing again, and run `plumbbob harvest` once more in
 the same turn, which records; `plumbbob handoff --stop` would refuse there.
 
 ## The hard contracts

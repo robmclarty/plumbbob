@@ -151,15 +151,17 @@ memory.
 - **Open questions for holes, edits for drift.** New uncertainty goes to
   `## Open questions`; settled drift gets repaired in place once the human OKs it.
 - **Refine the plan, not the code.** `/plumbbob:refine` touches `intent.md`, `research.md`
-  on a restamp the human agreed to, and `.plumbbob/detail.md` at the plan pause, and nothing
+  on a restamp the human agreed to, and the detail file at the plan pause, and nothing
   else; turning a decision into a diff is `/plumbbob:build` or your own hands, never this
   skill.
 - **At the plan pause, the card follows the edit.** While the state above shows
   `last checkpoint` as `none yet`, the plan still waits on its card, and the card's
   recommendation is a read of the plan as it was. Once the edits are written, read the plan
-  cold as it now stands and overwrite `.plumbbob/detail.md` in the shape `/plumbbob:plan`
-  gives it (`# Detail · Plan · <the title>`, three numbered findings at most,
-  `## Recommendation` last), then end the turn on `plumbbob handoff --plan`'s block, relayed
+  cold as it now stands and overwrite the detail file, at the path the plan card's
+  `more details` link printed (`detail.md` beside `intent.md`,
+  `.plumbbob/builds/<slug>/detail.md` by default), in the shape `/plumbbob:plan` gives it
+  (`# Detail · Plan · <the title>`, three numbered findings at most, `## Recommendation`
+  last), then end the turn on `plumbbob handoff --plan`'s block, relayed
   whole; it carries the questions table. Skip the read and the card says its recommendation
   predates the last plan change.
 - **An exported plan follows the edit.** When the build folder holds a `plan.json`, every

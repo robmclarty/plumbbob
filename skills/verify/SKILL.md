@@ -18,10 +18,10 @@ this skill verifies it the same way: **it reads the diff, not the author**
 
 1. **Check.** Run `plumbbob check` (the heavy gate: checkride unless the repo
    configures a `check` override). If it comes back **red**, stop here: the gate
-   names the failing slots and where each tool's raw output landed: read
-   `.check/summary.json`, then the failing slot's own file (`.check/<slot>.json` or
-   `.check/<slot>.stdout.txt`) for the actual diagnostics instead of scraping
-   scrollback. One red is no stop: a check named `plan` alone means `plan.json` is behind
+   names the failing slots and where each tool's raw output landed: read the file its
+   `Full report:` line names, then the failing slot's own file (its `raw output:` line)
+   for the actual diagnostics instead of scraping scrollback. A configured `check`
+   command prints its own output instead. One red is no stop: a check named `plan` alone means `plan.json` is behind
    `intent.md`, so run `plumbbob export` and check again, and treat it as red only when
    the export refuses and names its findings. Otherwise report what failed and do **not** pause for approval; there is
    nothing to approve yet. The human fixes it and re-invokes. (Exit 2 means the gate
@@ -40,8 +40,8 @@ this skill verifies it the same way: **it reads the diff, not the author**
    trace) and name it in its envelope's `evidence[]`. Those are the CLI's to show:
    `plumbbob handoff` lists each one as a link under the Readout, so leave the paths out
    of your review, and never treat one as proof the step is done.
-3. **Self-review** *(a single structured read)*. Read `git diff` and
-   `intent.md` in the build folder (`.plumbbob/builds/<slug>/intent.md`), then in one pass check the diff against:
+3. **Self-review** *(a single structured read)*. Read `git diff` and `intent.md`, which
+   sits in the build folder beside the detail file, then in one pass check the diff against:
    - the current step's **proof**: is it actually met?
    - the **Decisions**: does anything contradict a settled call?
    - the **Constraints**: are any violated?
@@ -61,19 +61,21 @@ this skill verifies it the same way: **it reads the diff, not the author**
    explicit approval**. This is the convergence beat; the human is the clock. Never
    checkpoint without it. A verify pause is a decision turn, and the
    [turn anatomy](https://github.com/robmclarty/plumbbob/blob/main/docs/presentation.md)
-   fixes it as one block. You author none of it in the chat. Your judgment goes into
-   `.plumbbob/detail.md`; `plumbbob handoff` renders the whole turn from that file and its
+   fixes it as one block. You author none of it in the chat. Your judgment goes into the
+   detail file, at the path `plumbbob build` printed as its last line when it entered the
+   step (`the step's detail file is …`, `.plumbbob/builds/<slug>/detail.md` by default),
+   never a path you compose; `plumbbob handoff` renders the whole turn from that file and its
    own measurements; you paste its output and write nothing before or after it. The rule
    is positional on purpose: with the relay as the turn's whole text, no line is left for
    "here is the pause", for reading the check verdict back in prose, or for a closing
    courtesy. Each fact appears once, in its part.
 
-   *Write the detail file.* If `.plumbbob/detail.md` opens on a `# Detail · Range <N>`
+   *Write the detail file.* If the detail file opens on a `# Detail · Range <N>`
    header and the dashboard above marks that range `← stop card waiting`, that card is still
    waiting: **refuse**, since writing this skill's detail file would overwrite the range's
    review, and point the human at the card's own reply (`looks good`, or a change to a
-   lean). Otherwise, before you call `plumbbob handoff`, overwrite
-   `.plumbbob/detail.md`. It is the wire handoff parses, and it is the only path by which
+   lean). Otherwise, before you call `plumbbob handoff`, overwrite the detail file. It is
+   the wire handoff parses, and it is the only path by which
    the judgment you formed in steps 2 through 4 reaches the turn:
 
    ```markdown
@@ -232,8 +234,9 @@ this skill verifies it the same way: **it reads the diff, not the author**
    touch the changelog; that is the human's `/version` call. A proof that opens on a
    command runs here, after the green gate and before anything is recorded. When it exits
    non-zero the checkpoint prints `checkpoint refused (the proof is red, ...)` and records
-   nothing, exactly as a red check does: read `.check/proof.txt`, surface what failed, and
-   stop. Never edit the proof line to get past it. And if step 5 surfaced a
+   nothing, exactly as a red check does: read the proof's output at the path the
+   refusal names (`its output is in …`, `.plumbbob/.state/check/proof.txt` by default),
+   surface what failed, and stop. Never edit the proof line to get past it. And if step 5 surfaced a
    drifted subject the human approved, land *that* subject by adding `-m "<subject>"`,
    overriding the title-derived default for this one commit; unpresented, the CLI's
    deterministic subject stands.
@@ -278,7 +281,7 @@ instead.**
   exception, as step 1 says.
 - **You review; you do not build.** If the self-review finds a problem, surface it
   and stop; fixing is a new build beat, not part of verify. The one file the tick writes
-  is `.plumbbob/detail.md`, the turn's presentation; it never edits the diff under review.
+  is the detail file, the turn's presentation; it never edits the diff under review.
 - **`after`-agents advise; they never gate**. Their output feeds the
   self-review; checkride gates, the human approves. `blocked` → unblock and re-run;
   `drift` → `/plumbbob:refine` before checkpointing. No code path makes them blocking.

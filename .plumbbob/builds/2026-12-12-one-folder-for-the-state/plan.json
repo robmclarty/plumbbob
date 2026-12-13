@@ -6,7 +6,7 @@
   },
   "source": {
     "path": ".plumbbob/builds/2026-12-12-one-folder-for-the-state/intent.md",
-    "sha256": "8ddb02320c2c43441ad556bedb851b87ae9f23c633695c2d02cf44188d512ef9"
+    "sha256": "27cd1bbc90cc9faf66f41b7695208965ac3729997ec1c2bf59054f64471cc26c"
   },
   "contract_paths": [],
   "decisions": [
@@ -308,7 +308,7 @@
         "card links follow D19 (state-paths-as-given), Rob's answer to Q2 (card-links-under-a-moved-root) at the stop before this range. `stateJson` (`status.ts:235`) carries no path as a field, but `card.text` holds links built from `relative(root, intentPath(...))` (`handoff.ts:863`, `:1779`), and those follow the file (D16 (json-keys-frozen)), so the test compares keys and types. The anatomy reader in `test/evals/helpers/anatomy.ts` files the new line where it belongs.",
         "from range 2's stop (P3, blocker; Rob hit it live on 2026-12-12): an older plumbbob writing into the old layout after the move is seen only by `doctor`. `status` and the turn hook print one advisory line when `controlInBothLayouts` finds control files in both layouts, naming the layout this CLI reads and the plugin version to check, and still merge nothing (D17 (two-layouts-reported))."
       ],
-      "landed": false
+      "landed": true
     },
     {
       "id": "step-9",
@@ -407,6 +407,7 @@
       },
       "context": [
         "dated revision or retirement notes go on plumbbob D33 (info-exclude), D81 (detail-file) and D116 (links-re-rooted), which the spec names, and on D26 (build-folders), D28 (state-cursor), D31 (doctor-migrate), D117 (publish-on-the-card) and D126 (setup-before-start), which it touches without naming. The note on D81 names the six later decisions that quote the flat path (D103 (stop-latched), D104 (harvest-records), D107 (short-linked-paths), D110 (reply-after-the-card), D113 (short-card), D173 (read-dated-to-plan)), so one note covers them.",
+        "from range 3's stop: D12 (state-line-when-moved) is recorded as built and approved at step 8's pause, with `state: <dir>` opening every turn's context under a moved root, not only a session's first, because the turn hook cannot tell a first prompt from a later one and a driver's headless call is one prompt per session.",
         "D14 (dispatched-build) is how this build was run and is not recorded. The spec's constraints are this build's own and are cited by slug, never as plumbbob's C numbers.",
         "the text `keyframes.md` needs is written out in the agent's report for the stop card: D17 (two-planes), M2 (lib), M6 (record), and one line per new decision in the form the file keeps. The build edits nothing there (C11 (keyframes-stay))."
       ],
