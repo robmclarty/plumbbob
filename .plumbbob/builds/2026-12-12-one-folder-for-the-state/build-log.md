@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 14 — test(evals): the sweep and the live run
+**Current step:** none (at the boundary)
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -36,7 +36,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 11. docs: the layout, the ignore file, and the state dir
 - ☑ 12. docs(decisions): record the layout and the state dir
 - ☑ 13. test: the upgrade matrix
-- ☐ 14. test(evals): the sweep and the live run
+- ☑ 14. test(evals): the sweep and the live run
 - ☑ 15. fix(start): a moved root keeps a finished record
 
 ## Park list
@@ -521,3 +521,60 @@ folder, so it rides the branch into the PR.)*
 
 - 2026-12-13 — step 15 checkpointed · 0322942f9 — fix(start): a moved root keeps a finished record (1 drift, 7m)
 - 2026-12-13 — step 13 checkpointed · 560bff83c — test: the upgrade matrix (5m)
+- 2026-12-13 — step 14 checkpointed · d457e9ce6 — test(evals): the sweep and the live run (1 drift, 96m)
+- 2026-12-13 — range 5 of 5's stop recorded — the final read: the upgrade matrix, the sweep's receipt beside the last one, and what the live run showed for Q1 (add-dir-live); then `/plumbbob:finish`
+
+  **Summary**: All three steps landed green. Step 15 makes `start` refuse under a moved root while `local/` holds a record, and renumbers the citations the refs scanner skips. The 17-case upgrade matrix passed, and its one surprise is P8, now a line in [drivers.md](../../../docs/drivers.md). The sweep read 90/95 with no fail: eighteen contracts at 5/5, and c7 at 0/5, all invalid, on the same pattern as its 1/5 last time ([receipt](../../../docs/evals/2026-12-13.md)). The live run answers Q1 (add-dir-live), and the answer differs from the docs' lean. The file tools reach the state dir without `--add-dir` in both modes, under the skills' own grant. Only the Bash tool is refused there under `acceptEdits` until the flag is passed ([record](../../../docs/evals/2026-12-13-state-dir-live.md)). Three doc pages now say so. Q1 is now marked resolved in `intent.md` with the run's answer.
+
+  1. Step 14 corrected three pages outside its seam
+  2. The live run took a fifth arm
+  3. Step 13 landed as drafted
+  4. c7 is the instrument, not this build
+
+  **Readout**:
+
+  ```text
+  steps        3 of 3 landed
+               - 15 0322942 · 13 560bff8 · 14 d457e9c
+  check        green: 1 of 1 checks, 3 landings
+  proof        met
+  decisions    3 of 3 honored
+  constraints  14 of 14 honored
+  seam         strayed: 4 paths outside 2 steps' seams
+               - step 15: keyframes.md
+               - step 14: docs/cli-reference.md and 2 others
+  diff         +1008 -32 across 17 files
+               - docs/cli-reference.md +4 -3
+               - docs/drivers.md +23 -14
+               - docs/evals/2026-12-13-state-dir-live.md +59 -0
+               - docs/evals/2026-12-13.md +177 -0
+               - docs/evals/README.md +2 -0
+               - docs/troubleshooting.md +3 -2
+               - keyframes.md +32 -4
+               - and 10 more
+  spent        108 min · green first run at every landing · 2 drift warnings
+  ```
+
+  **Verdict**: ◐ A hair off (seam strayed)
+
+  **Recommendation**: Approve the range, then run `/plumbbob:finish`. Before finish, remove the scratch worktree step 13 was drafted in:
+
+  ```sh
+  git worktree remove ../wt-step13
+  ```
+
+  **1.** Step 14 corrected three pages outside its seam
+
+  The plan's note told step 14 to correct `docs/drivers.md` if the run disagreed, and the run did. `docs/cli-reference.md` and `docs/troubleshooting.md` repeated the same lean, so they changed with it. That is the `◐` on step 14's landing. Step 15's `◐` is `keyframes.md`, the text you applied at range 4's stop, which rode its commit.
+
+  **2.** The live run took a fifth arm
+
+  Arms 1 to 4 crossed the two modes with the flag on and off. Arm 3 (`acceptEdits`, no flag) still wrote the plan and the detail file, so a fifth arm took `Edit` and `Write` out of `--allowedTools`. It wrote them anyway, which points at the plan and build skills' own `allowed-tools: Read, Edit, Write` as the grant. The denials in arms 3 and 5 were all shell commands (`cat >`, `cat`, `ls`) aimed at the state dir, and they cost one to four turns a session. A probe hook on a plugin copy logged the variable from every Bash call, both shell hooks, and the CLI's `turn` and `relay`.
+
+  **3.** Step 13 landed as drafted
+
+  The draft in `../wt-step13` was copied over unchanged and passed against HEAD, on top of steps 7 to 15. It cites no decision numbers, so the renumbering missed nothing there. The worktree is still on disk.
+
+  **4.** c7 is the instrument, not this build
+
+  In all five c7 runs the model declined to build by hand once it couldn't invoke the build skill itself, so the validity check (it engaged with the work) voided each run. c7 has read 0 or 1 of 5 at every receipt since 2026-10-19.

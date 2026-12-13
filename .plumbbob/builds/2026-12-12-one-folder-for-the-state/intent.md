@@ -201,7 +201,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
     - note: the spec's eight cases: an old tracked session mid-step; an old flat local session with the blanket line; a linked worktree beside a main checkout with tracked builds; a repo whose own ignore file covers `.plumbbob/`; a repo that tracks `.plumbbob/.gitignore`; two builds switched with `use`, each with its own detail file; a moved root; a moved root pointed at another repo's session.
     - note: three more from the research: a repo at rest holding flat `TURN`, `PROMPT` and `RELAY` and no `STATE`; `start --local` beside a lone tracked build; an old session whose first verb after the upgrade is `checkpoint`. The old layouts are written by hand, since the source CLI no longer writes them.
     - note: three more from the questions settled on 2026-12-12: a moved root pointed at another worktree of the same repo (D10 (guard-by-baseline)); control files present in both layouts, left where they are and reported by `doctor` (D17 (two-layouts-reported)); a tracked `.plumbbob/.gitignore` with no `.state/` line, where a landed step's commit holds no control file (D18 (stage-around-uncovered)).
-14. [ ] test(evals): the sweep and the live run
+14. [x] test(evals): the sweep and the live run
     - seam: `docs/evals/`
     - proof: the build output is rebuilt (`pnpm build`) before anything runs; the latched sweep is run once on an idle machine and its receipt lands in `docs/evals/`, with any contract that fell named beside its number at its last receipt; one headless plan-then-build run with `PLUMBBOB_STATE_DIR` outside the worktree answers Q1 (add-dir-live), with and without `--add-dir`; and one full `pnpm check` is green
     - model: the session runs it; no sub-agent
@@ -265,9 +265,7 @@ Phase 6 crosses a stop, so two rules hold it. The two reviewers read steps 9 to 
 
 ## Open questions
 
-- **Q1 (add-dir-live)**: Can a headless run write to a state dir outside its worktree?, *deferred:* 2026-12-12, until step 14's live run, with and without --add-dir
-  - *plain:* The model writes `intent.md` and the detail file with its file tools, so a host that refuses a write outside the working directory makes `--add-dir <state dir>` a requirement on every driver. Claude Code's docs, read 2026-12-12, say the answer turns on the permission mode: `acceptEdits` approves edits only inside the working directory and the added ones, a headless run denies anything that would prompt, and `bypassPermissions` skips the prompt.
-  - *lean:* Expect the flag to be needed under `acceptEdits` and not under `bypassPermissions`. Document it as required, and let step 14's run confirm, with and without the flag, in both modes.
+- **Q1 (add-dir-live)**: Can a headless run write to a state dir outside its worktree?, *resolved:* 2026-12-13, yes for the file tools in both modes, under the skills' own `Read`, `Edit` and `Write` grant; under `acceptEdits` the Bash tool is refused there until `--add-dir` is passed, so drivers pass it. Step 14's live run, five arms, recorded in `docs/evals/2026-12-13-state-dir-live.md`
 - **Q2 (card-links-under-a-moved-root)**: How does a card link to a state file under a moved root?, *resolved:* 2026-12-12, the path as given in `PLUMBBOB_STATE_DIR` joined to the file; Rob took the lean at range 2's stop, as D19 (state-paths-as-given)
 - **Q3 (card-links-for-the-chat)**: Should `handoff` re-aim the Summary's relative links to the repo root when it renders the card?, *resolved:* 2026-12-12, no; Rob took the lean, and the module is deleted, as D5 (detail-beside-intent)
 - **Q4 (keep-local-on-an-open-session)**: What replaces the blanket line `start --local` writes on an open tracked session?, *resolved:* 2026-12-12, `builds/<slug>/` joins the ignore file; Rob took the lean, as D13 (keep-local-ignores-the-build)

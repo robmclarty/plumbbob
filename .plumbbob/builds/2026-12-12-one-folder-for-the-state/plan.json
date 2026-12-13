@@ -6,7 +6,7 @@
   },
   "source": {
     "path": ".plumbbob/builds/2026-12-12-one-folder-for-the-state/intent.md",
-    "sha256": "9b7f04615684bb1848e1ce9b50f0416e4a8de2e82b50c776c2de6acc40fe3a03"
+    "sha256": "68605ca823d5def2886f340e2aa34a439d33ff99a5e87db95d769ac406681c97"
   },
   "contract_paths": [],
   "decisions": [
@@ -459,7 +459,7 @@
         "the receipt names what in the upgrade matrix was a surprise. If the run disagrees with `docs/drivers.md`, the page is corrected in this step.",
         "from range 4's stop (P8, blocker): under a state dir that holds another repo's session, the turn hook still ticks that session's `TURN` and `MARK`, since the guard needs a git call the hooks may not make (C6 (hooks-never-wedge)). `docs/drivers.md` says so in one line, beside what the guard refuses."
       ],
-      "landed": false
+      "landed": true
     },
     {
       "id": "step-15",
