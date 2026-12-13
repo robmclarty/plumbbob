@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       checkride:
-        specifier: 0.20.0
-        version: 0.20.0
+        specifier: 0.27.1
+        version: 0.27.1(ajv@8.20.0)(jsonc-parser@3.3.1)(yaml@2.9.1)
     devDependencies:
       '@ast-grep/cli':
         specifier: 0.51.1
@@ -1319,10 +1319,21 @@ packages:
   chardet@2.2.0:
     resolution: {integrity: sha512-rddelWYNPRrXq6PtNEN2S3f6t9ILzvqaN5pVgi4kqt9jHQaXIial9PznB5iSPVlQSLNaaH22ItWz3EJtQ10+OA==}
 
-  checkride@0.20.0:
-    resolution: {integrity: sha512-A6EbzA/xtsWbIi4pwGDH8uwu3yQQBF9PwDbx6O3o0JJ8qOa0xz/fdnCkPEAMPQNajQJ9l7k46zaa0HBMwjk9cw==}
+  checkride@0.27.1:
+    resolution: {integrity: sha512-/kZFXVyQC2wmGWNG7gIBag3dmAYSnpKs/8bUKD7zM2/L3ytzR45fDNrUNDLQvkBwyktrv53d6eJhONdN5SXjqw==}
     engines: {node: '>=22.18.0', pnpm: '>=9.0.0'}
     hasBin: true
+    peerDependencies:
+      ajv: ^8.0.0
+      jsonc-parser: ^3.0.0
+      yaml: ^2.0.0
+    peerDependenciesMeta:
+      ajv:
+        optional: true
+      jsonc-parser:
+        optional: true
+      yaml:
+        optional: true
 
   chownr@3.0.0:
     resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
@@ -3492,7 +3503,11 @@ snapshots:
 
   chardet@2.2.0: {}
 
-  checkride@0.20.0: {}
+  checkride@0.27.1(ajv@8.20.0)(jsonc-parser@3.3.1)(yaml@2.9.1):
+    optionalDependencies:
+      ajv: 8.20.0
+      jsonc-parser: 3.3.1
+      yaml: 2.9.1
 
   chownr@3.0.0: {}
 

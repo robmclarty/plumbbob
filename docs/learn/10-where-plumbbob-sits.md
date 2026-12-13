@@ -145,8 +145,9 @@ so record it.
 **Done means exit 0.** checkride is the gate every tool on this page aliases,
 `"check": "checkride"` in each repo, and plumbbob's pause measures it at every step; the
 plugin bundles its own copy and runs it in-process against the config your repo wrote.
-Since plumbbob 0.14.1 that copy is the current release, 0.20.0, on 2026-11-05, with
-language packs for ts, go, rust, python, terraform, bash, and odin. On npm as
+That copy is checkride 0.27.1, from 2026-12-13. This course scaffolds with 0.20.0, the
+release it was written against, which already has language packs for ts, go, rust,
+python, terraform, bash, and odin. On npm as
 [`checkride`](https://www.npmjs.com/package/checkride).
 
 ![checkride's verdict: pnpm check in the sift repo runs nine checks, each green, and ends in exit 0, done, beside the red path where a broken test means exit 1, not done, .check/summary.json names the slot, and you fix the root cause and run it again](./media/checkride.svg)
