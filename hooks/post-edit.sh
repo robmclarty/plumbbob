@@ -25,7 +25,33 @@ find_root() {
   return 1
 }
 
-root=$(find_root) || exit 0 # no active build here: no feedback
+# With PLUMBBOB_STATE_DIR set, the state sits outside the tree, where walking up
+# cannot reach it: the repo root comes from `git rev-parse --show-toplevel`, the one
+# git call a hook makes and only then, and the state from the variable, a relative
+# value read from the repo root. A missing folder, or one inside the work tree,
+# finds no session. Unset, the walk above finds the root with no git call at all.
+state_dir_root() {
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  [ -n "$root" ] || return 1
+  case "$PLUMBBOB_STATE_DIR" in
+    /*) sd="$PLUMBBOB_STATE_DIR" ;;
+    *) sd="$root/$PLUMBBOB_STATE_DIR" ;;
+  esac
+  sd=$(cd "$sd" 2>/dev/null && pwd -P) || return 1
+  top=$(cd "$root" 2>/dev/null && pwd -P) || return 1
+  case "$sd/" in "$top/"*) return 1 ;; esac
+  return 0
+}
+
+if [ -n "$(printf '%s' "${PLUMBBOB_STATE_DIR:-}" | tr -d '[:space:]')" ]; then
+  state_dir_root || exit 0
+else
+  root=$(find_root) || exit 0
+  sd="$root/.plumbbob"
+fi
+# No active tracked build here (STATE absent or empty, the `--local` layout and
+# every session under a moved root): no feedback.
+[ -s "$sd/.state/STATE" ] || [ -s "$sd/STATE" ] || exit 0
 
 input=$(cat)
 path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null)

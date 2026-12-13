@@ -8,7 +8,7 @@ import { existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { detectGate } from '../lib/check.ts'
 import { readTemplate, stampTemplate } from '../lib/templates.ts'
-import { hasCommit, headSha, isDirtyBeyond } from '../lib/git.ts'
+import { currentBranch, hasCommit, headSha, isDirtyBeyond } from '../lib/git.ts'
 import {
   findRoot,
   DIRNAME,
@@ -29,6 +29,9 @@ import {
   setGrant,
   seedTurn,
   stampTick,
+  recordBranch,
+  shownPath,
+  stateMoved,
 } from '../lib/sidecar.ts'
 import { SETTINGS_SCAFFOLD, scaffoldSettings } from '../lib/settings.ts'
 import { markPlan } from '../lib/planmark.ts'
@@ -59,7 +62,10 @@ const CHECK_ECHO = 'checkride (set a "check" key in .plumbbob/settings.json to o
 export async function start(cwd: string, args: ReadonlyArray<string>): Promise<number> {
   const positionals = args.filter((a) => !a.startsWith('--'))
   const allowDirty = args.includes('--allow-dirty')
-  const local = args.includes('--local')
+  // A session under a moved root is a local one: nothing outside the repo can
+  // be tracked, so its record goes in the state dir's `local/`.
+  const keepLocalAsked = args.includes('--local')
+  const local = keepLocalAsked || stateMoved()
   const title = (positionals[0] ?? '').trim()
   const slug = (flagValue(args, '--slug') ?? datedSlug(title)).trim()
   // Every advisory the session accrues on its way open, collected rather than
@@ -68,7 +74,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
 
   // `--local` on a session already open is the plan card's way out: keep this
   // build untracked before its plan commit lands. It needs no title.
-  const open = local ? findRoot(cwd) : null
+  const open = keepLocalAsked ? findRoot(cwd) : null
   if (open !== null && hasSession(open)) {
     return keepLocal(open)
   }
@@ -161,6 +167,10 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
   // under --local, which has no cursor. The cursor lives in STATE, not
   // settings.local.json, so that personal overlay stays purely human-owned.
   beginSession(root, local ? null : slug)
+  // The branch HEAD names, so a state dir later read from another worktree of
+  // this repo, which holds the same baseline, is still told apart. A detached
+  // HEAD records none and clears what an earlier session left.
+  recordBranch(root, currentBranch(root))
   // Scaffold the tracked settings.json ONLY when absent, and seed it EMPTY: the
   // human owns this file once it exists, so a re-start must never touch it
   // (see scaffoldSettings). A local session seeds none: a file it wrote at
@@ -184,7 +194,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
   writeFileSync(join(dir, 'intent.md'), stampBuild(readTemplate('intent.md'), title))
   writeFileSync(join(dir, 'build-log.md'), stampBuild(readTemplate('build-log.md'), title))
   writeIgnores(root, local ? [LOCAL_IGNORE_LINE] : [])
-  const intentLocation = local ? '.plumbbob/local/intent.md' : `.plumbbob/builds/${slug}/intent.md`
+  const intentLocation = shownPath(root, join(dir, 'intent.md'))
 
   // The plan's entry stamp for the checkpoint latch: set TICK to the current
   // TURN, so `checkpoint --plan` only lands once the harness ledger records a

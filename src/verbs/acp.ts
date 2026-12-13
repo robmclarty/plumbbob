@@ -14,7 +14,7 @@ import { createAcpProxy, parseStatus, type BuildStatus, type RpcMessage, type Tu
 import { spawnAcpAgent } from '../lib/acp-agent.ts'
 import { isDirtyBeyond } from '../lib/git.ts'
 import { SETTINGS_SCAFFOLD } from '../lib/settings.ts'
-import { findRoot, findSessionRoot, readRelay, readTurn, sidecarRoot } from '../lib/sidecar.ts'
+import { findRoot, findSessionRoot, readRelay, readTurn, repoSidecar, sidecarRoot } from '../lib/sidecar.ts'
 import { statusOutput } from './status.ts'
 
 /** The longest line either side may send, the ACP SDK's own cap. */
@@ -137,14 +137,15 @@ function readMark(cwd: string): TurnMark {
  * Why a new thread may not open here: the repo uses plumbbob, no build is
  * active and the tree is dirty, the case `start` refuses
  * (D22 (clean-baseline)), so a build never begins over someone's edits. A repo
- * with no `.plumbbob/` opens whatever its tree holds: the thread is a plain Claude
+ * uses plumbbob when its own `.plumbbob/` is there or a moved state root is. A
+ * repo with neither opens whatever its tree holds: the thread is a plain Claude
  * thread there until a plan starts, and `start` makes the same refusal then. A
  * tree whose state will not read is refused too, since a check that cannot run
  * must not wave a thread through.
  */
 export function refusal(cwd: string): string | null {
   const root = findRoot(cwd)
-  if (root === null || !existsSync(sidecarRoot(root))) {
+  if (root === null || !(existsSync(repoSidecar(root)) || existsSync(sidecarRoot(root)))) {
     return null
   }
   try {

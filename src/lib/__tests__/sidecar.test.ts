@@ -6,6 +6,8 @@ import {
   activeBuild,
   basePath,
   controlDir,
+  controlInBothLayouts,
+  moveIfAbsent,
   detailPath,
   evidenceDir,
   findSessionRoot,
@@ -657,5 +659,80 @@ describe('per-build stats (research/07 Build 2b)', () => {
     // ignore lines hold may match it.
     writeIgnores(dir)
     expect(gitIgnores(dir, '.plumbbob/builds/stats-build/stats.json')).toBe(false)
+  })
+})
+
+describe('moveIfAbsent: the destination is taken atomically, C2 (nothing-lost)', () => {
+  it('leaves a destination written first as it is, and the source where it was', () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, 'old'), 'the old copy\n')
+    writeFileSync(join(dir, 'new'), 'written first\n')
+    expect(moveIfAbsent(join(dir, 'old'), join(dir, 'new'))).toBe(false)
+    expect(readFileSync(join(dir, 'new'), 'utf8')).toBe('written first\n')
+    expect(readFileSync(join(dir, 'old'), 'utf8')).toBe('the old copy\n')
+  })
+
+  it('moves a file to a free name, making its folder, and reports the move', () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, 'TURN'), '4\n')
+    expect(moveIfAbsent(join(dir, 'TURN'), join(dir, '.state', 'TURN'))).toBe(true)
+    expect(readFileSync(join(dir, '.state', 'TURN'), 'utf8')).toBe('4\n')
+    expect(existsSync(join(dir, 'TURN'))).toBe(false)
+  })
+
+  it('moves a folder only to a free name, and never into a full one', () => {
+    const dir = makeTempDir()
+    mkdirSync(join(dir, 'evidence', '1'), { recursive: true })
+    writeFileSync(join(dir, 'evidence', '1', 'shot.png'), 'png')
+    mkdirSync(join(dir, 'local', 'evidence', '2'), { recursive: true })
+    expect(moveIfAbsent(join(dir, 'evidence'), join(dir, 'local', 'evidence'))).toBe(false)
+    expect(existsSync(join(dir, 'evidence', '1', 'shot.png'))).toBe(true)
+    expect(existsSync(join(dir, 'local', 'evidence', '2'))).toBe(true)
+  })
+
+  it('does nothing, and makes no folder, when the source is not there', () => {
+    const dir = makeTempDir()
+    expect(moveIfAbsent(join(dir, 'gone'), join(dir, 'sub', 'gone'))).toBe(false)
+    expect(existsSync(join(dir, 'sub'))).toBe(false)
+  })
+})
+
+describe('a flat detail file written after the move', () => {
+  /** A repo already in the new layout, on build `b`, with a detail file in the build's folder. */
+  function moved(): string {
+    const dir = makeTempRepo()
+    mkdirSync(buildDir(dir, 'b'), { recursive: true })
+    writeFileSync(join(buildDir(dir, 'b'), 'intent.md'), '# B\n')
+    writeFileSync(join(buildDir(dir, 'b'), 'detail.md'), 'the moved copy\n')
+    writeControl(statePath(dir), 'b\n')
+    return dir
+  }
+
+  it('gets its ignore line on the next verb, though nothing needed moving', () => {
+    const dir = moved()
+    writeIgnores(dir)
+    findRoot(dir)
+    expect(readFileSync(ignorePath(dir), 'utf8').split('\n')).not.toContain('/detail.md')
+    writeFileSync(join(sidecarRoot(dir), 'detail.md'), 'written on older skill text\n')
+    findRoot(dir)
+    expect(readFileSync(ignorePath(dir), 'utf8').split('\n')).toContain('/detail.md')
+    const seen = execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })
+    expect(seen).not.toContain('detail.md')
+  })
+
+  it('is reported beside the build\'s copy as a file in both layouts, and neither copy moves', () => {
+    const dir = moved()
+    writeFileSync(join(sidecarRoot(dir), 'detail.md'), 'written on older skill text\n')
+    expect(controlInBothLayouts(dir)).toContain('.plumbbob/detail.md')
+    migrateLayout(dir)
+    expect(readFileSync(join(buildDir(dir, 'b'), 'detail.md'), 'utf8')).toBe('the moved copy\n')
+    expect(readFileSync(join(sidecarRoot(dir), 'detail.md'), 'utf8')).toBe('written on older skill text\n')
+  })
+
+  it('is not reported when the build has no detail file of its own', () => {
+    const dir = moved()
+    writeFileSync(join(sidecarRoot(dir), 'detail.md'), 'flat\n')
+    execFileSync('rm', [join(buildDir(dir, 'b'), 'detail.md')])
+    expect(controlInBothLayouts(dir)).not.toContain('.plumbbob/detail.md')
   })
 })

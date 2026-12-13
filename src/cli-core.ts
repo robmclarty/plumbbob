@@ -37,6 +37,9 @@ import { agent } from './verbs/agent.ts'
 import { relay } from './verbs/relay.ts'
 import { turn } from './verbs/turn.ts'
 import { acp } from './verbs/acp.ts'
+import { findRepoRoot } from './lib/git.ts'
+import { branchPath, shownPath, STATE_DIR_ENV, stateDirProblem, stateMoved } from './lib/sidecar.ts'
+import { notice } from './lib/notice.ts'
 
 type Flag = {
   readonly name: string
@@ -539,6 +542,47 @@ async function dispatch(verb: string, cwd: string, rest: ReadonlyArray<string>):
   }
 }
 
+// The verbs a moved state root never refuses: `init` reads no session, and the
+// two hooks exit 0 by contract, finding no session where the root is refused.
+const STATE_DIR_EXEMPT: ReadonlySet<string> = new Set(['init', 'turn', 'relay'])
+
+/**
+ * The refusal every verb prints when the state's root has moved somewhere it
+ * may not be used from here, or null when it may, or has not moved.
+ *
+ * Checked once, before dispatch, so no verb reads or writes a state dir inside
+ * the work tree or a session another repo or worktree opened. Costs nothing
+ * when the variable is unset; outside a git repo the verb's own refusal says
+ * so.
+ */
+function stateDirRefusal(verb: string, cwd: string): string | null {
+  if (!stateMoved() || STATE_DIR_EXEMPT.has(verb)) return null
+  const root = findRepoRoot(cwd)
+  const problem = root === null ? null : stateDirProblem(root)
+  if (root === null || problem === null) return null
+  const given = shownPath(root, problem.dir)
+  switch (problem.kind) {
+    case 'inside':
+      return notice({
+        fact: `${STATE_DIR_ENV} points inside the work tree: ${problem.dir}`,
+        detail: ['a state dir sits outside the repo, where nothing has to ignore it'],
+        remedy: `point it at a directory outside ${root}, or unset it`,
+      })
+    case 'baseline':
+      return notice({
+        fact: `the session in ${given} is another repo's`,
+        detail: [`its baseline ${problem.baseline.slice(0, 9)} is not a commit in ${root}`],
+        remedy: `point ${STATE_DIR_ENV} at this repo's own state dir, or unset it`,
+      })
+    case 'branch':
+      return notice({
+        fact: `the session in ${given} was started on branch ${problem.recorded}`,
+        detail: [`this worktree is on ${problem.here}`],
+        remedy: `point ${STATE_DIR_ENV} at this worktree's own state dir; if the branch was renamed, write its new name to ${shownPath(root, branchPath(root))}`,
+      })
+  }
+}
+
 /**
  * The CLI entrypoint minus the exit: parse argv, dispatch, return the exit code.
  *
@@ -599,6 +643,11 @@ export async function run(argv: ReadonlyArray<string>, cwd: string = process.cwd
   }
 
   try {
+    const refused = stateDirRefusal(verb, cwd)
+    if (refused !== null) {
+      process.stderr.write(refused)
+      return 1
+    }
     return await dispatch(verb, cwd, rest)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

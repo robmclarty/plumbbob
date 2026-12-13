@@ -18,7 +18,7 @@
 // composition, and spawn mechanics live in lib/agents.ts.
 
 import { readFileSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import {
   SLOTS,
   type AgentEnvelope,
@@ -51,6 +51,7 @@ import {
   intentPath,
   writeIgnores,
   resolveBuild,
+  shownPath,
   stepPath,
 } from '../lib/sidecar.ts'
 import { notice } from '../lib/notice.ts'
@@ -245,8 +246,9 @@ async function runOne(
     step,
     mode,
     // Where this step's evidence goes, as the agent would write it in its
-    // envelope: from the repo root, which is also its working directory.
-    evidenceDir: relative(root, evidenceDir(root, slug, step)),
+    // envelope: from the repo root, which is also its working directory, or
+    // under a moved root as the state dir was given joined to the folder.
+    evidenceDir: shownPath(root, evidenceDir(root, slug, step)),
     settings: {
       // The envelope reports the `auto` setting to agents as information only.
       // The checkpoint latch never reads it; a model can write a settings
@@ -478,7 +480,7 @@ function report(
     process.stderr.write(`${failureLine(name, result)}\n`)
     return 1
   }
-  const shown = acceptEvidence(root, relative(root, evidenceDir(root, slug, step)), result.envelope.evidence)
+  const shown = acceptEvidence(root, shownPath(root, evidenceDir(root, slug, step)), result.envelope.evidence)
   for (const warning of [...result.warnings, ...shown.warnings]) {
     process.stderr.write(`${warning}\n`)
   }

@@ -18,7 +18,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseBuildTitle, parseStepLike, parseStepMeta, parseStepSeam, scrapeBullets } from './intent.ts'
-import { repoSidecar } from './sidecar.ts'
+import { repoSidecar, shownPath, sidecarRoot } from './sidecar.ts'
 
 /**
  * The contract major version this plumbbob speaks.
@@ -96,8 +96,8 @@ export type AgentEnvelope = {
 
 /**
  * One thing an agent hands the person to look at: a file it saved under the
- * step's evidence folder, as a repo-relative path, and the caption the verify
- * pause links it by.
+ * step's evidence folder, named the way `step.evidenceDir` names the folder,
+ * and the caption the verify pause links it by.
  */
 export type AgentEvidence = {
   readonly path: string
@@ -324,9 +324,12 @@ function parseEvidence(value: unknown): EvidenceRead {
  * Keep the evidence that sits under one step's evidence folder, and say why
  * each other entry dropped.
  *
- * `dir` is the folder as a repo-relative path. An entry stands when its path
- * is one printable line (no control character, backtick or angle bracket), is
- * relative, climbs through no `..`, lies strictly inside the folder, still
+ * `dir` is the folder as the agent was handed it: a repo-relative path, or,
+ * under a moved state root, the state dir as given joined to the folder. An
+ * entry stands when its path is one printable line (no control character,
+ * backtick or angle bracket), is named the way the folder is (relative and
+ * climbing through no `..` for a folder in the repo), lies strictly inside
+ * the folder, still
  * lies inside it once every symlink on the way is resolved, and is not a
  * directory. The folder itself is where the real repo root puts it, so a link
  * standing in for `evidence/` or for the step's folder carries nothing out. A
@@ -365,20 +368,25 @@ function evidenceRefusal(root: string, folder: string, path: string): string | n
     return 'the path must be one line with no backtick or angle bracket'
   }
   const given = toPosix(path)
-  if (isAbsolute(path) || posix.isAbsolute(given) || /^[a-z]:/i.test(given)) {
-    return 'the path must be relative to the repo root'
-  }
-  if (given.split('/').includes('..')) {
-    return 'the path must not climb with ".."'
+  const climbs = (p: string): number => p.split('/').filter((part) => part === '..').length
+  if (!outsideTree(folder)) {
+    if (isAbsolute(path) || posix.isAbsolute(given) || /^[a-z]:/i.test(given)) {
+      return 'the path must be relative to the repo root'
+    }
+    if (given.split('/').includes('..')) {
+      return 'the path must not climb with ".."'
+    }
+  } else if (posix.isAbsolute(given) !== posix.isAbsolute(folder) || climbs(given) > climbs(folder)) {
+    // Under a moved root the folder is named the way the state dir was given,
+    // absolute or climbing out of the repo, and a path names it the same way.
+    return `it must be a file under ${folder}/, named as the folder is`
   }
   const clean = posix.normalize(given)
   if (!clean.startsWith(`${folder}/`) || clean.endsWith('/')) {
     return `it must be a file under ${folder}/`
   }
-  // The folder is anchored to the real repo root and resolved no further, so
-  // a link standing in for it, or for a folder above it, settles elsewhere.
-  const home = join(settled(root), folder)
-  const real = settled(join(root, clean))
+  const home = folderHome(root, folder)
+  const real = settled(resolve(root, clean))
   if (!real.startsWith(`${home}${sep}`)) {
     return `it resolves outside ${folder}/`
   }
@@ -386,6 +394,23 @@ function evidenceRefusal(root: string, folder: string, path: string): string | n
     return `it must be a file under ${folder}/`
   }
   return null
+}
+
+/** Whether an evidence folder is named outside the repo: absolute, or climbing out with "..". */
+function outsideTree(folder: string): boolean {
+  return posix.isAbsolute(folder) || folder.split('/').includes('..')
+}
+
+/**
+ * Where an evidence folder really is, anchored so a link standing in for it,
+ * or for a folder above it, settles elsewhere: the real repo root joined to
+ * the folder, resolved no further. Under a moved root the folder sits in the
+ * state dir, so the anchor is the real state dir joined to the rest of it.
+ */
+function folderHome(root: string, folder: string): string {
+  if (!outsideTree(folder)) return join(settled(root), folder)
+  const state = shownPath(root, sidecarRoot(root))
+  return folder.startsWith(`${state}/`) ? join(settled(sidecarRoot(root)), folder.slice(state.length + 1)) : settled(resolve(root, folder))
 }
 
 /** Whether a path is a directory that exists; a path not there yet is not one. */
@@ -806,7 +831,8 @@ function agentDirNames(dir: string): string[] {
  * context. `step.proof` is the step's proof as written, with the command it
  * opens on when there is one; `step.doneWhen` is the same text under the name
  * it had first, kept so an agent reading it still works. `step.evidenceDir`
- * is the repo-relative folder the agent may save evidence under, which it
+ * is the repo-relative folder the agent may save evidence under (under a
+ * moved state root, the state dir as given joined to the folder), which it
  * makes itself when it has something to show. `step.like` is the
  * files the step names to copy the pattern from, empty when it names none;
  * they are advice, read loosely, and whether each exists is not checked.

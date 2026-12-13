@@ -236,6 +236,19 @@ export function isCommit(root: string, sha: string): boolean {
 }
 
 /**
+ * The branch `HEAD` names, short form, or null when `HEAD` is detached or
+ * the name cannot be read. Never throws.
+ */
+export function currentBranch(root: string): string | null {
+  try {
+    const name = runGit(root, ['symbolic-ref', '--short', '-q', 'HEAD'])
+    return name.length > 0 ? name : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Whether `sha` is on the current branch: HEAD itself, or a commit HEAD
  * descends from.
  *

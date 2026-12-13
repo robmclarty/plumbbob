@@ -83,6 +83,7 @@ import {
   controlDir,
   markerDir,
   migrateLayout,
+  moveIfAbsent,
   activeBuild,
   DIRNAME,
   buildDir,
@@ -350,14 +351,11 @@ function uniqueSlug(base: string, taken: Set<string>): string {
 
 /**
  * Move whichever of `names` exist from `from/` into `to/`, never over a file
- * already there.
+ * already there, even one written there while the move runs.
  */
 function moveInto(from: string, to: string, names: ReadonlyArray<string>): void {
   mkdirSync(to, { recursive: true })
-  for (const name of names) {
-    const src = join(from, name)
-    if (existsSync(src) && !existsSync(join(to, name))) renameSync(src, join(to, name))
-  }
+  for (const name of names) moveIfAbsent(join(from, name), join(to, name))
 }
 
 /**

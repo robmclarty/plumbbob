@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 5 — feat(detail): the detail beside its build
+**Current step:** 7 — feat(state-dir): PLUMBBOB_STATE_DIR moves the root
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -27,7 +27,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 2. feat(sidecar): the machine's files under .state/
 - ☑ 3. feat(ignore): one self-ignoring file in the sidecar
 - ☑ 4. feat(start): a local session in its own folder
-- ☐ 5. feat(detail): the detail beside its build
+- ☑ 5. feat(detail): the detail beside its build
 - ☑ 6. fix(hooks): the shell hooks read the new layout
 - ☐ 7. feat(state-dir): PLUMBBOB_STATE_DIR moves the root
 - ☐ 8. feat(status): say where the state is when it has moved
@@ -44,10 +44,10 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 > go straight back to the step. Acting the instant an idea arrives is the disease.
 > Capture is one line (`/plumbbob:park` composes it). Harvest happens only at the boundary.
 
-- [ ] moveIfAbsent and doctor's moveInto check existsSync then renameSync, which replaces on POSIX: a fresh .state/TURN written in the gap is overwritten by the old copy; take the destination atomically (linkSync then unlinkSync) (c2-race)
-- [ ] a flat detail.md rewritten after the move (model on old skill text) is shadowed by the moved copy, nothing reports the clash, and since /detail.md left the ignore lines a later stageAll can commit it; report it as two layouts and write the /detail.md line whenever the flat file remains (flat-detail-shadow)
-- [ ] an older CLI writing builds/<slug>/STEP after .state/ exists is never migrated and the new CLI does not see the step in flight; doctor reports it, but turn or status could print a one-line two-layouts advisory (two-layouts-silent)
-- [ ] doctor migrateSidecar predates this build but deletes: rmSync of config drops lines other than check, rmSync of archive/ drops loose files; and narrowExcludes rewrites the shared info/exclude non-atomically even when nothing changed (doctor-deletes)
+- [x] moveIfAbsent and doctor's moveInto check existsSync then renameSync, which replaces on POSIX: a fresh .state/TURN written in the gap is overwritten by the old copy; take the destination atomically (linkSync then unlinkSync) (c2-race)
+- [x] a flat detail.md rewritten after the move (model on old skill text) is shadowed by the moved copy, nothing reports the clash, and since /detail.md left the ignore lines a later stageAll can commit it; report it as two layouts and write the /detail.md line whenever the flat file remains (flat-detail-shadow)
+- [x] an older CLI writing builds/<slug>/STEP after .state/ exists is never migrated and the new CLI does not see the step in flight; doctor reports it, but turn or status could print a one-line two-layouts advisory (two-layouts-silent)
+- [x] doctor migrateSidecar predates this build but deletes: rmSync of config drops lines other than check, rmSync of archive/ drops loose files; and narrowExcludes rewrites the shared info/exclude non-atomically even when nothing changed (doctor-deletes)
 
 ## Harvest  *(run `/plumbbob:harvest` at each step boundary, after green)*
 
@@ -65,7 +65,11 @@ from sprawling across branches.
 
 Harvest results this boundary:
 
-- (none yet)
+- 2026-12-12, at range 2 of 5's stop: 4 parked ideas, classified.
+- **blocker**: park 1 · moveIfAbsent and doctor's moveInto check existsSync then renameSync, which replaces on POSIX: a fresh .state/TURN written in the gap is overwritten by the old copy; take the destination atomically (linkSync then unlinkSync) (c2-race) → a move that can overwrite breaks C2 (nothing-lost) as written; fold as a note on step 7, which edits `sidecar.ts` next
+- **blocker**: park 2 · a flat detail.md rewritten after the move (model on old skill text) is shadowed by the moved copy, nothing reports the clash, and since /detail.md left the ignore lines a later stageAll can commit it; report it as two layouts and write the /detail.md line whenever the flat file remains (flat-detail-shadow) → it can commit a stray file and hand handoff a stale detail; fold as a note on step 7, with the report in `doctor`'s both-layouts row
+- **blocker**: park 3 · an older CLI writing builds/<slug>/STEP after .state/ exists is never migrated and the new CLI does not see the step in flight; doctor reports it, but turn or status could print a one-line two-layouts advisory (two-layouts-silent) → Rob hit it live on 2026-12-12, so `doctor` alone is too quiet; fold as a note on step 8, whose seam holds `status.ts` and `turn.ts`: a one-line two-layouts advisory from `controlInBothLayouts`, still report-not-merge per D17 (two-layouts-reported)
+- **tangent**: park 4 · doctor migrateSidecar predates this build but deletes: rmSync of config drops lines other than check, rmSync of archive/ drops loose files; and narrowExcludes rewrites the shared info/exclude non-atomically even when nothing changed (doctor-deletes) → it predates this build; Rob's call of 2026-12-12 is to fix it next, after this build finishes
 
 ## Log
 
@@ -160,6 +164,71 @@ folder, so it rides the branch into the PR.)*
 
 - 2026-12-12 — step 6 checkpointed · 22ff9ecc8 — fix(hooks): the shell hooks read the new layout (8m)
 - 2026-12-12 — step 2 checkpointed · 995d52b6c — feat(sidecar): the machine's files under .state/ (1 red, 65m)
-- 2026-12-12 — step 2 checkpointed · 2c23e5e92 — feat(sidecar): the machine's files under .state/ (1 red, 68m)
 - 2026-12-12 — step 3 checkpointed · 56f4a6bf1 — feat(ignore): one self-ignoring file in the sidecar (40m)
 - 2026-12-12 — step 4 checkpointed · 56ec45b05 — feat(start): a local session in its own folder (32m)
+- 2026-12-12 — step 5 checkpointed · 28632864b — feat(detail): the detail beside its build (46m)
+- 2026-12-12 — range 2 of 5's stop recorded — review the layout as it landed (`.state/`, the ignore file, `local/`, the detail beside its build, the hooks), hear how step 3 answered Q5 (check-folder-ignore), see what the read against C2 (nothing-lost) found, and answer Q2 (card-links-under-a-moved-root) before step 8 builds on it
+
+  **Summary**: The layout is in. Machine files live in `.plumbbob/.state/`, and nothing writes `info/exclude` now: one untracked `.plumbbob/.gitignore` lists itself, `/.state/`, `/settings.local.json`, `/builds/*/detail.md` and `/builds/*/evidence/`, plus `/local/` for a local session. A local session keeps its record in `local/` and never borrows a lone tracked build. The detail file sits beside its build, and both hooks read the new layout before the old. Q5 (check-folder-ignore) is answered your way: the bundled checkride takes an output folder, so plumbbob's own gate writes under `.state/check/` and plumbbob writes no ignore for `.check/`. The cost is that in a fresh clone of a repo whose own check tool writes an unignored `.check/`, the next checkpoint commits that output and the Verdict reads "seam strayed". The C2 read found two hazards worth fixing (P1, P2) before more code builds on the move. Steps 2 and 4 each went red once on the full gate and went back to their agents. Steps 3, 4 and 5 touched files outside their seams: `orient.ts`, `status.ts`, `recover.ts`, `cli-core.ts`, `git.ts`.
+
+  1. Step 3 built D13 (keep-local-ignores-the-build) a step early, because the call it replaced was gone.
+  2. Q5 (check-folder-ignore): the built-in gate is pointed, and a repo's own `.check/` is its own.
+  3. The C2 read: holds with caveats.
+  4. Doctor's new rows fail the run, which was the agent's call.
+  5. Words still name the old paths, as the plan expects.
+
+  **Readout**:
+
+  ```text
+  steps        5 of 5 landed
+               - 6 22ff9ec · 2 995d52b · 3 56f4a6b · 4 56ec45b · 5 2863286
+  check        green: 1 of 1 checks, 5 landings
+  proof        met
+  decisions    8 of 8 honored
+  constraints  bent: C2 (nothing-lost), one rare race and one stale-file hazard
+               → the read found no ordinary path that deletes or overwrites; P1 and P2
+  seam         held: 5 of 5 steps, no strays
+  diff         +2924 -1597 across 78 files
+               - docs/presentation.md +24 -15
+               - hooks/post-edit.sh +6 -5
+               - hooks/pre-bash-commit.sh +22 -12
+               - rules/no-gitignore.yml +2 -1
+               - src/cli-core.ts +1 -1
+               - src/lib/__tests__/check.test.ts +59 -24
+               - src/lib/__tests__/latch.test.ts +9 -9
+               - and 71 more
+  spent        3h 14m · 1 red run
+  ```
+
+  **Verdict**: ○ Out of plumb (constraints bent)
+
+  **Harvested**: **4** of 4 parked ideas open
+
+  | Park | Why it matters | Lean |
+  | --- | --- | --- |
+  | **P1**: [atomic move into `.state/`](#park-list) | a stamp or park line written in the gap is lost | blocker: a move that can overwrite breaks C2 (nothing-lost) as written; fold as a note on step 7, which edits `sidecar.ts` next |
+  | **P2**: [flat detail shadowed and leaked](#park-list) | the model is on old skill text until step 9 | blocker: it can commit a stray file and hand handoff a stale detail; fold as a note on step 7, with the report in `doctor`'s both-layouts row |
+  | **P3**: [two layouts, silent outside doctor](#park-list) | a step in flight on another host goes unseen | blocker: Rob hit it live on 2026-12-12, so `doctor` alone is too quiet; fold as a note on step 8, whose seam holds `status.ts` and `turn.ts`: a one-line two-layouts advisory from `controlInBothLayouts`, still report-not-merge per D17 (two-layouts-reported) |
+  | **P4**: [doctor's legacy migrate deletes](#park-list) | `rmSync` of `config` and `archive/` against plumbbob C4 (never-destroy) | tangent: it predates this build; Rob's call of 2026-12-12 is to fix it next, after this build finishes |
+
+  **Recommendation**: Take the layout as it landed, confirm the leans (P1 and P2 fold into step 7 as notes, P3 into step 8, P4 waits for the next build), and take Q2 (card-links-under-a-moved-root)'s lean: print the path as given in `PLUMBBOB_STATE_DIR` joined to the file, and say in the docs it is the view of whoever ran the verb. Both blockers sit in `sidecar.ts`, which step 7 edits anyway, and Q2's lean is the one answer that reads the same in a container and on its host, which step 8 needs settled before it prints a link.
+
+  **1.** Step 3 built D13 (keep-local-ignores-the-build) a step early, because the call it replaced was gone.
+
+  `keepLocal` used to call `excludeSidecar`, which step 3 deleted, so step 3 had it write `/builds/<slug>/` to the ignore file then. Step 4's note expected to build this; step 4 kept it and added its test. The ignore lines are anchored with `/`, so `.gitignore` does not also match a `.gitignore` under `.plumbbob/agents/`; the proof listed them bare, so step 13 and step 11 should quote the anchored forms. A step-3-era `--local` start wrote a list of flat record lines (`/settings.json` among them) that step 4 replaced with `/local/`. Lines are never removed, but that era never shipped.
+
+  **2.** Q5 (check-folder-ignore): the built-in gate is pointed, and a repo's own `.check/` is its own.
+
+  checkride 0.20.0's `runChecks` takes `out`, so the built-in gate, the override summary, the plan-drift summary and the proof record all write under `.plumbbob/.state/check/`. `readCheckSummary` reads both that folder and the repo's `.check/` and takes the newer by timestamp, with plumbbob's winning a tie. That was the agent's reading of "still reads a summary the repo's own checkride left", and you may prefer plumbbob's own always. After the upgrade: an existing clone sees nothing new, since its old `.check/` line in `info/exclude` stays (D7 (old-lines-stay)); a repo set up by `checkride init` carries `.check/` in its root `.gitignore`; only a fresh clone whose own tool writes an unignored `.check/` sees it committed, hand-run in a temp repo. checkride's scratch for its opt-in `snippets` and `smoke` slots, and its own gate hook's `.dirty` marker, still land in `.check/`.
+
+  **3.** The C2 read: holds with caveats.
+
+  No path in steps 2 to 5 deletes or overwrites a file in the ordinary case, the mid-step upgrade is safe (markers move with the cursor, and the hooks fall back), and nothing rewrites the index or history (C3 (additive-git)). The caveats are parked: P1, a race where `existsSync` then `renameSync` can put an old `TURN` over a fresh one; P2, a flat `detail.md` the model rewrites from the old skill text after the move, which the moved copy shadows and which, with `/detail.md` gone from the ignore lines, a later checkpoint can commit; P3, an older CLI's writes into the old layout after the move, reported only by `doctor`; P4, deletions in `doctor --migrate` that predate this build. Also by design: `start --local` writes over a finished record in `local/` (Q12 (second-local-start)), and a force-tracked old control file shows as deleted after the move.
+
+  **4.** Doctor's new rows fail the run, which was the agent's call.
+
+  Step 4 added rows for an old flat local session (`○`, it still reads in place), the blanket `info/exclude` line (`✗`), and control files present in both layouts (`✗`, D17 (two-layouts-reported)). The plan says "reports"; making the last two exit 1 was the agent's choice, on the reasoning that both are states a person should act on. An old flat local session is read where it is and moved into `local/` only by `doctor --migrate`, since a move on the read path could misfile the layout from before `builds/` into `local/`.
+
+  **5.** Words still name the old paths, as the plan expects.
+
+  The skills still tell the model to write `.plumbbob/detail.md` and read `.check/summary.json` (step 9), the finish ending still says `.plumbbob/` rides the PR for a local session (step 10), and the docs and `docs/decisions.md` still describe `links.ts` and the flat paths (steps 11 and 12). Until step 9 lands, P2's hazard is live for any model on the old skill text, which includes this session's own installed plugin, harmlessly, since it reads the old layout.

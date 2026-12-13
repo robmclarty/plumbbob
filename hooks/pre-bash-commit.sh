@@ -24,27 +24,53 @@ find_root() {
   return 1
 }
 
-root=$(find_root) || exit 0 # no active session here: nothing to guard
+# With PLUMBBOB_STATE_DIR set, the state sits outside the tree, where walking up
+# cannot reach it: the repo root comes from `git rev-parse --show-toplevel`, the one
+# git call a hook makes and only then, and the state from the variable, a relative
+# value read from the repo root. A missing folder, or one inside the work tree,
+# finds no session. Unset, the walk above finds the root with no git call at all.
+state_dir_root() {
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  [ -n "$root" ] || return 1
+  case "$PLUMBBOB_STATE_DIR" in
+    /*) sd="$PLUMBBOB_STATE_DIR" ;;
+    *) sd="$root/$PLUMBBOB_STATE_DIR" ;;
+  esac
+  sd=$(cd "$sd" 2>/dev/null && pwd -P) || return 1
+  top=$(cd "$root" 2>/dev/null && pwd -P) || return 1
+  case "$sd/" in "$top/"*) return 1 ;; esac
+  return 0
+}
+
+if [ -n "$(printf '%s' "${PLUMBBOB_STATE_DIR:-}" | tr -d '[:space:]')" ]; then
+  state_dir_root || exit 0
+else
+  root=$(find_root) || exit 0
+  sd="$root/.plumbbob"
+fi
+# No active session here (no STATE sentinel): nothing to guard.
+[ -f "$sd/.state/STATE" ] || [ -f "$sd/STATE" ] || exit 0
 
 # The in-flight signal is STEP (cleared when the step checkpoints). STATE's content IS
 # the cursor, D28 (state-cursor): read the first line of the new STATE (else the old),
 # trim whitespace, and treat the legacy `active` sentinel (pre-STATE-cursor) as no
 # cursor. With a slug, STEP is in the build's folder: `.state/builds/<slug>/STEP`,
 # else the old `builds/<slug>/STEP`. Without one (the `--local` layout) it is flat:
-# `.state/STEP`, else the old `.plumbbob/STEP`. Never any git call.
-if [ -f "$root/.plumbbob/.state/STATE" ]; then
-  state_file="$root/.plumbbob/.state/STATE"
+# `.state/STEP`, else the old `.plumbbob/STEP`. `$sd` is the sidecar, or the moved
+# state root; no git call here.
+if [ -f "$sd/.state/STATE" ]; then
+  state_file="$sd/.state/STATE"
 else
-  state_file="$root/.plumbbob/STATE"
+  state_file="$sd/STATE"
 fi
 slug=$(head -n1 "$state_file" 2>/dev/null | tr -d '[:space:]')
 [ "$slug" = "active" ] && slug=""
 if [ -n "$slug" ]; then
-  step_file="$root/.plumbbob/.state/builds/$slug/STEP"
-  [ -f "$step_file" ] || step_file="$root/.plumbbob/builds/$slug/STEP"
+  step_file="$sd/.state/builds/$slug/STEP"
+  [ -f "$step_file" ] || step_file="$sd/builds/$slug/STEP"
 else
-  step_file="$root/.plumbbob/.state/STEP"
-  [ -f "$step_file" ] || step_file="$root/.plumbbob/STEP"
+  step_file="$sd/.state/STEP"
+  [ -f "$step_file" ] || step_file="$sd/STEP"
 fi
 [ -f "$step_file" ] || exit 0 # no step in flight: silent
 

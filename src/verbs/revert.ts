@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resetHard, untrackedPaths } from '../lib/git.ts'
-import { findRoot, bumpStepStat, checkpointsPath, clearHandoff, clearPause, hasSession, resolveBuild, seamPath, sidecarRoot, stepPath } from '../lib/sidecar.ts'
+import { findRoot, bumpStepStat, checkpointsPath, clearHandoff, clearPause, hasSession, repoSidecar, resolveBuild, seamPath, stepPath } from '../lib/sidecar.ts'
 import { isArtifactPath, matchesSeam } from '../lib/intent.ts'
 import { AT_BOUNDARY, syncBuildLogState } from '../lib/buildlogsync.ts'
 import { ending, notice, printEnding, transition } from '../lib/notice.ts'
@@ -116,8 +116,9 @@ export function revert(cwd: string, args: ReadonlyArray<string>): number {
 /**
  * The repo paths that belong to plumbbob, not to the work being reverted.
  *
- * They are the sidecar (already git-excluded, listed so revert is robust even
- * where `.plumbbob/` was tracked by mistake) and each installed driver skill
+ * They are the repo's own sidecar (already git-excluded, listed so revert is
+ * robust even where `.plumbbob/` was tracked by mistake; a state root moved
+ * out of the tree is out of the reset's reach anyway) and each installed driver skill
  * under .claude/skills/, named from plumbbob's own bundled `skills/` dir.
  *
  * The match is by name alone, and since the skills dropped their `pb-` prefix
@@ -126,7 +127,7 @@ export function revert(cwd: string, args: ReadonlyArray<string>): number {
  * so it is the safe direction to be wrong in. Only paths that currently exist are returned.
  */
 function plumbbobOwnedPaths(root: string): ReadonlyArray<string> {
-  const paths = [sidecarRoot(root)]
+  const paths = [repoSidecar(root)]
   try {
     for (const name of readdirSync(fileURLToPath(new URL('../../skills', import.meta.url)))) {
       paths.push(join(root, '.claude', 'skills', name))

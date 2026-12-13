@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { agent } from '../agent.ts'
 import { build } from '../build.ts'
@@ -17,6 +17,7 @@ import {
   ignorePath,
   intentPath,
   readEvidence,
+  shownPath,
   stepPath,
   unignoredControl,
   writeControl,
@@ -505,5 +506,65 @@ describe('the pause lists evidence under the Readout', () => {
       expect(card(dir)).toBe(before)
     }
     expect(readFileSync(buildLogPath(dir), 'utf8')).not.toContain('evidence from')
+  })
+})
+
+describe('under a moved state root, D19 (state-paths-as-given)', () => {
+  /** Run `fn` with PLUMBBOB_STATE_DIR set to `value`, and put the environment back after. */
+  function withStateDir<T>(value: string, fn: () => T): T {
+    const before = process.env['PLUMBBOB_STATE_DIR']
+    process.env['PLUMBBOB_STATE_DIR'] = value
+    try {
+      return fn()
+    } finally {
+      if (before === undefined) delete process.env['PLUMBBOB_STATE_DIR']
+      else process.env['PLUMBBOB_STATE_DIR'] = before
+    }
+  }
+
+  it('names the folder as the relative state dir was given, keeps a file under it, and drops one in the repo or climbing out', () => {
+    const dir = makeTempRepo()
+    const state = `../${basename(dir)}-state`
+    withStateDir(state, () => {
+      const folder = shownPath(dir, evidenceDir(dir, null, 1))
+      expect(folder).toBe(`${state}/local/evidence/1`)
+      const read = acceptEvidence(dir, folder, [
+        { path: `${folder}/shot.png`, caption: 'kept' },
+        { path: '.plumbbob/local/evidence/1/shot.png', caption: 'in the repo' },
+        { path: `${folder}/../../../../${basename(dir)}/README.md`, caption: 'climbs out' },
+        { path: `${folder}/../2/other.png`, caption: 'another step' },
+      ])
+      expect(read.entries).toEqual([{ path: `${state}/local/evidence/1/shot.png`, caption: 'kept' }])
+      expect(read.warnings).toHaveLength(3)
+    })
+  })
+
+  it('keeps an absolute path under an absolute state dir, and drops a relative one', () => {
+    const dir = makeTempRepo()
+    const state = join(makeTempDir(), 'state')
+    withStateDir(state, () => {
+      const folder = shownPath(dir, evidenceDir(dir, null, 2))
+      expect(folder).toBe(`${state}/local/evidence/2`)
+      const read = acceptEvidence(dir, folder, [
+        { path: `${folder}/trace.json`, caption: 'kept' },
+        { path: 'local/evidence/2/trace.json', caption: 'relative' },
+      ])
+      expect(read.entries.map((e) => e.path)).toEqual([`${state}/local/evidence/2/trace.json`])
+      expect(read.warnings).toHaveLength(1)
+    })
+  })
+
+  it('drops a file under an evidence folder in the state dir that is itself a link out', () => {
+    const dir = makeTempRepo()
+    const state = join(makeTempDir(), 'state')
+    const elsewhere = makeTempDir()
+    writeFileSync(join(elsewhere, 'shot.png'), 'png')
+    mkdirSync(join(state, 'local'), { recursive: true })
+    symlinkSync(elsewhere, join(state, 'local', 'evidence'))
+    withStateDir(state, () => {
+      const folder = shownPath(dir, evidenceDir(dir, null, 1))
+      const read = acceptEvidence(dir, folder.replace(/\/1$/, ''), [{ path: `${state}/local/evidence/shot.png`, caption: 'out' }])
+      expect(read.entries).toEqual([])
+    })
   })
 })

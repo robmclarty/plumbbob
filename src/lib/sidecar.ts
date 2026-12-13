@@ -23,9 +23,9 @@
 // phase the dashboard shows (DESIGN/BUILD/SPIKE) is derived, not stored: BUILD ⇔
 // a STEP is in flight, SPIKE ⇔ the SPIKE marker is present, otherwise DESIGN.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, mkdirSync, renameSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { findRepoRoot, ignoredPaths, isIgnored, isTracked, trackedPaths } from './git.ts'
+import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, mkdirSync, renameSync, linkSync, lstatSync, unlinkSync, realpathSync } from 'node:fs'
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
+import { currentBranch, findRepoRoot, ignoredPaths, isCommit, isIgnored, isTracked, trackedPaths } from './git.ts'
 
 /**
  * The sidecar folder's name, repo-relative. The one place the name is spelled;
@@ -34,24 +34,180 @@ import { findRepoRoot, ignoredPaths, isIgnored, isTracked, trackedPaths } from '
 export const DIRNAME = '.plumbbob'
 
 /**
- * Where the session's state lives: `<root>/.plumbbob` today.
+ * The variable that moves the state's root out of the work tree. A driver
+ * exports it on the process, so the shim's calls, the model's session and the
+ * hooks all read the same value; there is no flag, since no later verb could
+ * find what a flag set.
+ */
+export const STATE_DIR_ENV = 'PLUMBBOB_STATE_DIR'
+
+/** The variable's value as given, or null when it is unset or blank. */
+function stateDirGiven(): string | null {
+  const value = process.env[STATE_DIR_ENV]
+  return value === undefined || value.trim() === '' ? null : value
+}
+
+/**
+ * Whether the state's root has moved: the variable is set. A session under a
+ * moved root is a local one, writes no ignore file and no settings, and is
+ * found from the variable rather than by walking up the tree.
+ */
+export function stateMoved(): boolean {
+  return stateDirGiven() !== null
+}
+
+/**
+ * Where the session's state lives: `<root>/.plumbbob`, or the directory the
+ * variable names, a relative value resolved against the repo root.
  *
  * Every control and build path is built on this one function, so moving the
- * state is a change here and nowhere else.
+ * state is a change here and nowhere else. A value inside the work tree is
+ * refused before any verb runs (`stateDirProblem`).
  */
 export function sidecarRoot(root: string): string {
-  return join(root, DIRNAME)
+  const given = stateDirGiven()
+  return given === null ? join(root, DIRNAME) : resolve(root, given)
 }
 
 /**
  * The repo's own sidecar folder: `<root>/.plumbbob`, which holds the team's
  * settings and project agents.
  *
- * It names the same folder as `sidecarRoot` for now, and stays in the repo
- * when the state moves, because settings and agents belong to the code.
+ * It stays in the repo when the state moves, because the check command and
+ * the agents are the team's and belong to the code, not to one task's session.
  */
 export function repoSidecar(root: string): string {
   return join(root, DIRNAME)
+}
+
+/**
+ * How a path under the state is named where a person or an agent reads it:
+ * repo-relative by default, and under a moved root the variable's value as
+ * given joined to the path inside it. A file outside the repo has no relative
+ * form from it, and an absolute path differs between a container and its
+ * host, so the value given is the one view the reader shares with whoever ran
+ * the verb. Forward slashes, the way a link writes one.
+ */
+export function shownPath(root: string, path: string): string {
+  const given = stateDirGiven()
+  if (given !== null) {
+    const inside = relative(sidecarRoot(root), path)
+    if (inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside)) {
+      return posix.join(toPosix(given), toPosix(inside))
+    }
+  }
+  return toPosix(relative(root, path))
+}
+
+/** A path with forward slashes. */
+function toPosix(path: string): string {
+  return path.split(sep).join('/')
+}
+
+/**
+ * A path with every symlink on the way resolved, whether or not it exists:
+ * the nearest ancestor that exists is resolved and the missing tail put back.
+ */
+function realPath(path: string): string {
+  let at = path
+  for (;;) {
+    try {
+      return join(realpathSync(at), relative(at, path))
+    } catch {
+      const up = dirname(at)
+      if (up === at) return path
+      at = up
+    }
+  }
+}
+
+/**
+ * Why the state under a moved root may not be used from this repo, or null
+ * when it may (and always when the root has not moved).
+ *
+ * `inside`: the variable names a folder inside the work tree, which reopens
+ * the question of who ignores it. `baseline`: the session there recorded a
+ * baseline commit this repo does not hold, so it is another repo's. `branch`:
+ * the session was started on a branch other than the one this worktree is on,
+ * since worktrees of one repo hold each other's baselines; a detached `HEAD`
+ * on either side names no branch, and the baseline alone decides.
+ */
+export type StateDirProblem =
+  | { readonly kind: 'inside'; readonly dir: string }
+  | { readonly kind: 'baseline'; readonly dir: string; readonly baseline: string }
+  | { readonly kind: 'branch'; readonly dir: string; readonly recorded: string; readonly here: string }
+
+/**
+ * The first reason the moved state may not be used here, or null. Costs no
+ * filesystem or git call when the root has not moved.
+ */
+export function stateDirProblem(root: string): StateDirProblem | null {
+  if (!stateMoved()) return null
+  const dir = sidecarRoot(root)
+  if (stateDirInside(root)) return { kind: 'inside', dir }
+  if (!hasSession(root)) return null
+  const baseline = recordedBaseline(root)
+  if (baseline !== null && !isCommit(root, baseline)) return { kind: 'baseline', dir, baseline }
+  const recorded = readBranch(root)
+  const here = recorded === null ? null : currentBranch(root)
+  if (recorded !== null && here !== null && recorded !== here) return { kind: 'branch', dir, recorded, here }
+  return null
+}
+
+/**
+ * Whether a moved root sits inside the work tree, the repo root itself
+ * included, with symlinks resolved on both sides. Filesystem only, so the
+ * hooks can ask it without a git call.
+ */
+function stateDirInside(root: string): boolean {
+  if (!stateMoved()) return false
+  const real = realPath(sidecarRoot(root))
+  const top = realPath(root)
+  return real === top || real.startsWith(`${top}${sep}`)
+}
+
+/** The baseline commit the session's record names, or null when it names none. */
+function recordedBaseline(root: string): string | null {
+  try {
+    const line = readFileSync(checkpointsPath(root), 'utf8')
+      .split('\n')
+      .find((l) => l.startsWith('baseline '))
+    const sha = line?.slice('baseline '.length).trim() ?? ''
+    return sha.length > 0 ? sha : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * BRANCH: the branch `HEAD` named when `start` opened the session, a marker of
+ * its own so no other file's format changes. Absent when `HEAD` was detached.
+ */
+export function branchPath(root: string): string {
+  return join(controlDir(root), 'BRANCH')
+}
+
+/**
+ * Record the branch the session opens on, or clear an older record when
+ * `HEAD` is detached, so a branch a finished session left cannot speak for
+ * this one.
+ */
+export function recordBranch(root: string, branch: string | null): void {
+  if (branch === null) {
+    rmSync(branchPath(root), { force: true })
+  } else {
+    writeControl(branchPath(root), `${branch}\n`)
+  }
+}
+
+/** The branch the session opened on, or null when none was recorded. */
+function readBranch(root: string): string | null {
+  try {
+    const name = readFileSync(branchPath(root), 'utf8').trim()
+    return name.length > 0 ? name : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -135,9 +291,7 @@ export function flatRecord(root: string): ReadonlyArray<string> {
 export function moveFlatRecord(root: string): ReadonlyArray<string> {
   const moved: string[] = []
   for (const name of flatRecord(root)) {
-    const to = join(localDir(root), name)
-    moveIfAbsent(join(sidecarRoot(root), name), to)
-    if (existsSync(to) && !existsSync(join(sidecarRoot(root), name))) moved.push(name)
+    if (moveIfAbsent(join(sidecarRoot(root), name), join(localDir(root), name))) moved.push(name)
   }
   return moved
 }
@@ -262,8 +416,7 @@ function moveFlatDetail(root: string): boolean {
   if (cursor === null && !localSession(root)) return false
   const to = detailPath(root, cursor)
   if (to === from || !existsSync(dirname(to))) return false
-  moveIfAbsent(from, to)
-  return existsSync(to) && !existsSync(from)
+  return moveIfAbsent(from, to)
 }
 
 /**
@@ -285,20 +438,42 @@ export function controlInBothLayouts(root: string): ReadonlyArray<string> {
       }
     }
   }
+  // A detail file written flat after the move, by a model on older skill
+  // text, beside the copy in the build's folder that this CLI reads.
+  const flatDetail = join(sidecarRoot(root), DETAIL_FILE)
+  const builtDetail = detailPath(root)
+  if (builtDetail !== flatDetail && both(flatDetail, builtDetail)) found.push(`${DIRNAME}/${DETAIL_FILE}`)
   return found
 }
 
 /**
- * Rename `from` to `to` when `from` is there and `to` is not. Best-effort: a
- * move that throws leaves the file where it was, which a later pass retries.
+ * Move `from` to `to` when `from` is there and `to` is not, and return whether
+ * it moved. Best-effort: a move that throws leaves the file where it was,
+ * which a later pass retries.
+ *
+ * A file takes its destination atomically: it is linked there, which fails
+ * when anything is already at that name, and only then unlinked from its old
+ * path, so a file written to the destination after a check and before the
+ * move is never replaced, as a rename would replace it. A folder is renamed,
+ * which can replace an empty folder at most and fails over a full one or a
+ * file.
  */
-function moveIfAbsent(from: string, to: string): void {
-  if (existsSync(to) || !existsSync(from)) return
+export function moveIfAbsent(from: string, to: string): boolean {
   try {
+    const folder = lstatSync(from).isDirectory()
     mkdirSync(dirname(to), { recursive: true })
-    renameSync(from, to)
+    if (folder) {
+      if (existsSync(to)) return false
+      renameSync(from, to)
+    } else {
+      linkSync(from, to)
+      unlinkSync(from)
+    }
+    return true
   } catch {
-    // The file stays at its old path; nothing is lost.
+    // The file stays at its old path, or at both if only the unlink failed;
+    // nothing is lost.
+    return false
   }
 }
 
@@ -315,9 +490,13 @@ function moveIfAbsent(from: string, to: string): void {
  */
 export function findRoot(cwd: string): string | null {
   const root = findRepoRoot(cwd)
-  if (root !== null && migrateLayout(root)) {
-    writeIgnores(root, existsSync(join(sidecarRoot(root), DETAIL_FILE)) ? [FLAT_DETAIL_LINE] : [])
-  }
+  if (root === null) return null
+  const moved = migrateLayout(root)
+  // A flat detail file keeps its ignore line for as long as it is there, not
+  // only on the pass that moved something: one written after the move would
+  // otherwise ride the next step commit.
+  const flatDetail = existsSync(join(sidecarRoot(root), DETAIL_FILE))
+  if (moved || flatDetail) writeIgnores(root, flatDetail ? [FLAT_DETAIL_LINE] : [])
   return root
 }
 
@@ -491,8 +670,13 @@ export function buildFolder(root: string, slug?: string | null): string {
  *
  * Best-effort: a probe that throws (a fatal `git check-ignore`) reads as not
  * ignored, so a caller only warning about it stays quiet rather than crashing.
+ * Under a moved root the record is outside the tree and always reads as
+ * ignored.
  */
 export function buildFolderIgnored(root: string, slug?: string | null): boolean {
+  // Under a moved root the record sits outside the tree, where git never sees
+  // it: record-only, like any local session.
+  if (stateMoved()) return true
   const resolved = slug === undefined ? activeBuild(root) : slug
   const folder = artifactDir(root, resolved)
   try {
@@ -1686,9 +1870,16 @@ function count(field: string | undefined): number | null {
  *
  * The turn hook runs on every human prompt in every repo; this is the cheap,
  * git-free probe that keeps it a silent no-op outside a live plumbbob session:
- * filesystem only, never a host sniff.
+ * filesystem only, never a host sniff. A moved root cannot be reached by
+ * walking up the tree, so with the variable set the state comes from it and
+ * the repo root from the one git call that finds the toplevel; a value inside
+ * the work tree finds no session.
  */
 export function findSessionRoot(cwd: string): string | null {
+  if (stateMoved()) {
+    const root = findRepoRoot(cwd)
+    return root !== null && !stateDirInside(root) && hasSession(root) ? settled(root) : null
+  }
   let dir = cwd
   let parent = dirname(dir)
   while (dir !== parent) {
@@ -1725,6 +1916,10 @@ export function ignorePath(root: string): string {
   return join(sidecarRoot(root), IGNORE_FILE)
 }
 
+// The personal settings overlay's line: a person's file, which stays in the
+// repo's own sidecar even when the state moves.
+const PERSONAL_SETTINGS_LINE = '/settings.local.json'
+
 /**
  * The lines the ignore file carries, each anchored to the sidecar. A path a
  * person reads stays in sight on disk and out of git; the machine's folder is
@@ -1737,7 +1932,7 @@ const IGNORE_LINES: ReadonlyArray<string> = [
   // and the output of plumbbob's own check runs.
   `/${CONTROL_DIRNAME}/`,
   // The personal settings overlay.
-  '/settings.local.json',
+  PERSONAL_SETTINGS_LINE,
   // A build's detail file and the evidence an agent saved for a person: in
   // sight beside the build, never in a commit.
   '/builds/*/detail.md',
@@ -1745,10 +1940,10 @@ const IGNORE_LINES: ReadonlyArray<string> = [
 ]
 
 /**
- * The ignore line for a detail file an earlier plumbbob left flat at the
- * sidecar's top. Only the pass that moves an old layout writes it, and only
- * when such a file is still there after the move: a fresh session never
- * writes a detail file there, so a fresh ignore file carries no line for it.
+ * The ignore line for a detail file left flat at the sidecar's top, by an
+ * earlier plumbbob or by a model on older skill text. It is written whenever
+ * such a file is there: a fresh session never writes a detail file there, so
+ * a fresh ignore file carries no line for it.
  */
 const FLAT_DETAIL_LINE = `/${DETAIL_FILE}`
 
@@ -1804,10 +1999,11 @@ export function missingIgnores(root: string): ReadonlyArray<string> {
  * wrote once is never taken back. A repo that tracks the file owns it, and it
  * is left untouched: that case returns nothing, and the paths it leaves
  * uncovered are staged around (`unignoredControl`). Nothing is written to
- * `info/exclude`.
+ * `info/exclude`. Under a moved root nothing of the session's is in the tree,
+ * so no file is written at all.
  */
 export function writeIgnores(root: string, extra: ReadonlyArray<string> = []): ReadonlyArray<string> {
-  if (ignoreFileTracked(root)) return []
+  if (stateMoved() || ignoreFileTracked(root)) return []
   const current = readIgnores(root)
   const missing = absentLines(current, [...IGNORE_LINES, ...extra])
   if (missing.length === 0) return missing
@@ -1831,14 +2027,26 @@ export function writeIgnores(root: string, extra: ReadonlyArray<string> = []): R
  * folder line through a file inside it, since the paths need not exist for
  * git to answer. The ignore file's own line is left out: a tracked copy is the
  * repo's to keep. `checkpoint` and `finish` stage around what this returns,
- * and `setup` and `doctor` name it.
+ * and `setup` and `doctor` name it. Under a moved root the one plumbbob path
+ * that can be in the tree is the personal settings overlay, so it is the only
+ * one probed, and only when a person has one.
  */
 export function unignoredControl(root: string): ReadonlyArray<string> {
-  const paths = IGNORE_LINES.filter((line) => line !== `/${IGNORE_FILE}`).map((line) => `${DIRNAME}${line}`)
+  const lines = stateMoved() ? movedRootLines(root) : IGNORE_LINES.filter((line) => line !== `/${IGNORE_FILE}`)
+  const paths = lines.map((line) => `${DIRNAME}${line}`)
   const probe = (pattern: string): string => pattern.replace('/*/', '/example/').replace(/\/$/, '/example')
   const ignored = ignoredPaths(root, paths.map(probe))
   const tracked = trackedPaths(root, paths)
   return paths.filter((pattern) => !ignored.has(probe(pattern)) || tracked.some((path) => coveredBy(pattern, path)))
+}
+
+/**
+ * The ignore lines that still name a file in the tree under a moved root: the
+ * personal settings overlay's, when a person keeps one in the repo's own
+ * sidecar, and none otherwise.
+ */
+function movedRootLines(root: string): ReadonlyArray<string> {
+  return existsSync(join(repoSidecar(root), PERSONAL_SETTINGS_LINE.slice(1))) ? [PERSONAL_SETTINGS_LINE] : []
 }
 
 /**

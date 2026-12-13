@@ -267,3 +267,93 @@ describe('hooks read the session from either layout, C6 (hooks-never-wedge)', ()
     }
   })
 })
+
+describe('hooks under PLUMBBOB_STATE_DIR, C6 (hooks-never-wedge)', () => {
+  const ASK = '"permissionDecision": "ask"'
+
+  /** A git repo with no sidecar of its own, and a state dir beside it holding the given files. */
+  function movedRepo(files: Record<string, string>): { readonly dir: string; readonly state: string } {
+    const dir = realpathSync(makeFixtureRepo())
+    const state = realpathSync(mkdtempSync(join(tmpdir(), 'pb-hook-state-')))
+    for (const [rel, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(state, rel)), { recursive: true })
+      writeFileSync(join(state, rel), content)
+    }
+    return { dir, state }
+  }
+
+  it('the commit hook finds a local step in flight in an absolute state dir', () => {
+    const { dir, state } = movedRepo({ '.state/STATE': '', '.state/STEP': '1\n' })
+    const result = preBashCommit(dir, 'git commit -m "wip"', { PLUMBBOB_STATE_DIR: state })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain(ASK)
+  })
+
+  it('the commit hook reads a relative state dir from the repo root, from a folder below it', () => {
+    const { dir, state } = movedRepo({ '.state/STATE': '', '.state/STEP': '1\n' })
+    mkdirSync(join(dir, 'src'), { recursive: true })
+    const relativeState = `../${state.split('/').pop() ?? ''}`
+    const result = preBashCommit(join(dir, 'src'), 'git commit -m "wip"', { PLUMBBOB_STATE_DIR: relativeState })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain(ASK)
+  })
+
+  it('the commit hook stays silent under a moved root with no step in flight, and ignores the tree\'s own sidecar', () => {
+    const { dir, state } = movedRepo({ '.state/STATE': '' })
+    mkdirSync(join(dir, '.plumbbob', '.state'), { recursive: true })
+    writeFileSync(join(dir, '.plumbbob', '.state', 'STATE'), '')
+    writeFileSync(join(dir, '.plumbbob', '.state', 'STEP'), '1\n')
+    const result = preBashCommit(dir, 'git commit -m "wip"', { PLUMBBOB_STATE_DIR: state })
+    expect(result.status).toBe(0)
+    expect(result.stdout.trim()).toBe('')
+  })
+
+  it('both hooks find no session when the variable points inside the work tree', () => {
+    const dir = realpathSync(makeFixtureRepo())
+    mkdirSync(join(dir, 'state', '.state'), { recursive: true })
+    writeFileSync(join(dir, 'state', '.state', 'STATE'), 'b\n')
+    mkdirSync(join(dir, 'state', '.state', 'builds', 'b'), { recursive: true })
+    writeFileSync(join(dir, 'state', '.state', 'builds', 'b', 'STEP'), '1\n')
+    makeExecutable(dir, 'src/a.ts', 'export const a = 1\n')
+    makeExecutable(dir, 'node_modules/.bin/oxlint', '#!/bin/sh\necho "a.ts:1 no-explicit-any" >&2\nexit 1\n')
+    for (const value of ['state', join(dir, 'state')]) {
+      const commit = preBashCommit(dir, 'git commit -m "wip"', { PLUMBBOB_STATE_DIR: value })
+      expect(commit.status).toBe(0)
+      expect(commit.stdout.trim()).toBe('')
+      const edit = postEdit(dir, { rel: 'src/a.ts' }, { PLUMBBOB_STATE_DIR: value })
+      expect(edit.status).toBe(0)
+      expect(edit.stdout.trim()).toBe('')
+    }
+  })
+
+  it('both hooks are silent and exit 0 outside a git repo, or with a state dir that is not there', () => {
+    const bare = realpathSync(mkdtempSync(join(tmpdir(), 'pb-hook-nogit-')))
+    const missing = join(bare, 'nowhere')
+    for (const cwd of [bare, realpathSync(makeFixtureRepo())]) {
+      const commit = preBashCommit(cwd, 'git commit -m "wip"', { PLUMBBOB_STATE_DIR: missing })
+      expect(commit.status).toBe(0)
+      expect(commit.stdout.trim()).toBe('')
+      const edit = postEdit(cwd, { rel: 'src/a.ts' }, { PLUMBBOB_STATE_DIR: missing })
+      expect(edit.status).toBe(0)
+      expect(edit.stdout.trim()).toBe('')
+    }
+  })
+
+  it('post-edit stays silent for the local session a moved root always holds (empty STATE)', () => {
+    const { dir, state } = movedRepo({ '.state/STATE': '' })
+    makeExecutable(dir, 'src/a.ts', 'export const a = 1\n')
+    makeExecutable(dir, 'node_modules/.bin/oxlint', '#!/bin/sh\necho "a.ts:1 no-explicit-any" >&2\nexit 1\n')
+    const result = postEdit(dir, { rel: 'src/a.ts' }, { PLUMBBOB_STATE_DIR: state })
+    expect(result.status).toBe(0)
+    expect(result.stdout.trim()).toBe('')
+  })
+
+  it('a session the source CLI opened under the variable is the one the commit hook guards', () => {
+    const dir = realpathSync(makeFixtureRepo())
+    const state = join(realpathSync(mkdtempSync(join(tmpdir(), 'pb-hook-state-'))), 'state')
+    expect(runCli(dir, ['start', 'Moved hook'], { PLUMBBOB_STATE_DIR: state }).status).toBe(0)
+    writeFileSync(join(state, '.state', 'STEP'), '1\n')
+    expect(preBashCommit(dir, 'git commit -m "wip"', { PLUMBBOB_STATE_DIR: state }).stdout).toContain(ASK)
+    expect(preBashCommit(dir, 'git commit -m "wip"').stdout.trim()).toBe('')
+  })
+})
