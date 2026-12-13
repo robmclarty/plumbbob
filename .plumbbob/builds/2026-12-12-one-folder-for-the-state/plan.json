@@ -6,7 +6,7 @@
   },
   "source": {
     "path": ".plumbbob/builds/2026-12-12-one-folder-for-the-state/intent.md",
-    "sha256": "56cb1970c39441813e41728c2e89d3937e90561f2624248deb55f265a51044a9"
+    "sha256": "e6af89638c20e708b5c9f926ff45ef442323611f996a9e666db05ea413a50e7b"
   },
   "contract_paths": [],
   "decisions": [
@@ -492,7 +492,7 @@
         "from range 4's stop (P5, blocker): `start.ts` writes `checkpoints`, `intent.md` and `build-log.md` into `local/` unconditionally, and `stateDirProblem` returns null when no session is open, so a reused state dir loses the last task's record. The refusal sits before the first write and names the remedy: move or remove the old record. `docs/drivers.md` gains the line.",
         "from range 4's stop (P10, blocker): the build's own decision numbers are now recorded as D174 to D192, so `rules/one-sidecar-root.yml`'s message (`D1 (one-root)` → D174), `rules/no-gitignore.yml` (\"the decision that revises D33\" → D176 (ignore-in-the-sidecar)), and the test titles that cite D10, D12, D17 and D19 (→ D183, D185, D189, D191, slugs kept) are renumbered. The `refs` scanner skips these, so read each by hand."
       ],
-      "landed": false
+      "landed": true
     }
   ]
 }

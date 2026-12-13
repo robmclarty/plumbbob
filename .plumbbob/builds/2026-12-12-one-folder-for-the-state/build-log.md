@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 15 — fix(start): a moved root keeps a finished record
+**Current step:** 13 — test: the upgrade matrix
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -37,7 +37,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 12. docs(decisions): record the layout and the state dir
 - ☐ 13. test: the upgrade matrix
 - ☐ 14. test(evals): the sweep and the live run
-- ☐ 15. fix(start): a moved root keeps a finished record
+- ☑ 15. fix(start): a moved root keeps a finished record
 
 ## Park list
 
@@ -518,3 +518,5 @@ folder, so it rides the branch into the PR.)*
   **5.** The step 13 draft is held, green
 
   Step 13's test, `test/integration/upgrade-matrix.test.ts`, is drafted in `../wt-step13` (a worktree outside the repo, at 6d8e895) with 17 cases covering the plan's 14. All of them pass there, and none had to weaken an assertion. Nothing of it lands until you type the run for range 5.
+
+- 2026-12-13 — step 15 checkpointed · 0322942f9 — fix(start): a moved root keeps a finished record (1 drift, 7m)
