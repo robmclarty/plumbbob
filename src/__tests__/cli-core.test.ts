@@ -47,6 +47,12 @@ describe('formatVerbHelp', () => {
     }
   })
 
+  it('describes setup by the ignore file it writes, not the info/exclude it no longer touches', () => {
+    const help = formatVerbHelp('setup') as string
+    expect(help).toContain('ignore file')
+    expect(help).not.toContain('exclude')
+  })
+
   it('returns null for a name that is not a verb', () => {
     expect(formatVerbHelp('frobnicate')).toBeNull()
   })

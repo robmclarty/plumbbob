@@ -9,7 +9,7 @@
 // test/integration/doctor.test.ts drives the same checks through the real CLI).
 
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -344,8 +344,45 @@ describe('doctor — migration', () => {
     const actions = migrateSidecar(dir)
     expect(existsSync(join(buildDir(dir, 'old-one'), 'report.md'))).toBe(true)
     expect(readFileSync(join(dir, '.plumbbob', 'archive', 'notes.txt'), 'utf8')).toBe('not a build\n')
-    expect(actions).toContain('archive/ kept: it still holds notes.txt, which are not builds')
+    expect(actions).toContain('archive/ kept: it still holds notes.txt, which is not a build')
     expect(inspectLegacy(dir)).toBeNull() // no build folder left in it, so not legacy any more
+  })
+
+  it('names several loose files in archive/ in the plural', () => {
+    const dir = partialLegacyRepo((sc) => {
+      mkdirSync(join(sc, 'archive', 'old-one'), { recursive: true })
+      writeFileSync(join(sc, 'archive', 'old-one', 'report.md'), '# done\n')
+      writeFileSync(join(sc, 'archive', 'a.txt'), 'a\n')
+      writeFileSync(join(sc, 'archive', 'b.txt'), 'b\n')
+    })
+    expect(migrateSidecar(dir)).toContain('archive/ kept: it still holds a.txt, b.txt, which are not builds')
+  })
+
+  // OS metadata is still a file in the folder: C4 (never-destroy) keeps it, and
+  // the report names it in the singular.
+  it('keeps a lone .DS_Store in archive/ and names it as one file', () => {
+    const dir = partialLegacyRepo((sc) => {
+      mkdirSync(join(sc, 'archive', 'old-one'), { recursive: true })
+      writeFileSync(join(sc, 'archive', 'old-one', 'report.md'), '# done\n')
+      writeFileSync(join(sc, 'archive', '.DS_Store'), 'meta')
+    })
+    const actions = migrateSidecar(dir)
+    expect(existsSync(join(dir, '.plumbbob', 'archive', '.DS_Store'))).toBe(true)
+    expect(actions).toContain('archive/ kept: it still holds .DS_Store, which is not a build')
+  })
+
+  // A dotfile setup may link info/exclude elsewhere: the narrowed text lands on
+  // the link's target and the link itself survives.
+  it('keeps a symlinked info/exclude a link, narrowing its target', () => {
+    const dir = partialLegacyRepo((sc) => writeFileSync(join(sc, 'config'), 'check=x\n'))
+    const target = join(makeTempDir(), 'exclude')
+    writeFileSync(target, 'node_modules/\n.plumbbob/\n')
+    const exclude = gitPath(dir, 'info/exclude')
+    rmSync(exclude, { force: true })
+    symlinkSync(target, exclude)
+    migrateSidecar(dir)
+    expect(lstatSync(exclude).isSymbolicLink()).toBe(true)
+    expect(readFileSync(target, 'utf8')).toBe('node_modules/\n')
   })
 
   // info/exclude is shared by every checkout: a migration with no blanket line

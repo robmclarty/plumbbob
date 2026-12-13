@@ -25,8 +25,10 @@ only the work.
 - **A session under it is a `--local` session.** `start` writes no ignore file and no
   `settings.json`. The repo's own `.plumbbob/settings.json` and `.plumbbob/agents/` are
   still read where they are, because the check command and the agents belong to the code.
-- **A reused state dir keeps its record.** With a record in `local/`, `start` refuses until
-  the person moves or removes it, since no finish commit carries it under a moved root.
+- **A reused state dir keeps its record.** `finish` files the record under
+  `local/done/<date>-<title>/`, so the next task's `start` opens on an empty `local/`. A
+  record still in `local/` itself, from a session that never finished, makes `start` refuse
+  until the person moves or removes it.
 - **Hooks stay quick.** With the variable set, the hooks take the state from it and the repo
   root from one `git rev-parse`; with it unset they run no git at all.
 

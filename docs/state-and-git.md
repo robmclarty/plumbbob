@@ -110,11 +110,17 @@ markers at the top of `.state/`:
   local/                ignored whole
     intent.md build-log.md checkpoints research.md plan.json stats.json report.md
     detail.md evidence/
+    done/               finished local records, one folder each
+      <date>-<title>/
   .state/
     STATE TURN GRANT RUN PROMPT INVOKED RELAY BRANCH
     STEP SEAM SPIKE TICK PAUSE STOP MARK BASE handoff.json
     check/
 ```
+
+`finish` files a local session's record under `local/done/`, named for the day and the
+title, so the next `start --local` opens on an empty `local/`
+([D193 (local-record-filed)](decisions.md#d193)).
 
 In the tracked layout a build's folder holds only what rides the PR, plus `detail.md`, which
 the ignore file keeps out of every commit. A session is local because `local/`

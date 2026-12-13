@@ -20,7 +20,7 @@ calls `process.exit`, which the bin entry alone owns (`rules/no-process-exit.yml
 
 | Verb | Synopsis | Effect |
 | ------ | ---------- | -------- |
-| `setup` | `setup` | ready a repo for its first build: `.plumbbob/`, `settings.json`, the control-file excludes |
+| `setup` | `setup` | ready a repo for its first build: `.plumbbob/`, `settings.json`, the folder's ignore file |
 | `start` | `start <title> [--slug <name>] [--local] [--allow-dirty]` | scaffold `builds/<slug>/`, record baseline, open the session |
 | `status` | `status [--build <slug>] [--typed <build\|run>] [--invoked "<args>"] [--run "<args>"] [--questions] [--json]` | print the orientation dashboard (or `NO ACTIVE SESSION`) |
 | `build` | `build [<n>] [--build <slug>]` | write step `n`'s seam + `STEP` (goes in-flight) |
@@ -119,8 +119,9 @@ worktree leaves every other checkout alone. It removes nothing, so dropping a le
 an untracked record: it lands in `.plumbbob/local/`, which one ignore line keeps out of git,
 the markers go in `.state/`, and no `settings.json` is seeded ([**D26 (build-folders)**](decisions.md#d26)).
 A `--local` session sits beside a repo's tracked builds and leaves them as they were; it is
-local because `local/` holds its record, and the next `start --local` writes over a finished
-one. `start` also records the branch `HEAD` names in `.state/BRANCH`, which a moved root
+local because `local/` holds its record. `finish` files that record under
+`local/done/<date>-<title>/` ([**D193 (local-record-filed)**](decisions.md#d193)), and a
+`start --local` refuses while a record is still in `local/` itself. `start` also records the branch `HEAD` names in `.state/BRANCH`, which a moved root
 checks. With [`PLUMBBOB_STATE_DIR`](#environment) set, `start` opens a `--local` session in
 that directory and writes no ignore file and no settings.
 Typed on a session already open, `--local` needs no title and keeps that build untracked
@@ -129,7 +130,8 @@ record-only and every other build stays tracked, and refuses (exit 1) once the p
 then ([**D117 (publish-on-the-card)**](decisions.md#d117)). This is the plan card's
 `keep it local` move.
 Refuses (exit 1) on an empty title, a slug that collides with an existing build, a non-git
-directory, a repo with no commits, an already-active session (`--local` aside), or a dirty tree;
+directory, a repo with no commits, an already-active session (`--local` aside), a `--local` start over a record already in
+`local/`, or a dirty tree;
 `--allow-dirty` overrides the dirty-tree refusal and records the current `HEAD` as the
 baseline ([**D22 (clean-baseline)**](decisions.md#d22)). An untracked `settings.json`, the
 scaffold `setup` leaves, does not count as dirty: it is the file `start` would write next, and
@@ -994,7 +996,13 @@ tracked build folder already *is* the record and merges into `main` with the bra
 rides into the PR ([**D26 (build-folders)**](decisions.md#d26)). **No** refuse-without-report gate stands in the way. It closes on its own ending: the
 lead line naming the folder that now rides the branch, then its state table, whose one row
 is `| **Next Up** | Nothing planned - /plumbbob:plan |`, printed here because finish has just
-cleared the session `handoff` would read one from. Refuses (exit 1) only with no session.
+cleared the session `handoff` would read one from. A record git ignores rides nothing, so
+there the lead line says where it stays instead: `<folder>/ stays here, untracked`, naming
+the build's own folder for a build kept local or a repo that ignores `.plumbbob/`. A `--local`
+session's record is filed once the session is closed: everything in `local/` moves into
+`local/done/<date>-<title>/`, never over a folder already there, and the line names that
+folder, with `stays outside the repo` under a moved root
+([**D193 (local-record-filed)**](decisions.md#d193)). Refuses (exit 1) only with no session.
 
 `## Footprint` is the build's reach in three lines at most, rendered by the CLI from the
 ledger's `step <n> <sha>` lines, those commits, the plan's proofs and the `contractPaths`

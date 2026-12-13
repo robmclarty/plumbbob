@@ -54,7 +54,7 @@
 //
 // Functional, node builtins plus checkride.
 
-import { accessSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -371,9 +371,12 @@ function moveInto(from: string, to: string, names: ReadonlyArray<string>): void 
  * which the migration writes; every other line in info/exclude is left alone.
  */
 function narrowExcludes(root: string): void {
-  const exclude = gitPath(root, 'info/exclude')
+  let exclude: string
   let lines: string[]
   try {
+    // A dotfile setup may link info/exclude elsewhere: the rename below lands
+    // on the link's target, so the link itself is left standing.
+    exclude = realpathSync(gitPath(root, 'info/exclude'))
     lines = readFileSync(exclude, 'utf8').split('\n')
   } catch {
     return // no exclude file: nothing to drop
@@ -447,7 +450,7 @@ function retireConfig(root: string, configPath: string): string[] {
 /**
  * Remove the emptied legacy `archive/` folder, or keep it and name what is
  * left when it holds anything that is not a build: a loose file is never
- * deleted with it.
+ * deleted with it, OS metadata such as `.DS_Store` included.
  */
 function retireArchive(archiveDir: string): string[] {
   let left: string[]
@@ -460,7 +463,8 @@ function retireArchive(archiveDir: string): string[] {
     rmdirSync(archiveDir) // fails rather than deletes, should anything land in between
     return []
   }
-  return [`archive/ kept: it still holds ${named(left)}, which are not builds`]
+  const what = left.length === 1 ? 'which is not a build' : 'which are not builds'
+  return [`archive/ kept: it still holds ${named(left)}, ${what}`]
 }
 
 /**

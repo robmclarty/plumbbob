@@ -1097,8 +1097,10 @@ describe('the skills write a state path the CLI printed, never one they compose'
     expect(flat('plan')).toContain('(`intent.md`, at the path `start` printed, `.plumbbob/builds/<slug>/intent.md` by default)')
   })
 
-  it('build writes a link from the build folder, and the record copies it as written', () => {
-    expect(flat('build')).toContain('Write a relative link from the folder the detail file sits in, the build folder, so the plan is `intent.md`')
+  it('build writes a link from the detail file\'s folder, and the record copies it as written', () => {
+    expect(flat('build')).toContain('Write a relative link from the folder the detail file sits in, so the plan is `intent.md`')
+    // A --local session's detail file sits a level nearer the root than a build folder's.
+    expect(flat('build')).toContain('`../../src/cli.ts` in a `--local` session')
     expect(flat('build')).toContain('so the record copies the link as written')
     expect(flat('build')).not.toContain('the record re-aims it')
   })

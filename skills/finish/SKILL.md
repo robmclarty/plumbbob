@@ -63,8 +63,10 @@ record.
    report and makes the final commit (subject `chore(<scope>): finish`, its body
    led by a `plumbbob finish` marker plus an optional proportional `--body`), then
    clears the control state (the in-flight markers, then `STATE` last; one delete
-   drops both the session sentinel and the active-build cursor it carries). The
-   build folder stays in place, committed, and rides the branch into the PR.
+   drops both the session sentinel and the active-build cursor it carries). A
+   tracked build folder stays in place, committed, and rides the branch into the
+   PR; an ignored build folder stays untracked where it is, and a `--local` record is
+   filed under `local/done/`, at the path the ending names.
 
    `--body` reads the close-out message from **stdin via a single-quoted heredoc
    redirect**, the same form the other verbs use:

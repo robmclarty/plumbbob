@@ -148,6 +148,16 @@ baseline, but a later revert-to-baseline will then discard the uncommitted work.
 If `status` shows a build you do not recognize (or an empty one you know you filled in),
 the cursor may be pointing at a build folder that is gone; run `plumbbob recover` (below).
 
+### `start --local` refuses with "already holds a record"
+
+**Cause.** `.plumbbob/local/` still holds the record of an earlier `--local` session, and a
+local start would write over it. `finish` files a record under `local/done/`, so this one
+was finished by an earlier plumbbob or its session was closed by hand. No commit carries a
+local record, so the folder is the only copy. **Fix.** Move the record's files into a folder
+of their own under `.plumbbob/local/done/`, which git already ignores, or remove them if you
+are done with them, then run `plumbbob start --local` again. A tracked `start` beside it
+needs nothing moved.
+
 ### `status` shows an empty dashboard for a build you know you wrote
 
 **Cause.** The active-build cursor in `.plumbbob/.state/STATE` names a build folder that no longer

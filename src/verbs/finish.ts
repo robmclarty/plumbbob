@@ -19,8 +19,13 @@ import { commit, isDirty, stageAll } from '../lib/git.ts'
 import { readCommitBody } from '../lib/commitbody.ts'
 import {
   findRoot,
-  buildDir,
+  buildFolder,
+  buildFolderIgnored,
   buildScope,
+  datedSlug,
+  fileLocalRecord,
+  localDir,
+  today,
   checkpointsPath,
   clearBase,
   clearMark,
@@ -33,8 +38,8 @@ import {
   seamPath,
   setGrant,
   shownPath,
-  shownState,
   spikePath,
+  stateMoved,
   statePath,
   stepPath,
   unignoredControl,
@@ -43,7 +48,7 @@ import {
 } from '../lib/sidecar.ts'
 import { conventionalSubject, withMarker } from '../lib/commitmsg.ts'
 import { gatherFootprint, renderFootprint } from '../lib/footprint.ts'
-import { parseBuildScope } from '../lib/intent.ts'
+import { parseBuildScope, parseBuildTitle } from '../lib/intent.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { uncoveredAdvisory } from './checkpoint.ts'
 
@@ -103,6 +108,11 @@ export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
     stageAll(root, uncovered)
   }
   const sha = commit(root, subject(root, slug), withMarker('plumbbob finish', bodyResult.body ?? undefined))
+  // Read while the session is still open, since a record kept out of git says
+  // so in the ending rather than claiming it rides the branch, and a local
+  // record is named for the title its plan still carries.
+  const stays = whereTheRecordGoes(root, slug)
+  const filedAs = slug === null && buildFolder(root, null) === localDir(root) ? filedName(root) : null
 
   // Clear the control state: the in-flight markers first, then the session
   // sentinel last (so "no session" flips exactly at the end). Deleting STATE also
@@ -123,12 +133,18 @@ export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
   setGrant(root, null)
   rmSync(statePath(root), { force: true })
 
+  // A local record is filed away once the session is closed, so the next
+  // local start finds `local/` empty and this record keeps a folder of its
+  // own. After the commit, not before it: a commit a hook refuses must leave
+  // the open session its record where every verb reads it.
+  const filed = filedAs === null ? null : fileLocalRecord(root, filedAs)
+  const recordLine = filed === null ? `${stays.folder} ${stays.fate}` : `${shownPath(root, filed)}/ ${stays.fate}`
+
   // The whole ending in the fixed order: the lead line, the advisory that
   // qualifies it (finishing without a report is guidance, never a gate; the
   // session is already closed by the time it prints), and the state table's
   // pointer, which is the turn's last text. finish renders that pointer itself: it just cleared
   // the session `handoff` would read one from.
-  const where = slug === null ? `${shownState(root)}/` : `${shownPath(root, buildDir(root, slug))}/`
   printEnding(root, {
     tier: 'orientation',
     render: 'finish',
@@ -136,7 +152,7 @@ export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
       lead: transition({
         label: 'Session',
         fact: 'finished',
-        detail: [sha.slice(0, 9), `${where} rides your branch into the PR`],
+        detail: [sha.slice(0, 9), recordLine],
       }),
       advisories: [
         reported
@@ -152,6 +168,36 @@ export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
     }),
   })
   return 0
+}
+
+/**
+ * Where the finished build's record sits and what becomes of it, as the
+ * ending's lead line says it: a tracked build folder rides the branch into the
+ * PR, while a record git ignores (a local session's, a build kept local, or
+ * one in a repo that ignores the sidecar) stays untracked in this worktree,
+ * and one under a moved root stays outside the repo, where git never sees it.
+ */
+function whereTheRecordGoes(root: string, slug: string | null): { readonly folder: string; readonly fate: string } {
+  const folder = `${shownPath(root, buildFolder(root, slug))}/`
+  if (stateMoved()) return { folder, fate: 'stays outside the repo' }
+  return { folder, fate: buildFolderIgnored(root, slug) ? 'stays here, untracked' : 'rides your branch into the PR' }
+}
+
+/**
+ * The name a finished local record is filed under: today's date and the
+ * title its plan carries, the way `start` names a tracked build's folder, or
+ * the date and `local` when the title holds no letter or digit or the plan
+ * cannot be read.
+ */
+function filedName(root: string): string {
+  let title = ''
+  try {
+    title = parseBuildTitle(readFileSync(intentPath(root, null), 'utf8'))
+  } catch {
+    // No plan to read: the dated fallback names the folder.
+  }
+  const dated = datedSlug(title)
+  return dated.length > 0 ? dated : `${today()}-local`
 }
 
 /**

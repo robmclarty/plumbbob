@@ -173,6 +173,14 @@ stays the log.
 - **D188 (json-keys-frozen)**: `plumbbob.status/1` keeps its keys and types; a path inside
   the card's text follows its file.
   - because: runciter parses the JSON, and a frozen link would name a missing file.
+- **D193 (local-record-filed)**: `finish` files a `--local` record under
+  `local/done/<date>-<title>/`, so the next local start opens on an empty folder.
+  - because: the refusal alone made a person move the record by hand between builds.
+- **D194 (decisions-budget)**: The plan holds up to 25 active decisions, not keyframes'
+  default of 20.
+  - because: the state-layout build added decisions worth keeping in view, and a split
+    isn't worth it yet.
+  - budget: decisions 25
 
 ## Taste
 

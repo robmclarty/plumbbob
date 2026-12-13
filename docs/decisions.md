@@ -2559,8 +2559,12 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   `info/exclude`, no longer says local. The sole-build fallback of [**D28 (state-cursor)**](#d28) now answers only
   with no session open, so `start --local` beside a lone tracked build leaves that build byte for byte, and
   `status`, `recover` and the dispatcher read the same signal. A tracked `start` beside a finished local record
-  opens a tracked session, and the next `start --local` writes over that finished record, as it did before, since
-  the finish commit's body carries it (Rob's answer of 2026-12-12). An old flat local session is read where it is,
+  opens a tracked session, and the next `start --local` refuses while a record is in `local/`, open or finished,
+  until a person moves or removes it, as a moved root already refused; `finish` files a finished record away, so the
+  refusal meets only a record left in place ([**D193 (local-record-filed)**](#d193)). (Revised 2026-12-12, with Rob: the first
+  answer let it write over the finished record on the reason that the finish commit's body carries it, but that
+  body holds the record only when one is piped in, so the write lost the plan and the log and left the old
+  stats and report to read as the new session's, against [**C4 (never-destroy)**](#c4).) An old flat local session is read where it is,
   so one caught mid-step keeps working, and `doctor --migrate` moves it into `local/`
   ([**D180 (old-lines-stay)**](#d180)). *because* the blanket exclude a local start wrote hid a repo's tracked
   builds, a local session must be able to sit in a repo that tracks the folder, and the empty-cursor inference is
@@ -2590,11 +2594,13 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   rest holds a flat `TURN`, `PROMPT` and `RELAY` with no `STATE`; when nothing needs moving, the pass costs one
   filesystem call. `moveIfAbsent` takes a file's destination atomically: it links the file there, which fails when
   anything already has that name, and only then unlinks the old path, so a fresh `TURN` written between a check and
-  the move survives, where a rename would replace it. `doctor`'s `moveInto` uses the same helper. The `/detail.md`
+  the move survives, where a rename would replace it. Where a filesystem refuses hard links, the file is copied
+  without overwriting instead, and the old path is unlinked only once the copy stands. `doctor`'s `moveInto` uses the same helper. The `/detail.md`
   line is written whenever a flat `detail.md` remains, not only when the pass moved something, since a model on
   older skill text can write one after the move and a later commit would otherwise take it. `hasSession` and
   `findSessionRoot` look at the new path and then the old, and so do both shell hooks, since a hook can fire before
-  any verb has run; the turn hook gains no git call. *because* one layout per reader keeps every reader simple, and
+  any verb has run; the turn hook gains no git call, so when it makes the move the next verb writes the ignore
+  file, which `findRoot` does whenever `.state/` is there and the file lacks its line. *because* one layout per reader keeps every reader simple, and
   a move that cannot overwrite cannot lose a park line or a stamp ([**C4 (never-destroy)**](#c4), held in the build
   as `nothing-lost`). The atomic move and the flat-detail line came from the read of the migrations at the build's
   second stop. *Tagged in* `sidecar.ts`, `verbs/doctor.ts`, and both shell hooks.
@@ -2730,6 +2736,28 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   the seam as strayed. *because* a repo's own check tool and its output are that repo's configuration, while the
   built-in gate's output is plumbbob's to keep self-contained (Rob's direction of 2026-12-12, confirmed at the
   build's second stop). *Tagged in* `check.ts`, `orient.ts`, `sidecar.ts`, and `docs/state-and-git.md`.
+
+- <a id="d193"></a>**D193 (local-record-filed): `finish` files a `--local` record under `local/done/<date>-<title>/`.**
+  Once the finish commit has landed and the session is closed, every entry of `local/` but `done/` moves into
+  `local/done/<name>/`, where the name is the day's date and the title's slug, the way `start` names a tracked
+  build's folder, or the date and `local` when the title holds no letter or digit. A folder of that name already
+  there gets `-2`, `-3` and so on, and each file moves with `moveIfAbsent`, never over another
+  ([**D179 (move-on-first-verb)**](#d179)). The one `/local/` ignore line already covers the folder, so nothing new
+  is ignored. The ending's lead line names the filed folder, `stays here, untracked`, or `stays outside the repo`
+  under a moved root, where the same filing lets a reused state dir take the next task's `start`. The move comes
+  after the commit, so a commit a hook refuses leaves the open session its record where every verb reads it. The
+  refusal of [**D177 (local-in-its-folder)**](#d177) stays as the backstop, for a record an earlier plumbbob
+  finished in place or a session closed by hand. *because* the refusal alone made a person move the folder by hand
+  between every two local builds, and to somewhere git ignores, while the finished record had no place of its own
+  (Rob's go-ahead of 2026-12-12). *Tagged in* `sidecar.ts`, `verbs/finish.ts`, and `docs/state-and-git.md`.
+
+- <a id="d194"></a>**D194 (decisions-budget): `keyframes.md` holds up to 25 active decisions.** keyframes' default
+  budget is 20, and the plan reached 21 when [**D193 (local-record-filed)**](#d193) joined it. The budget rides a
+  `budget: decisions 25` line on this Decision in the plan, which keyframes 0.4.1 reads, so `pnpm check`, a bare
+  `keyframes check --strict` and any other runner get the same answer with no flag. keyframes is pinned exact at
+  0.4.1 and, as the author's own package, sits in `minimumReleaseAgeExclude` beside checkride and fascicle.
+  *because* a split by scope isn't worth it yet, and a budget kept in the plan shows in its diff and says why
+  (Rob's call of 2026-12-12). *Tagged in* `keyframes.md`, `checkride.config.json`, and `pnpm-workspace.yaml`.
 
 ### Superseded
 

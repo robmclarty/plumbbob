@@ -23,7 +23,7 @@
 // phase the dashboard shows (DESIGN/BUILD/SPIKE) is derived, not stored: BUILD ⇔
 // a STEP is in flight, SPIKE ⇔ the SPIKE marker is present, otherwise DESIGN.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, mkdirSync, renameSync, linkSync, lstatSync, unlinkSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync, mkdirSync, renameSync, linkSync, lstatSync, unlinkSync, realpathSync, copyFileSync, constants } from 'node:fs'
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import { currentBranch, findRepoRoot, ignoredPaths, isCommit, isIgnored, isTracked, trackedPaths } from './git.ts'
 
@@ -264,6 +264,63 @@ function holdsRecord(dir: string): boolean {
   return existsSync(join(dir, 'intent.md')) || existsSync(join(dir, 'checkpoints'))
 }
 
+// The folder inside `local/` that finished local records are filed under.
+const DONE_DIRNAME = 'done'
+
+/**
+ * File a finished `--local` session's record away: every entry of `local/`
+ * but the `done/` folder itself moves into `local/done/<name>/`, so the next
+ * local start finds `local/` empty and the finished record keeps a folder of
+ * its own, under the one ignore line `local/` already has.
+ *
+ * `name` is the folder's name as the caller derived it; a folder of that name
+ * already there gets `-2`, `-3` and so on, since a finished record is never
+ * filed over another. Each entry moves only where nothing is, and one that
+ * will not move stays in `local/`, where the next local start refuses over
+ * it. Returns the folder the record went to, or null when `local/` holds no
+ * record to file (a record an older plumbbob left flat at the sidecar's top
+ * is `doctor --migrate`'s to move first).
+ */
+export function fileLocalRecord(root: string, name: string): string | null {
+  const local = localDir(root)
+  if (!holdsRecord(local)) return null
+  const done = join(local, DONE_DIRNAME)
+  let folder = join(done, name)
+  for (let n = 2; existsSync(folder); n += 1) folder = join(done, `${name}-${n}`)
+  let entries: ReadonlyArray<string>
+  try {
+    entries = readdirSync(local).filter((entry) => entry !== DONE_DIRNAME)
+  } catch {
+    return null
+  }
+  let moved = false
+  for (const entry of entries) {
+    if (moveIfAbsent(join(local, entry), join(folder, entry))) moved = true
+  }
+  return moved ? folder : null
+}
+
+/**
+ * A `YYYY-MM-DD-<slug>` name from a build's title (local time), or `''` when
+ * the title holds no letter or digit.
+ *
+ * The date prefix makes a plain lexical sort chronological: `start` names a
+ * build's folder this way, and `finish` names the folder a local record is
+ * filed under the same way.
+ */
+export function datedSlug(title: string): string {
+  const base = slugify(title)
+  if (base.length === 0) return ''
+  return `${today()}-${base}`
+}
+
+/** Today's date as `YYYY-MM-DD`, local time. */
+export function today(): string {
+  const now = new Date()
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 /**
  * The record files a `--local` session wrote flat at the sidecar's top before
  * it had a folder of its own: the names `doctor --migrate` moves into
@@ -472,9 +529,10 @@ export function controlInBothLayouts(root: string): ReadonlyArray<string> {
  * A file takes its destination atomically: it is linked there, which fails
  * when anything is already at that name, and only then unlinked from its old
  * path, so a file written to the destination after a check and before the
- * move is never replaced, as a rename would replace it. A folder is renamed,
- * which can replace an empty folder at most and fails over a full one or a
- * file.
+ * move is never replaced, as a rename would replace it. Where the filesystem
+ * refuses a hard link, the file is copied instead, by a copy that likewise
+ * fails when anything is at the destination. A folder is renamed, which can
+ * replace an empty folder at most and fails over a full one or a file.
  */
 export function moveIfAbsent(from: string, to: string): boolean {
   try {
@@ -484,7 +542,7 @@ export function moveIfAbsent(from: string, to: string): boolean {
       if (existsSync(to)) return false
       renameSync(from, to)
     } else {
-      linkSync(from, to)
+      placeAbsent(from, to)
       unlinkSync(from)
     }
     return true
@@ -492,6 +550,20 @@ export function moveIfAbsent(from: string, to: string): boolean {
     // The file stays at its old path, or at both if only the unlink failed;
     // nothing is lost.
     return false
+  }
+}
+
+/**
+ * Put a copy of the file `from` at `to`, throwing when anything is already
+ * there: a hard link, or a copy made exclusively where the filesystem refuses
+ * links. A link refused because the name is taken is not retried as a copy.
+ */
+function placeAbsent(from: string, to: string): void {
+  try {
+    linkSync(from, to)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw error
+    copyFileSync(from, to, constants.COPYFILE_EXCL)
   }
 }
 
@@ -514,8 +586,21 @@ export function findRoot(cwd: string): string | null {
   // only on the pass that moved something: one written after the move would
   // otherwise ride the next step commit.
   const flatDetail = existsSync(join(sidecarRoot(root), DETAIL_FILE))
-  if (moved || flatDetail) writeIgnores(root, flatDetail ? [FLAT_DETAIL_LINE] : [])
+  if (moved || flatDetail || controlUncovered(root)) writeIgnores(root, flatDetail ? [FLAT_DETAIL_LINE] : [])
   return root
+}
+
+/**
+ * Whether the machine's folder is there with no ignore line for it yet: the
+ * state a git-free hook leaves when it is the first to run after an upgrade,
+ * since it moves the files and may not write the ignore file. Read from the
+ * file's text alone, so the usual case, a file that already holds the line,
+ * costs one read and no git call. Never under a moved root, where nothing is
+ * written.
+ */
+function controlUncovered(root: string): boolean {
+  if (stateMoved() || !existsSync(controlDir(root))) return false
+  return absentLines(readIgnores(root), [CONTROL_LINE]).length > 0
 }
 
 /**
@@ -1891,7 +1976,9 @@ function count(field: string | undefined): number | null {
  * filesystem only, never a host sniff. A moved root cannot be reached by
  * walking up the tree, so with the variable set the state comes from it and
  * the repo root from the one git call that finds the toplevel; a value inside
- * the work tree finds no session.
+ * the work tree finds no session. The baseline and branch guard is not run
+ * here, since it would cost a second git call, so a session another repo or
+ * worktree opened under the same root is still found.
  */
 export function findSessionRoot(cwd: string): string | null {
   if (stateMoved()) {
@@ -1938,6 +2025,9 @@ export function ignorePath(root: string): string {
 // repo's own sidecar even when the state moves.
 const PERSONAL_SETTINGS_LINE = '/settings.local.json'
 
+// The machine's folder's line.
+const CONTROL_LINE = `/${CONTROL_DIRNAME}/`
+
 /**
  * The lines the ignore file carries, each anchored to the sidecar. A path a
  * person reads stays in sight on disk and out of git; the machine's folder is
@@ -1948,7 +2038,7 @@ const IGNORE_LINES: ReadonlyArray<string> = [
   `/${IGNORE_FILE}`,
   // The machine's folder: every control file only the CLI and the hooks touch,
   // and the output of plumbbob's own check runs.
-  `/${CONTROL_DIRNAME}/`,
+  CONTROL_LINE,
   // The personal settings overlay.
   PERSONAL_SETTINGS_LINE,
   // A build's detail file and the evidence an agent saved for a person: in

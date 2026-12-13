@@ -218,9 +218,10 @@ Without its cue a file does not apply, so leave it unread.
      `**Recommendation**:` label. A shell command for the human gets its own fenced `sh`
      block after a colon, never a place inside a sentence.
    - **Links and citations.** Write a relative link from the folder the detail file sits
-     in, the build folder, so the plan is `intent.md` and a repo file climbs out of it
-     (`../../../src/cli.ts` from `.plumbbob/builds/<slug>/`); the build log sits in the
-     same folder, so the record copies the link as written. Cite the plan's items by
+     in, so the plan is `intent.md` and a repo file climbs out of that folder:
+     `../../../src/cli.ts` from `.plumbbob/builds/<slug>/`, and `../../src/cli.ts` in a
+     `--local` session, whose folder sits a level nearer the root. The build log sits in
+     the same folder, so the record copies the link as written. Cite the plan's items by
      slug in plain text (`D5 (no-link-no-reconnect)`), since the plan carries no anchors.
 
    **A bare range's pause is its stop.** When the dashboard lists this step as a bare

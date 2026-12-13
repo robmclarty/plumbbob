@@ -92,7 +92,7 @@ const BUILD_FLAG: Flag = {
 const VERBS: ReadonlyArray<Verb> = [
   {
     name: 'setup',
-    description: 'ready a repo for its first build: the state folder (.plumbbob/ by default), settings.json, the control-file excludes',
+    description: 'ready a repo for its first build: the state folder (.plumbbob/ by default), settings.json, the folder\'s ignore file',
     synopsis: ['setup'],
     notes:
       'Additive and idempotent: it writes only what is missing, opens no session, and records no baseline. Refuses (exit 1) outside a git repo or over a legacy flat sidecar.',
@@ -107,7 +107,7 @@ const VERBS: ReadonlyArray<Verb> = [
       { name: '--local', gloss: 'keep the record untracked in local/ under the state folder (.plumbbob/ by default)' },
       { name: '--allow-dirty', gloss: 'record the current HEAD as baseline despite a dirty tree' },
     ],
-    notes: 'Refuses (exit 1) on an empty title, a slug collision, a non-git directory, a repo with no commits, an already-active session, or a dirty tree.',
+    notes: 'Refuses (exit 1) on an empty title, a slug collision, a non-git directory, a repo with no commits, an already-active session, a `--local` start over a record already in local/, or a dirty tree.',
   },
   {
     name: 'status',
@@ -543,7 +543,10 @@ async function dispatch(verb: string, cwd: string, rest: ReadonlyArray<string>):
 }
 
 // The verbs a moved state root never refuses: `init` reads no session, and the
-// two hooks exit 0 by contract, finding no session where the root is refused.
+// two hooks exit 0 by contract. A hook finds no session under a root inside the
+// work tree, but it does not run the baseline or branch guard, which would cost
+// a second git call, so under a state dir holding another repo's or another
+// worktree's session it still acts on that session.
 const STATE_DIR_EXEMPT: ReadonlySet<string> = new Set(['init', 'turn', 'relay'])
 
 /**

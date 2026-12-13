@@ -235,6 +235,34 @@ describe('an old session whose first verb after the upgrade is checkpoint', () =
   })
 })
 
+describe('an old session whose first run after the upgrade is the turn hook', () => {
+  it('moves the control files on the git-free hook, and the next read-only verb writes the ignore file', () => {
+    const dir = repo()
+    const control = oldTrackedSession(dir)
+    put(dir, `.plumbbob/builds/${SLUG}/MARK`, 'a mark an older plumbbob stamped\n')
+    const excludeBefore = excludeBytes(dir)
+
+    const payload = `${JSON.stringify({ prompt: 'hello', session_id: 's', prompt_id: 'p1' })}\n`
+    expect(runCli(dir, ['turn'], {}, payload).status).toBe(0)
+    // The hook moved the files and, staying git-free, wrote no ignore file.
+    expect(has(dir, '.plumbbob/.state/STATE')).toBe(true)
+    expect(has(dir, '.plumbbob/STATE')).toBe(false)
+    expect(has(dir, '.plumbbob/.gitignore')).toBe(false)
+
+    expect(runCli(dir, ['status']).status).toBe(0)
+    expect(read(dir, '.plumbbob/.gitignore')).toContain('/.state/')
+    expect(excludeBytes(dir)).toBe(excludeBefore)
+    expect(status(dir), 'git must show no path under .state/').not.toContain('.state/')
+    expect(status(dir)).toBe('?? a.txt')
+    expect(read(dir, '.plumbbob/.state/STATE')).toBe(control['.plumbbob/STATE'])
+
+    // A second read-only verb finds the file already holding its lines and leaves every byte as it was.
+    const after = snapshot(dir, '.plumbbob')
+    expect(runCli(dir, ['status']).status).toBe(0)
+    expect(snapshot(dir, '.plumbbob')).toEqual(after)
+  })
+})
+
 describe('an old flat local session with the blanket info/exclude line', () => {
   /** A repo an earlier `start --local` left: the record flat at the sidecar's top, the folder ignored whole. */
   function oldLocal(): { dir: string; flat: Record<string, string> } {

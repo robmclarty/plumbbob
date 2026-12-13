@@ -20,7 +20,7 @@ import {
   localDir,
   localRecordExists,
   listBuilds,
-  slugify,
+  datedSlug,
   beginSession,
   hasSession,
   writeIgnores,
@@ -115,14 +115,20 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
     )
     return 1
   }
-  // Under a moved root no finish commit carries a finished record, so a
-  // second start would lose it: refuse before anything is written.
-  if (stateMoved() && localRecordExists(root)) {
+  // A local start writes its record into `local/`, so a record already there
+  // would be written over and its other files would read as this session's.
+  // `finish` files a record away, so this one was left by an earlier plumbbob
+  // or by a session closed by hand. Refuse before anything is
+  // written; a tracked start beside it writes nowhere near it and goes on.
+  if (local && localRecordExists(root)) {
+    const where = `${shownPath(root, localDir(root))}/`
     process.stderr.write(
       notice({
-        fact: `the state dir already holds a record at ${shownPath(root, localDir(root))}/`,
-        detail: ['a start there would write over it, and no finish commit carries it under a moved root'],
-        remedy: 'move or remove the old record first, or point PLUMBBOB_STATE_DIR at an empty directory',
+        fact: stateMoved() ? `the state dir already holds a record at ${where}` : `${where} already holds a record`,
+        detail: [stateMoved() ? 'a start there would write over it, and no finish commit carries it under a moved root' : 'a local start would write over it'],
+        remedy: stateMoved()
+          ? 'move or remove the old record first, or point PLUMBBOB_STATE_DIR at an empty directory'
+          : `move or remove ${where} first, then start again`,
       }),
     )
     return 1
@@ -194,8 +200,8 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
 
   // `--local` writes its record into `local/`, named explicitly rather than
   // resolved, so it can never land in a tracked build's folder, and adds the
-  // one line that ignores that folder; a finished local record there is
-  // written over, since its finish commit's body carries it. The default
+  // one line that ignores that folder; a record already there was refused
+  // above. The default
   // plants a tracked `builds/<slug>/` folder (the build's record [intent,
   // build-log, checkpoints] rides its branch into the PR) and the ignore file
   // covers only the machine's folder and a person's own files. Either way the
@@ -292,23 +298,6 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
     }),
   })
   return 0
-}
-
-/**
- * Derive a `YYYY-MM-DD-<slug>` build slug from the title (local time).
- *
- * The date prefix makes `builds/` sort chronologically under `listBuilds`'
- * plain lexical sort: ordering by construction, not by titling convention. An
- * explicit `--slug` bypasses this and stays verbatim: the CLI never rewrites
- * what the caller chose. An untitleable title yields `''` so the empty-slug
- * guard fires instead of minting a date-only slug.
- */
-function datedSlug(title: string): string {
-  const base = slugify(title)
-  if (base.length === 0) return ''
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${base}`
 }
 
 /**

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cleanupFixtures, makeFixtureRepo, readSidecar, runCli, sidecarExists, writeSidecar } from '../helpers/fixture-repo.ts'
@@ -115,14 +115,21 @@ describe('plumbbob finish — the close-out, D9 (finish-no-gate)/D29 (finish-rep
     const dir = makeFixtureRepo()
     runCli(dir, ['start', '--local', 'Local run'])
     writeReport(dir)
-    expect(runCli(dir, ['finish']).status).toBe(0)
+    const finished = runCli(dir, ['finish'])
+    expect(finished.status).toBe(0)
+    // The ending says where the record stays, never that it rides the branch.
+    expect(finished.stdout).toMatch(/\.plumbbob\/local\/done\/\d{4}-\d\d-\d\d-local-run\/ stays here, untracked\)/)
+    expect(finished.stdout).not.toContain('rides your branch')
     // --local resolves no build, so no scope: a bare `chore: finish` — D68 (conventional-subjects).
     expect(headSubject(dir)).toBe('chore: finish')
     // --local keeps its record in the ignored local/ folder, so nothing under
     // .plumbbob is tracked, and the report still got its tail.
     expect(gitTracked(dir, '.plumbbob')).toBe(false)
-    expect(readSidecar(dir, 'report.md')).toContain('## Checkpoints')
-    expect(existsSync(join(dir, '.plumbbob', 'local', 'report.md'))).toBe(true)
+    // The record is filed under local/done/, so local/ holds nothing else.
+    const done = join(dir, '.plumbbob', 'local', 'done')
+    const [filed] = readdirSync(done)
+    expect(readFileSync(join(done, filed ?? '', 'report.md'), 'utf8')).toContain('## Checkpoints')
+    expect(readdirSync(join(dir, '.plumbbob', 'local'))).toEqual(['done'])
     expect(sidecarExists(dir, 'STATE')).toBe(false)
     expect(runCli(dir, ['status']).stdout).toContain('NO ACTIVE SESSION')
   })

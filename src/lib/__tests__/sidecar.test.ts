@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import {
   activeBuild,
   basePath,
@@ -64,6 +64,24 @@ import {
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 
 afterAll(cleanupTempRepos)
+
+// A filesystem that refuses hard links cannot be made on demand, so `linkSync`
+// is wrapped: it passes through to the real one unless a test sets the error
+// code it should fail with.
+const linkFault = vi.hoisted(() => ({ code: null as string | null }))
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...actual,
+    linkSync: (from: string, to: string): void => {
+      if (linkFault.code !== null) throw Object.assign(new Error(`${linkFault.code}: link refused`), { code: linkFault.code })
+      actual.linkSync(from, to)
+    },
+  }
+})
+afterEach(() => {
+  linkFault.code = null
+})
 
 describe('path helpers', () => {
   it('put the record in sight and the machine files under .state/', () => {
@@ -694,6 +712,36 @@ describe('moveIfAbsent: the destination is taken atomically, C2 (nothing-lost)',
     const dir = makeTempDir()
     expect(moveIfAbsent(join(dir, 'gone'), join(dir, 'sub', 'gone'))).toBe(false)
     expect(existsSync(join(dir, 'sub'))).toBe(false)
+  })
+
+  it('copies a file where the filesystem refuses hard links, and takes it from its old path', () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, 'STATE'), 'my-build\n')
+    linkFault.code = 'EPERM'
+    expect(moveIfAbsent(join(dir, 'STATE'), join(dir, '.state', 'STATE'))).toBe(true)
+    expect(readFileSync(join(dir, '.state', 'STATE'), 'utf8')).toBe('my-build\n')
+    expect(existsSync(join(dir, 'STATE'))).toBe(false)
+  })
+
+  it('never copies over a destination where links are refused, and leaves the source where it was', () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, 'old'), 'the old copy\n')
+    writeFileSync(join(dir, 'new'), 'written first\n')
+    linkFault.code = 'ENOTSUP'
+    expect(moveIfAbsent(join(dir, 'old'), join(dir, 'new'))).toBe(false)
+    expect(readFileSync(join(dir, 'new'), 'utf8')).toBe('written first\n')
+    expect(readFileSync(join(dir, 'old'), 'utf8')).toBe('the old copy\n')
+  })
+
+  it('does not fall back to a copy when the link fails because the name is taken', () => {
+    const dir = makeTempDir()
+    writeFileSync(join(dir, 'old'), 'the old copy\n')
+    // The link reports the name taken although nothing is there yet: a copy
+    // would land, so the source staying put shows none was tried.
+    linkFault.code = 'EEXIST'
+    expect(moveIfAbsent(join(dir, 'old'), join(dir, 'new'))).toBe(false)
+    expect(existsSync(join(dir, 'new'))).toBe(false)
+    expect(readFileSync(join(dir, 'old'), 'utf8')).toBe('the old copy\n')
   })
 })
 

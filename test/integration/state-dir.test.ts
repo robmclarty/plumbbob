@@ -94,11 +94,16 @@ describe('with PLUMBBOB_STATE_DIR set, the worktree holds only the work', () => 
     expect(shown.status).toBe(0)
     expect(shown.stdout).toContain('1/2 done')
 
-    expect(runCli(dir, ['finish'], env).status).toBe(0)
+    const finished = runCli(dir, ['finish'], env)
+    expect(finished.status).toBe(0)
+    expect(finished.stdout).toMatch(new RegExp(`${state}/local/done/\\d{4}-\\d\\d-\\d\\d-[a-z0-9-]+/ stays outside the repo`))
+    // The record is filed, so the same state dir takes the next task's start.
+    expect(readdirSync(join(state, 'local'))).toEqual(['done'])
     expect(existsSync(join(state, '.state', 'STATE'))).toBe(false)
     expect(beyondCommits(dir)).toBe('')
     expect(sidecarFiles(dir)).toEqual(['.plumbbob/settings.json'])
     expect(git(dir, 'log', '--name-only', '--format=')).not.toContain('.state')
+    expect(runCli(dir, ['start', 'Next task'], env).status).toBe(0)
   })
 
   it('writes no ignore file and no settings into a repo with no sidecar of its own', () => {
@@ -130,12 +135,13 @@ describe('with PLUMBBOB_STATE_DIR set, the worktree holds only the work', () => 
     expect(readFileSync(join(dir, '.plumbbob', '.state', 'BRANCH'), 'utf8')).toBe('main\n')
   })
 
-  it('a second start refuses over a finished record in local/, before any write, D177 (local-in-its-folder)', () => {
+  it('a start refuses over a record left in local/, before any write, D177 (local-in-its-folder)', () => {
     const dir = realpathSync(makeFixtureRepo())
     const state = join(outside(), 'state')
     const env = { PLUMBBOB_STATE_DIR: state }
     expect(runCli(dir, ['start', 'First'], env).status).toBe(0)
-    // A finished session: the record stays in local/, the cursor is gone.
+    // A session closed by hand, or finished by an earlier plumbbob: the record
+    // is still in local/ and the cursor is gone. (`finish` files it away now.)
     rmSync(join(state, '.state', 'STATE'))
     const snapshot = (): string =>
       [state, dir]

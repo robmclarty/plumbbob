@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { finish } from '../finish.ts'
@@ -7,7 +7,7 @@ import { revert } from '../revert.ts'
 import { advisory, ending, transition } from '../../lib/notice.ts'
 import { settingsPath } from '../../lib/settings.ts'
 import { start } from '../start.ts'
-import { bumpStepStat, checkpointsPath, grantPath, hasSession, intentPath, reportPath, sidecarRoot, stampStepStat, tickPath, writeControl, statePath } from '../../lib/sidecar.ts'
+import { bumpStepStat, checkpointsPath, grantPath, hasSession, intentPath, reportPath, sidecarRoot, stampStepStat, tickPath, today, writeControl, statePath } from '../../lib/sidecar.ts'
 import { cleanupTempRepos, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIo, captureIoAsync } from '../../../test/helpers/capture-io.ts'
 import { cleanupFixtures, makeFixtureRepo, runCli } from '../../../test/helpers/fixture-repo.ts'
@@ -29,6 +29,79 @@ describe('finish', () => {
     const tracked = execFileSync('git', ['-C', dir, 'ls-files'], { encoding: 'utf8' })
     expect(tracked).not.toContain('.plumbbob/')
     expect(execFileSync('git', ['-C', dir, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })).toBe('')
+  })
+
+  it('files a --local record under local/done/<date>-<title>/ and says where it stays, never that it rides the branch, D193 (local-record-filed)', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Local ending', '--local']))
+    const local = join(dir, '.plumbbob', 'local')
+    writeFileSync(join(local, 'report.md'), '# Report\n')
+    writeFileSync(join(local, 'stats.json'), '{"1":{"redChecks":3}}\n')
+    mkdirSync(join(local, 'evidence', '1'), { recursive: true })
+    writeFileSync(join(local, 'evidence', '1', 'shot.txt'), 'seen\n')
+    const intent = readFileSync(join(local, 'intent.md'), 'utf8')
+    const { code, stdout } = captureIo(() => finish(dir))
+    expect(code).toBe(0)
+    const filed = `.plumbbob/local/done/${today()}-local-ending`
+    const sha = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim().slice(0, 9)
+    expect(stdout).toContain(transition({ label: 'Session', fact: 'finished', detail: [sha, `${filed}/ stays here, untracked`] }))
+    expect(stdout).not.toContain('rides your branch')
+    // The whole record went, byte for byte, and local/ holds nothing else.
+    expect(readdirSync(local)).toEqual(['done'])
+    expect(readFileSync(join(dir, filed, 'intent.md'), 'utf8')).toBe(intent)
+    expect(readFileSync(join(dir, filed, 'stats.json'), 'utf8')).toBe('{"1":{"redChecks":3}}\n')
+    expect(readFileSync(join(dir, filed, 'evidence', '1', 'shot.txt'), 'utf8')).toBe('seen\n')
+    expect(readFileSync(join(dir, filed, 'report.md'), 'utf8')).toContain('## Checkpoints')
+    expect(execFileSync('git', ['-C', dir, 'status', '--porcelain'], { encoding: 'utf8' })).toBe('')
+  })
+
+  it('lets the next --local start open on an empty local/, and files a second record of the same name beside the first', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Same title', '--local']))
+    writeFileSync(join(dir, '.plumbbob', 'local', 'stats.json'), '{"1":{"redChecks":3}}\n')
+    expect(captureIo(() => finish(dir)).code).toBe(0)
+    const again = await captureIoAsync(() => start(dir, ['Same title', '--local']))
+    expect(again.code).toBe(0)
+    expect(existsSync(join(dir, '.plumbbob', 'local', 'stats.json'))).toBe(false)
+    const { stdout } = captureIo(() => finish(dir))
+    const done = join(dir, '.plumbbob', 'local', 'done')
+    expect(stdout).toContain(`.plumbbob/local/done/${today()}-same-title-2/ stays here, untracked`)
+    expect(readdirSync(done).sort()).toEqual([`${today()}-same-title`, `${today()}-same-title-2`])
+    expect(readFileSync(join(done, `${today()}-same-title`, 'stats.json'), 'utf8')).toBe('{"1":{"redChecks":3}}\n')
+  })
+
+  it('names the filed folder by the date and `local` when the plan carries no title to slug', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['!!!', '--local']))
+    const { stdout } = captureIo(() => finish(dir))
+    expect(stdout).toContain(`.plumbbob/local/done/${today()}-local/ stays here, untracked`)
+  })
+
+  it('tells a build kept local its folder stays here, untracked, D186 (keep-local-ignores-the-build)', async () => {
+    const dir = makeTempRepo()
+    await captureIoAsync(() => start(dir, ['Kept local', '--slug', 'kept-local']))
+    await captureIoAsync(() => start(dir, ['--local']))
+    const { code, stdout } = captureIo(() => finish(dir))
+    expect(code).toBe(0)
+    expect(stdout).toContain('.plumbbob/builds/kept-local/ stays here, untracked')
+    expect(stdout).not.toContain('rides your branch')
+  })
+
+  it('tells a session under a moved root its record stays outside the repo, D181 (state-dir-env)', async () => {
+    const dir = makeTempRepo()
+    const state = join(makeTempRepo(), 'state')
+    const before = process.env.PLUMBBOB_STATE_DIR
+    process.env.PLUMBBOB_STATE_DIR = state
+    try {
+      await captureIoAsync(() => start(dir, ['Moved ending']))
+      const { code, stdout } = captureIo(() => finish(dir))
+      expect(code).toBe(0)
+      expect(stdout).toContain(`${state}/local/done/${today()}-moved-ending/ stays outside the repo`)
+      expect(stdout).not.toContain('rides your branch')
+    } finally {
+      if (before === undefined) delete process.env.PLUMBBOB_STATE_DIR
+      else process.env.PLUMBBOB_STATE_DIR = before
+    }
   })
 
   it('stages around what a tracked sidecar ignore file leaves uncovered, and names doctor once', async () => {

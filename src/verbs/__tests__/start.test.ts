@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { start } from '../start.ts'
@@ -274,7 +274,7 @@ describe('start', () => {
     expect(snapshot(localDir(dir))).toEqual(local)
   })
 
-  it('a second --local start writes its scaffold over a finished local record, and a tracked build beside it stays byte for byte', async () => {
+  it('a second --local start refuses over a finished local record before any write, per C4 (never-destroy), and starts once the record is moved', async () => {
     const dir = makeTempRepo()
     await captureIoAsync(() => start(dir, ['Tracked one', '--slug', 'tracked-one']))
     rmSync(statePath(dir))
@@ -282,15 +282,23 @@ describe('start', () => {
     git(dir, ['commit', '-q', '-m', 'the tracked build'])
     const tracked = snapshot(buildDir(dir, 'tracked-one'))
     await captureIoAsync(() => start(dir, ['First local', '--local']))
+    writeFileSync(join(localDir(dir), 'stats.json'), '{"1":{"redChecks":3}}\n')
     rmSync(statePath(dir))
+    const first = snapshot(localDir(dir))
+    const refused = await captureIoAsync(() => start(dir, ['Second local', '--local']))
+    expect(refused.code).toBe(1)
+    expect(refused.stderr).toContain('.plumbbob/local/ already holds a record')
+    expect(refused.stderr).toContain('move or remove .plumbbob/local/ first')
+    expect(snapshot(localDir(dir))).toEqual(first)
+    expect(hasSession(dir)).toBe(false)
+
+    renameSync(localDir(dir), join(makeTempDir(), 'local-first'))
     const { code } = await captureIoAsync(() => start(dir, ['Second local', '--local']))
     expect(code).toBe(0)
-    const intent = readFileSync(join(localDir(dir), 'intent.md'), 'utf8')
-    expect(intent).toContain('Second local')
-    expect(intent).not.toContain('First local')
+    expect(readFileSync(join(localDir(dir), 'intent.md'), 'utf8')).toContain('Second local')
+    expect(existsSync(join(localDir(dir), 'stats.json'))).toBe(false)
     expect(activeBuild(dir)).toBeNull()
     expect(snapshot(buildDir(dir, 'tracked-one'))).toEqual(tracked)
-    expect(gitStatus(dir)).toBe('')
   })
 
   it('an untracked sidecar ignore file left from before does not trip the clean-tree refusal, per D22 (clean-baseline)', async () => {
