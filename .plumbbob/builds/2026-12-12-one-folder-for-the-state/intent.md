@@ -168,7 +168,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
    - model: opus (card lines, which the eval reader parses)
    - note: card links follow D19 (state-paths-as-given), Rob's answer to Q2 (card-links-under-a-moved-root) at the stop before this range. `stateJson` (`status.ts:235`) carries no path as a field, but `card.text` holds links built from `relative(root, intentPath(...))` (`handoff.ts:863`, `:1779`), and those follow the file (D16 (json-keys-frozen)), so the test compares keys and types. The anatomy reader in `test/evals/helpers/anatomy.ts` files the new line where it belongs.
    - note: from range 2's stop (P3, blocker; Rob hit it live on 2026-12-12): an older plumbbob writing into the old layout after the move is seen only by `doctor`. `status` and the turn hook print one advisory line when `controlInBothLayouts` finds control files in both layouts, naming the layout this CLI reads and the plugin version to check, and still merge nothing (D17 (two-layouts-reported)).
-9. [ ] fix(skills): the skills name no state path of their own
+9. [x] fix(skills): the skills name no state path of their own
    - seam: `skills/`, `docs/skills-reference.md`, `test/contract/skills.test.ts`
    - proof: `pnpm vitest run test/contract/skills.test.ts` passes; the ten skill files that write `.plumbbob/` paths say where the CLI prints each one (D11 (path-printed-not-composed)), with the default form shown once per skill
    - model: opus (model-facing instructions, where one loose word is a behavior)

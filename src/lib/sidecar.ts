@@ -99,6 +99,16 @@ export function shownPath(root: string, path: string): string {
   return toPosix(relative(root, path))
 }
 
+/** The state's folder as `shownPath` names it: `.plumbbob` by default, the variable's value as given when the root has moved. */
+export function shownState(root: string): string {
+  return shownPath(root, sidecarRoot(root))
+}
+
+/** The folder that holds the build folders, as `shownPath` names it. */
+export function shownBuilds(root: string): string {
+  return shownPath(root, join(sidecarRoot(root), 'builds'))
+}
+
 /** A path with forward slashes. */
 function toPosix(path: string): string {
   return path.split(sep).join('/')
@@ -430,11 +440,11 @@ export function controlInBothLayouts(root: string): ReadonlyArray<string> {
   const both = (from: string, to: string): boolean => existsSync(from) && existsSync(to)
   const found = [...SESSION_FILES, ...MARKER_FILES]
     .filter((name) => both(join(sidecarRoot(root), name), join(controlDir(root), name)))
-    .map((name) => `${DIRNAME}/${name}`)
+    .map((name) => shownPath(root, join(sidecarRoot(root), name)))
   for (const slug of listBuilds(root)) {
     for (const name of MARKER_FILES) {
       if (both(join(buildDir(root, slug), name), join(controlDir(root), 'builds', slug, name))) {
-        found.push(`${DIRNAME}/builds/${slug}/${name}`)
+        found.push(shownPath(root, join(buildDir(root, slug), name)))
       }
     }
   }
@@ -442,7 +452,7 @@ export function controlInBothLayouts(root: string): ReadonlyArray<string> {
   // text, beside the copy in the build's folder that this CLI reads.
   const flatDetail = join(sidecarRoot(root), DETAIL_FILE)
   const builtDetail = detailPath(root)
-  if (builtDetail !== flatDetail && both(flatDetail, builtDetail)) found.push(`${DIRNAME}/${DETAIL_FILE}`)
+  if (builtDetail !== flatDetail && both(flatDetail, builtDetail)) found.push(shownPath(root, flatDetail))
   return found
 }
 

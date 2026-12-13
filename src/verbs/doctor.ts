@@ -94,7 +94,11 @@ import {
   IGNORE_FILE,
   listBuilds,
   LOCAL_IGNORE_LINE,
+  localDir,
   moveFlatRecord,
+  repoSidecar,
+  shownPath,
+  shownState,
   missingIgnores,
   readTurn,
   setActiveBuild,
@@ -103,7 +107,7 @@ import {
   unignoredControl,
   writeIgnores,
 } from '../lib/sidecar.ts'
-import { resolveBoolean, resolveRecord, resolveString, settingsPath } from '../lib/settings.ts'
+import { resolveBoolean, resolveRecord, resolveString, settingsPath, SETTINGS_SCAFFOLD } from '../lib/settings.ts'
 
 /**
  * The injectable toolchain-probe seam checkride's doctor accepts.
@@ -470,16 +474,16 @@ function migrateFlatLocal(root: string): string[] {
   if (flat.length > 0) {
     writeIgnores(root, [LOCAL_IGNORE_LINE])
     const moved = moveFlatRecord(root)
-    if (moved.length > 0) actions.push(`the local session's record → ${DIRNAME}/local/ (${named(moved)})`)
+    if (moved.length > 0) actions.push(`the local session's record → ${shownPath(root, localDir(root))}/ (${named(moved)})`)
     const left = flat.filter((name) => !moved.includes(name))
-    if (left.length > 0) actions.push(`left in place, ${DIRNAME}/local/ already holds a file of the same name: ${named(left)}`)
+    if (left.length > 0) actions.push(`left in place, ${shownPath(root, localDir(root))}/ already holds a file of the same name: ${named(left)}`)
   }
   if (blanketExcluded(root)) {
     narrowExcludes(root)
     actions.push(`removed the blanket ${DIRNAME}/ line from info/exclude`)
     const settings = settingsPath(root)
     if (existsSync(settings) && !isTracked(root, settings)) {
-      actions.push(`git now sees ${DIRNAME}/settings.json, which an earlier --local start seeded: commit it or delete it`)
+      actions.push(`git now sees ${SETTINGS_SCAFFOLD}, which an earlier --local start seeded: commit it or delete it`)
     }
   }
   return actions
@@ -525,14 +529,14 @@ function sidecarReport(cwd: string, migrate: boolean): { readonly lines: string[
       if (legacy.session) parts.push('an active session')
       if (legacy.archive.length > 0) parts.push(`${legacy.archive.length} archived build(s)`)
       if (legacy.config) parts.push('a config file')
-      lines.push(`  ✗ legacy flat sidecar detected at .plumbbob/ (${parts.join(', ')}) — the pre-builds/ layout`)
+      lines.push(`  ✗ legacy flat sidecar detected at ${shownState(root)}/ (${parts.join(', ')}) — the pre-builds/ layout`)
       lines.push('      → move it into the tracked builds/ layout: plumbbob doctor --migrate')
       lines.push('        (archive/ + the active session → builds/, config → settings.json; staged, never committed)')
       failed += 1
     }
     if (flatLocal.length > 0) {
-      lines.push(`  ○ an older --local session's record sits flat in ${DIRNAME}/ (${named(flatLocal)}); it still reads where it is`)
-      lines.push(`      → move it into ${DIRNAME}/local/: plumbbob doctor --migrate (never over a file already there)`)
+      lines.push(`  ○ an older --local session's record sits flat in ${shownState(root)}/ (${named(flatLocal)}); it still reads where it is`)
+      lines.push(`      → move it into ${shownPath(root, localDir(root))}/: plumbbob doctor --migrate (never over a file already there)`)
     }
     if (blanket) {
       lines.push(`  ✗ info/exclude ignores ${DIRNAME}/ whole, a line an earlier --local start wrote; it hides every build folder in every checkout`)
@@ -541,7 +545,7 @@ function sidecarReport(cwd: string, migrate: boolean): { readonly lines: string[
     }
   }
   if (both.length > 0) {
-    lines.push(`  ✗ control files in both layouts: ${named(both)} beside their copies in ${DIRNAME}/.state/; this plumbbob reads ${DIRNAME}/.state/`)
+    lines.push(`  ✗ control files in both layouts: ${named(both)} beside their copies in ${shownPath(root, controlDir(root))}/; this plumbbob reads ${shownPath(root, controlDir(root))}/`)
     lines.push('      → an older plumbbob wrote the others, likely on another host: check the plumbbob plugin version there. Nothing merges them.')
     failed += 1
   }
@@ -565,9 +569,9 @@ function setupReport(cwd: string): { readonly lines: string[]; readonly failed: 
   const lines = ['', 'plumbbob doctor — repo setup']
   const gaps: string[] = []
   if (!existsSync(sidecarRoot(root))) {
-    gaps.push('no .plumbbob/ folder yet')
+    gaps.push(`no ${shownState(root)}/ folder yet`)
   } else if (!existsSync(settingsPath(root))) {
-    gaps.push('no .plumbbob/settings.json yet (absent reads as all defaults)')
+    gaps.push(`no ${SETTINGS_SCAFFOLD} yet (absent reads as all defaults)`)
   }
   const unignored = unignoredControl(root)
   if (unignored.length > 0) {
@@ -580,8 +584,8 @@ function setupReport(cwd: string): { readonly lines: string[]; readonly failed: 
   // and until then checkpoint and finish stage around the paths they cover.
   const missing = missingIgnores(root)
   if (missing.length > 0) {
-    lines.push(`  ○ repo: the tracked ${DIRNAME}/${IGNORE_FILE} lacks ${missing.length} line${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}`)
-    lines.push(`      → add ${missing.length === 1 ? 'it' : 'them'} to ${DIRNAME}/${IGNORE_FILE} and commit; plumbbob never edits a tracked copy`)
+    lines.push(`  ○ repo: the tracked ${shownPath(root, join(repoSidecar(root), IGNORE_FILE))} lacks ${missing.length} line${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}`)
+    lines.push(`      → add ${missing.length === 1 ? 'it' : 'them'} to ${shownPath(root, join(repoSidecar(root), IGNORE_FILE))} and commit; plumbbob never edits a tracked copy`)
   } else if (gaps.length > 0) {
     lines.push('      → plumbbob setup (or /plumbbob:setup) adds what is missing; a setup by hand works too')
   }
@@ -589,7 +593,7 @@ function setupReport(cwd: string): { readonly lines: string[]; readonly failed: 
   if (!hasCommit(root)) {
     lines.push('  ○ repo: no commits yet', '      → make an initial commit, so plumbbob start can record a baseline')
   } else if (gaps.length === 0) {
-    const whole = buildFolderIgnored(root, 'example') ? ' (.plumbbob/ is ignored whole, so build folders stay untracked)' : ''
+    const whole = buildFolderIgnored(root, 'example') ? ` (${shownState(root)}/ is ignored whole, so build folders stay untracked)` : ''
     lines.push(`  ✓ repo: ready for a first build${whole}`)
   }
   return { lines, failed: 0 }
@@ -852,7 +856,7 @@ async function gateReport(cwd: string, env?: GateEnv): Promise<{ readonly lines:
     if (!gateDetectsTools(report.checks)) {
       lines.push(
         '  ○ gate: no code checks detected — checkpoints would be gated by the always-on repo checks alone;' +
-          ' set {"check": "npm test"} in .plumbbob/settings.json, or add tool configs checkride can see',
+          ` set {"check": "npm test"} in ${SETTINGS_SCAFFOLD}, or add tool configs checkride can see`,
       )
     }
     return { lines, failed }
@@ -960,7 +964,7 @@ function contractReport(cwd: string): { readonly lines: string[]; readonly faile
   const rows = issues.map((issue) =>
     issue.fix === null
       ? `  ○ contract: \`${issue.entry}\` ${issue.words}`
-      : `  ✗ contract: \`${issue.entry}\` ${issue.words}\n      → ${issue.fix} in .plumbbob/settings.json`,
+      : `  ✗ contract: \`${issue.entry}\` ${issue.words}\n      → ${issue.fix} in ${SETTINGS_SCAFFOLD}`,
   )
   const sound = `  ✓ contract: ${contract.length} ${contract.length === 1 ? 'path' : 'paths'}`
   return {

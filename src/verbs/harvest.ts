@@ -24,7 +24,6 @@
 import { dropShownBase, markPlan } from '../lib/planmark.ts'
 import { keepPlanCurrent } from '../lib/planfile.ts'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { relative } from 'node:path'
 import { ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { appendHarvest, appendToSection, flipParks, harvestLines, logEntry, type SettledPark, stopLogLine } from '../lib/buildlog.ts'
 import { checkStopLatch } from '../lib/latch.ts'
@@ -40,6 +39,7 @@ import {
   hasSession,
   intentPath,
   readStop,
+  shownPath,
 } from '../lib/sidecar.ts'
 import { hasStep } from '../lib/steplist.ts'
 import {
@@ -81,7 +81,7 @@ export function harvest(cwd: string, _args: ReadonlyArray<string>): number {
   // exported plan.json behind; bring it current before anything is recorded.
   keepPlanCurrent(root, slug)
   const detail = readOr(detailPath(root, slug))
-  const detailWhere = relative(root, detailPath(root, slug))
+  const detailWhere = shownPath(root, detailPath(root, slug))
   const item = parseDetailRange(detail)
   if (item === null && !isHarvestDetail(detail)) {
     process.stderr.write(nothingToRecord(detail, detailWhere))

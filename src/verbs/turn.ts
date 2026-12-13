@@ -1,6 +1,6 @@
 // `plumbbob turn`: the turn-ledger hook. Wired to the harness's
 // UserPromptSubmit event, it runs once per prompt and maintains the sidecar's
-// git-excluded turn ledger (flat files under `.plumbbob/`): it ticks `TURN`,
+// git-excluded turn ledger (flat files in `.state/` under the state folder): it ticks `TURN`,
 // the monotonic count of human turns the checkpoint latch compares against a
 // step's entry stamp to know a human turn intervened since the step began, and
 // it settles the plan mark (the plan as it stands when a person types is the
@@ -50,6 +50,7 @@ import {
   setGrant,
   setRun,
   shownPath,
+  shownState,
   stepPath,
   turnPath,
   writeControl,
@@ -200,7 +201,7 @@ function planBeat(root: string, slug: string | null, intent: string, showing: bo
   if (card === null || parseOrderedSteps(intent).length === 0 || planDecided(readLedger(root, slug))) {
     return null
   }
-  return showing ? showNudge('the plan card', 'plumbbob handoff --plan') : planNudge(shownPath(root, intentPath(root, slug)), shownPath(root, detailPath(root, slug)), card === 'changed')
+  return showing ? showNudge('the plan card', 'plumbbob handoff --plan') : planNudge(shownPath(root, intentPath(root, slug)), shownPath(root, detailPath(root, slug)), card === 'changed', `${shownState(root)}/`)
 }
 
 /** The build's checkpoints ledger, or '' when it cannot be read. */
@@ -219,12 +220,12 @@ function readLedger(root: string, slug: string | null): string {
  * an approval answers a card that is no longer the plan, so the card shows
  * again and nothing commits.
  */
-function planNudge(where: string, detailWhere: string, changed: boolean): string {
+function planNudge(where: string, detailWhere: string, changed: boolean, state: string): string {
   const approval = changed
     ? `The plan was edited after that card showed, so the card the human read is not the plan as it stands, and an approval (\`looks good\`) does not land it: ` +
       `run no \`plumbbob checkpoint --plan\`. Run \`plumbbob handoff --plan\` and relay the card it prints whole, as the whole turn, so the human approves the plan they have read. `
     : `An approval (\`looks good\`) marks the plan decided and does nothing more: run \`plumbbob checkpoint --plan\` and relay the block it prints whole, as the whole turn. ` +
-      `It commits the plan on its own (record-only where git ignores \`.plumbbob/\`) and ends on the pointer at the step the build starts on. `
+      `It commits the plan on its own (record-only where git ignores \`${state}\`) and ends on the pointer at the step the build starts on. `
   return (
     `plumbbob: the plan card for \`${where}\` has shown, and this message is the human's reply to it. The plan is not decided yet. ` +
     approval +

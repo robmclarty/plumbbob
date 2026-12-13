@@ -10,7 +10,7 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { notice, transition } from '../lib/notice.ts'
 import { freshPlan, planJsonPath } from '../lib/planfile.ts'
-import { findRoot, activeBuild, buildDir } from '../lib/sidecar.ts'
+import { findRoot, activeBuild, buildDir, shownBuilds } from '../lib/sidecar.ts'
 
 /**
  * Derive, check, and write `.plumbbob/builds/<slug>/plan.json` for the named
@@ -37,7 +37,7 @@ export function exportPlan(cwd: string, args: ReadonlyArray<string>): number {
   const intentFile = join(buildDir(root, slug), 'intent.md')
   if (!/^[A-Za-z0-9][\w.-]*$/.test(slug) || !existsSync(intentFile)) {
     process.stderr.write(
-      notice({ fact: `no build named "${slug}" in .plumbbob/builds/`, remedy: 'plumbbob export <slug>, by its folder name' }),
+      notice({ fact: `no build named "${slug}" in ${shownBuilds(root)}/`, remedy: 'plumbbob export <slug>, by its folder name' }),
     )
     return 1
   }

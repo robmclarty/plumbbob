@@ -7,8 +7,7 @@
 
 import { keepPlanCurrent } from '../lib/planfile.ts'
 import { readFileSync } from 'node:fs'
-import { relative } from 'node:path'
-import { detailPath, findRoot, hasSession, intentPath, resolveBuild, seamPath, stampStepStat, stampTick, stepPath, writeControl } from '../lib/sidecar.ts'
+import { detailPath, findRoot, hasSession, intentPath, resolveBuild, seamPath, shownPath, stampStepStat, stampTick, stepPath, writeControl } from '../lib/sidecar.ts'
 import { parseStepSeam } from '../lib/intent.ts'
 import { parseBuildRanges, parseOrderedSteps, rangeStanding, rangeStart, skippedBefore, stopFollowUp, type Step } from '../lib/orient.ts'
 import { stepLabel, syncBuildLogState } from '../lib/buildlogsync.ts'
@@ -160,7 +159,7 @@ export function build(cwd: string, args: ReadonlyArray<string>): number {
         detail: [`${parsed.seam.length} path${parsed.seam.length === 1 ? '' : 's'}`],
       }) +
       `${parsed.seam.map((path) => `  ${path}`).join('\n')}\n` +
-      notice({ fact: `the step's detail file is ${relative(root, detailPath(root, slug))}` }),
+      notice({ fact: `the step's detail file is ${shownPath(root, detailPath(root, slug))}` }),
   )
   return 0
 }

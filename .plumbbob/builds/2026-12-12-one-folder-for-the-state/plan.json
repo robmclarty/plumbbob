@@ -6,7 +6,7 @@
   },
   "source": {
     "path": ".plumbbob/builds/2026-12-12-one-folder-for-the-state/intent.md",
-    "sha256": "27cd1bbc90cc9faf66f41b7695208965ac3729997ec1c2bf59054f64471cc26c"
+    "sha256": "d3b60cde4f3a91f439ab12348fff855b9f80511aa8f80373f9ffe81640725395"
   },
   "contract_paths": [],
   "decisions": [
@@ -332,7 +332,7 @@
       "context": [
         "31 lines today: `plan` 8, `setup` 5, `verify` 5, `build` 3, `finish` 2, `harvest` 2, `refine` 2, `run` 2, `doctor` 1, `plan/agents.md` 1. The build skill's link rule says a link is written from the build folder. `docs/skills-reference.md` is this step's, not step 11's."
       ],
-      "landed": false
+      "landed": true
     },
     {
       "id": "step-10",

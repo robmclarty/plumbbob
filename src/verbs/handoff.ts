@@ -90,6 +90,7 @@ import {
   resolveBuild,
   seamPath,
   shownPath,
+  shownState,
   stepPath,
   tickPath,
   writePause,
@@ -172,7 +173,7 @@ const SEAM_RULE = '\n---'
 /**
  * Print the resolved build's turn ending; return the exit code.
  *
- * Requires an active session (the STATE sentinel under `.plumbbob/`). The step
+ * Requires an active session (the STATE sentinel in `.state/` under the state folder). The step
  * tiers are derived, not passed: a step in flight yields the full
  * decision-tier card (the Summary, the Readout and its fence, the inline diff
  * when small enough, Your Call, the state table, the Recommendation, and the
@@ -1653,7 +1654,7 @@ function planCallBlock(first: Step | undefined, run: Run, publish: Publish, toAn
       ? ''
       : publish.kind === 'tracked'
         ? ` and commit it, so \`${publish.folder}\` rides this branch into the PR`
-        : ' and commit it record-only (git ignores `.plumbbob/` here, so the commit message carries the plan)'
+        : ` and commit it record-only (git ignores \`${publish.state}\` here, so the commit message carries the plan)`
   const rows = [
     callLine('`looks good`', `I mark the plan decided${commits}${starts}`),
     ...(toAnswer
@@ -1837,7 +1838,7 @@ function unlinked(text: string): string {
  * commit where git ignores the folder. Null once the plan is committed, when
  * there is nothing left to say.
  */
-type Publish = { readonly kind: 'tracked'; readonly folder: string } | { readonly kind: 'record-only' } | null
+type Publish = { readonly kind: 'tracked'; readonly folder: string } | { readonly kind: 'record-only'; readonly state: string } | null
 
 /**
  * Read what the plan commit will publish through the same probe `checkpoint
@@ -1848,7 +1849,7 @@ function planPublish(root: string, slug: string | null): Publish {
   if (planCommitted(root, slug)) {
     return null
   }
-  return buildFolderIgnored(root, slug) ? { kind: 'record-only' } : { kind: 'tracked', folder: `${shownPath(root, buildFolder(root, slug))}/` }
+  return buildFolderIgnored(root, slug) ? { kind: 'record-only', state: `${shownState(root)}/` } : { kind: 'tracked', folder: `${shownPath(root, buildFolder(root, slug))}/` }
 }
 
 /**

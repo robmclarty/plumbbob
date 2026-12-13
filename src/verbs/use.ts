@@ -10,7 +10,7 @@
 // build.
 
 import { existsSync } from 'node:fs'
-import { findRoot, activeBuild, hasSession, intentPath, listBuilds, setActiveBuild, stepPath } from '../lib/sidecar.ts'
+import { findRoot, activeBuild, hasSession, intentPath, listBuilds, setActiveBuild, shownBuilds, stepPath } from '../lib/sidecar.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { driverPointer } from './handoff.ts'
 
@@ -37,7 +37,7 @@ export function use(cwd: string, args: ReadonlyArray<string>): number {
   // Validate by the folder's intent.md, not the dir alone: an empty `builds/<slug>/`
   // is not a resumable build, and the flat `--local` layout has no builds/ at all.
   if (!existsSync(intentPath(root, target))) {
-    process.stderr.write(notice({ fact: `no build named "${target}" in .plumbbob/builds/`, detail: builds }))
+    process.stderr.write(notice({ fact: `no build named "${target}" in ${shownBuilds(root)}/`, detail: builds }))
     return 1
   }
 

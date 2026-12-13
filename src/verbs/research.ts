@@ -11,7 +11,7 @@ import { relative, sep } from 'node:path'
 import { notice, transition } from '../lib/notice.ts'
 import { formatStamp, readStamp, shortHash, fitsStamp, withStamp, type Staleness } from '../lib/research.ts'
 import { freshStamp, readResearch, researchPath, staleSince } from '../lib/researchfile.ts'
-import { findRoot, buildFolder, hasSession, listBuilds, resolveBuild } from '../lib/sidecar.ts'
+import { findRoot, buildFolder, hasSession, listBuilds, resolveBuild, shownBuilds } from '../lib/sidecar.ts'
 
 /**
  * Stamp the resolved build's research.md, or report its stamp.
@@ -45,7 +45,7 @@ export function research(cwd: string, args: ReadonlyArray<string>): number {
   // written wherever it points, so it is refused before anything is read.
   if (slug !== null && (!/^[^/\\]+$/.test(slug) || slug === '.' || slug === '..' || !existsSync(buildFolder(root, slug)))) {
     process.stderr.write(
-      notice({ fact: `no build named ${JSON.stringify(slug)} in .plumbbob/builds/`, detail: listBuilds(root) }),
+      notice({ fact: `no build named ${JSON.stringify(slug)} in ${shownBuilds(root)}/`, detail: listBuilds(root) }),
     )
     return 1
   }

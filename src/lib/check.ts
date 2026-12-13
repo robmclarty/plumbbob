@@ -29,14 +29,14 @@
 
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, resolve } from 'node:path'
 import { runChecks, runDoctor } from 'checkride'
 import type { DoctorCheck, Summary } from 'checkride'
 import { parseSteps, proofRow, summaryCheckRow, type CheckSummary, type RecapRow } from './orient.ts'
 import { planDrift } from './planfile.ts'
 import { gateIsRunningFor, withGateMarker } from './reentry.ts'
-import { resolveString } from './settings.ts'
-import { checkOutDir } from './sidecar.ts'
+import { resolveString, SETTINGS_SCAFFOLD } from './settings.ts'
+import { checkOutDir, shownPath } from './sidecar.ts'
 
 /**
  * The plan-time gate probe's answer: would the gate have anything to run in
@@ -169,7 +169,7 @@ const REPO_CHECK_DIR = '.check'
 
 /** Plumbbob's output folder as text names it: repo-relative, for a pointer a person can follow. */
 function outLabel(root: string): string {
-  return relative(root, checkOutDir(root))
+  return shownPath(root, checkOutDir(root))
 }
 
 /** The summary's name for the plan-drift check, and where its lines land, relative to the output folder. */
@@ -326,6 +326,11 @@ export type ProofRun = {
 const PROOF_RECORD = 'proof.json'
 const PROOF_OUTPUT = 'proof.txt'
 
+/** Where a proof run's captured output is named in a notice: the resolved path to `proof.txt` in plumbbob's output folder. */
+export function proofOutputLabel(root: string): string {
+  return shownPath(root, join(checkOutDir(root), PROOF_OUTPUT))
+}
+
 /**
  * Run a step's proof command at the repo root, through the shell the way the
  * configured check and an agent's command run, and return what it measured.
@@ -450,7 +455,7 @@ export function readCheckSummary(root: string): CheckSummary | null {
 /** The summary in `dir` (repo-relative), tagged with that folder, or null when absent or unreadable. */
 function readSummaryIn(root: string, dir: string): CheckSummary | null {
   try {
-    const parsed = JSON.parse(readFileSync(join(root, dir, SUMMARY_FILE), 'utf8')) as CheckSummary
+    const parsed = JSON.parse(readFileSync(join(resolve(root, dir), SUMMARY_FILE), 'utf8')) as CheckSummary
     return { ...parsed, dir }
   } catch {
     return null
@@ -545,7 +550,7 @@ async function runCheckride(root: string, flags: CheckFlags): Promise<number> {
     const message = err instanceof Error ? err.message : String(err)
     process.stderr.write(
       `plumbbob: the check gate itself failed — ${message}\n` +
-        `  Fix checkride.config.json, or set the "check" key in .plumbbob/settings.json to gate through another command.\n`,
+        `  Fix checkride.config.json, or set the "check" key in ${SETTINGS_SCAFFOLD} to gate through another command.\n`,
     )
     return 2
   }
@@ -557,7 +562,7 @@ async function runCheckride(root: string, flags: CheckFlags): Promise<number> {
     process.stderr.write(
       'plumbbob: checkride found nothing to check in this repo — refusing to call that green.\n' +
         '  Add tool configs (tsconfig, vitest, …) or a checkride.config.json custom check,\n' +
-        '  or set the "check" key in .plumbbob/settings.json to gate through another command.\n',
+        `  or set the "check" key in ${SETTINGS_SCAFFOLD} to gate through another command.\n`,
     )
     return 1
   }

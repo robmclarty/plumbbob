@@ -33,13 +33,15 @@ import {
   readRun,
   readStats,
   seamPath,
+  shownBuilds,
+  shownState,
   stampStepStat,
   stepPath,
   unignoredControl,
   writeIgnores,
   writePause,
 } from '../lib/sidecar.ts'
-import { runCheck, runProof } from '../lib/check.ts'
+import { proofOutputLabel, runCheck, runProof } from '../lib/check.ts'
 import { keepPlanCurrent, refreshAdvisory, refreshPlan } from '../lib/planfile.ts'
 import { binFiles, reachFor } from '../lib/reach.ts'
 import { readReach, refreshReach } from '../lib/reachfile.ts'
@@ -311,7 +313,7 @@ async function holdOnProof(root: string, step: number): Promise<string | null> {
   bumpStepStat(root, undefined, step, 'redProofs')
   return notice({
     fact: 'checkpoint refused',
-    detail: ['the proof is red', `\`${command}\` exited ${run.exitCode}`],
+    detail: ['the proof is red', `\`${command}\` exited ${run.exitCode}`, `its output is in ${proofOutputLabel(root)}`],
     remedy: 'fix it, then run it again',
   })
 }
@@ -393,8 +395,8 @@ function checkpointPlan(root: string, args: ReadonlyArray<string>): number {
         : [
             advisory({
               fact: 'the plan rides the commit message',
-              detail: ['record-only', '.plumbbob/ is gitignored, so the files stay untracked'],
-              remedy: 'unignore .plumbbob/builds/ to keep the record in the tree',
+              detail: ['record-only', `${shownState(root)}/ is gitignored, so the files stay untracked`],
+              remedy: `unignore ${shownBuilds(root)}/ to keep the record in the tree`,
             }),
           ],
       state: boundaryEnding(root, activeBuild(root), null).state,

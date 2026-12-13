@@ -19,6 +19,7 @@ import { commit, isDirty, stageAll } from '../lib/git.ts'
 import { readCommitBody } from '../lib/commitbody.ts'
 import {
   findRoot,
+  buildDir,
   buildScope,
   checkpointsPath,
   clearBase,
@@ -31,6 +32,8 @@ import {
   resolveBuild,
   seamPath,
   setGrant,
+  shownPath,
+  shownState,
   spikePath,
   statePath,
   stepPath,
@@ -125,7 +128,7 @@ export function finish(cwd: string, args: ReadonlyArray<string> = []): number {
   // session is already closed by the time it prints), and the state table's
   // pointer, which is the turn's last text. finish renders that pointer itself: it just cleared
   // the session `handoff` would read one from.
-  const where = slug === null ? '.plumbbob/' : `.plumbbob/builds/${slug}/`
+  const where = slug === null ? `${shownState(root)}/` : `${shownPath(root, buildDir(root, slug))}/`
   printEnding(root, {
     tier: 'orientation',
     render: 'finish',

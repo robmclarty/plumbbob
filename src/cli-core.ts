@@ -92,19 +92,19 @@ const BUILD_FLAG: Flag = {
 const VERBS: ReadonlyArray<Verb> = [
   {
     name: 'setup',
-    description: 'ready a repo for its first build: .plumbbob/, settings.json, the control-file excludes',
+    description: 'ready a repo for its first build: the state folder (.plumbbob/ by default), settings.json, the control-file excludes',
     synopsis: ['setup'],
     notes:
       'Additive and idempotent: it writes only what is missing, opens no session, and records no baseline. Refuses (exit 1) outside a git repo or over a legacy flat sidecar.',
   },
   {
     name: 'start',
-    description: 'scaffold .plumbbob/; open the session; record the baseline commit',
+    description: 'scaffold the state folder (.plumbbob/ by default); open the session; record the baseline commit',
     synopsis: ['start "<title>" [--slug <name>] [--local] [--allow-dirty]'],
     args: [{ name: '<title>', gloss: 'what you are building (quoted)' }],
     flags: [
       { name: '--slug', value: '<name>', gloss: 'use this slug verbatim instead of the derived YYYY-MM-DD-<title-slug>' },
-      { name: '--local', gloss: 'keep the record untracked in .plumbbob/local/' },
+      { name: '--local', gloss: 'keep the record untracked in local/ under the state folder (.plumbbob/ by default)' },
       { name: '--allow-dirty', gloss: 'record the current HEAD as baseline despite a dirty tree' },
     ],
     notes: 'Refuses (exit 1) on an empty title, a slug collision, a non-git directory, a repo with no commits, an already-active session, or a dirty tree.',
@@ -249,7 +249,7 @@ const VERBS: ReadonlyArray<Verb> = [
     synopsis: ['export [<slug>]'],
     args: [{ name: '<slug>', gloss: 'the build folder to export (default: the active build); a finished build too' }],
     notes:
-      "Derives `runciter.plan/2` from intent.md, runs the contract's three plan rules and plumbbob's four plan checks over it, and writes `.plumbbob/builds/<slug>/plan.json`. On any failure it prints each finding and the tally, writes nothing, and exits 1. Refuses (exit 1) outside a repo, with no build to name, or a folder with no intent.md. See docs/plan-export.md.",
+      "Derives `runciter.plan/2` from intent.md, runs the contract's three plan rules and plumbbob's four plan checks over it, and writes `builds/<slug>/plan.json` under the state folder (`.plumbbob/` by default). On any failure it prints each finding and the tally, writes nothing, and exits 1. Refuses (exit 1) outside a repo, with no build to name, or a folder with no intent.md. See docs/plan-export.md.",
   },
   {
     name: 'research',
@@ -258,7 +258,7 @@ const VERBS: ReadonlyArray<Verb> = [
     args: [{ name: '<dep>…', gloss: 'the dependencies the plan leans on (default: the ones the stamp already names)' }],
     flags: [{ name: '--stamp', gloss: 'write or refresh the first line of research.md, and nothing beneath it' }, BUILD_FLAG],
     notes:
-      "The stamp is research.md's first line: today's date, the short git blob hash of each lockfile at the repo root (pnpm-lock.yaml, package-lock.json, yarn.lock, go.sum, Cargo.lock, uv.lock), and each named dependency with the version in node_modules, or with none where it cannot be read. An absent research.md is created holding the stamp alone. A first line that is not a stamp is kept, and the stamp goes above it. Without `--stamp` it prints the stamp and what has moved since, and exits 0. Refuses (exit 1) outside a repo, with no session, with a `--build` slug that has no folder under .plumbbob/builds/, or with a dependency name holding a space, a comma, or a middle dot. See docs/research.md.",
+      "The stamp is research.md's first line: today's date, the short git blob hash of each lockfile at the repo root (pnpm-lock.yaml, package-lock.json, yarn.lock, go.sum, Cargo.lock, uv.lock), and each named dependency with the version in node_modules, or with none where it cannot be read. An absent research.md is created holding the stamp alone. A first line that is not a stamp is kept, and the stamp goes above it. Without `--stamp` it prints the stamp and what has moved since, and exits 0. Refuses (exit 1) outside a repo, with no session, with a `--build` slug that has no folder under builds/ in the state folder (.plumbbob/ by default), or with a dependency name holding a space, a comma, or a middle dot. See docs/research.md.",
   },
   {
     name: 'harvest',
@@ -282,7 +282,7 @@ const VERBS: ReadonlyArray<Verb> = [
     name: 'use',
     description: 're-point the active-build cursor and resume that build',
     synopsis: ['use <slug>'],
-    args: [{ name: '<slug>', gloss: 'the build folder under .plumbbob/builds/ to resume' }],
+    args: [{ name: '<slug>', gloss: 'the build folder under builds/ in the state folder (.plumbbob/ by default) to resume' }],
     notes: 'Refuses (exit 1) with an empty slug or a slug with no build folder; warns (but allows) leaving a step in flight.',
   },
   {

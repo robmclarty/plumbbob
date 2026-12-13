@@ -1204,7 +1204,7 @@ describe('checkpoint runs the proof', () => {
     expect(stderr).toBe(
       notice({
         fact: 'checkpoint refused',
-        detail: ['the proof is red', '`test -f src/b.ts` exited 1'],
+        detail: ['the proof is red', '`test -f src/b.ts` exited 1', 'its output is in .plumbbob/.state/check/proof.txt'],
         remedy: 'fix it, then run it again',
       }),
     )

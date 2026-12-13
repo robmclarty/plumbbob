@@ -22,6 +22,7 @@ import { parseBuildOrder, parseBuildRanges, parseOrderedSteps, parseSteps, range
 import {
   findRoot,
   activeBuild,
+  localDir,
   localSession,
   clearHandoff,
   clearTick,
@@ -35,6 +36,7 @@ import {
   readTurn,
   setActiveBuild,
   setGrant,
+  shownPath,
   stepPath,
   tickPath,
 } from '../lib/sidecar.ts'
@@ -125,7 +127,7 @@ function sessionFindings(root: string): ReadonlyArray<Finding> {
   // repair: re-pointing it at a tracked build would put the session's next
   // writes in that build's folder.
   if (localSession(root)) {
-    return [{ name: 'cursor', ok: true, detail: 'a local session, on no build, its record in .plumbbob/local/' }]
+    return [{ name: 'cursor', ok: true, detail: `a local session, on no build, its record in ${shownPath(root, localDir(root))}/` }]
   }
   const slug = activeBuild(root)
   const findings: Finding[] = []

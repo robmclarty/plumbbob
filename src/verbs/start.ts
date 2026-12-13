@@ -11,8 +11,10 @@ import { readTemplate, stampTemplate } from '../lib/templates.ts'
 import { currentBranch, hasCommit, headSha, isDirtyBeyond } from '../lib/git.ts'
 import {
   findRoot,
-  DIRNAME,
   IGNORE_FILE,
+  repoSidecar,
+  shownBuilds,
+  shownState,
   sidecarRoot,
   buildDir,
   localDir,
@@ -45,7 +47,7 @@ import { advisory, ending, notice, printEnding, transition } from '../lib/notice
  * seeds with no `check` key at all; absence IS the default; this line says
  * that in prose where the templates need it.
  */
-const CHECK_ECHO = 'checkride (set a "check" key in .plumbbob/settings.json to override)'
+const CHECK_ECHO = `checkride (set a "check" key in ${SETTINGS_SCAFFOLD} to override)`
 
 /**
  * Open a session: validate the repo, scaffold the build folder, record the
@@ -151,7 +153,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
   if (!local && listBuilds(root).includes(slug)) {
     process.stderr.write(
       notice({
-        fact: `a build named "${slug}" already exists in .plumbbob/builds/`,
+        fact: `a build named "${slug}" already exists in ${shownBuilds(root)}/`,
         remedy: 'retitle, or pass --slug <name> to choose another',
       }),
     )
@@ -228,18 +230,18 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
   if (local && !buildFolderIgnored(root, null)) {
     advisories.push(
       advisory({
-        fact: `git sees ${DIRNAME}/local/`,
-        detail: [`the tracked ${DIRNAME}/${IGNORE_FILE} has no local line`, 'plumbbob never edits a tracked copy'],
-        remedy: `add ${LOCAL_IGNORE_LINE} to ${DIRNAME}/${IGNORE_FILE} and commit it, so the local record stays out of git`,
+        fact: `git sees ${shownPath(root, localDir(root))}/`,
+        detail: [`the tracked ${shownPath(root, join(repoSidecar(root), IGNORE_FILE))} has no local line`, 'plumbbob never edits a tracked copy'],
+        remedy: `add ${LOCAL_IGNORE_LINE} to ${shownPath(root, join(repoSidecar(root), IGNORE_FILE))} and commit it, so the local record stays out of git`,
       }),
     )
   }
   if (!local && buildFolderIgnored(root, slug)) {
     advisories.push(
       advisory({
-        fact: 'this repo gitignores .plumbbob/',
+        fact: `this repo gitignores ${shownState(root)}/`,
         detail: ['the build folder cannot ride the branch', 'plan and finish commits will be record-only'],
-        remedy: 'unignore .plumbbob/builds/ before the first checkpoint to keep the record in the tree',
+        remedy: `unignore ${shownBuilds(root)}/ before the first checkpoint to keep the record in the tree`,
       }),
     )
   }
@@ -255,7 +257,7 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
       advisory({
         fact: 'the check gate sees no code checks in this repo',
         detail: ['checkride detected no tools', 'checkpoints gate on it and would green vacuously'],
-        remedy: 'add {"check": "npm test"} to .plumbbob/settings.json while you are still planning',
+        remedy: `add {"check": "npm test"} to ${SETTINGS_SCAFFOLD} while you are still planning`,
       }),
     )
   }

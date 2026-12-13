@@ -11,7 +11,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { hasCommit } from '../lib/git.ts'
 import { advisory, ending, notice, printEnding, transition } from '../lib/notice.ts'
 import { scaffoldSettings } from '../lib/settings.ts'
-import { findRoot, buildFolderIgnored, sidecarRoot, unignoredControl, writeIgnores } from '../lib/sidecar.ts'
+import { findRoot, buildFolderIgnored, DIRNAME, shownBuilds, shownState, sidecarRoot, unignoredControl, writeIgnores } from '../lib/sidecar.ts'
 import { blanketExcluded, inspectLegacy } from './doctor.ts'
 
 /**
@@ -62,7 +62,7 @@ export function setup(cwd: string): number {
   const added: string[] = []
   if (!existsSync(sidecarRoot(root))) {
     mkdirSync(sidecarRoot(root), { recursive: true })
-    added.push('.plumbbob/')
+    added.push(`${shownState(root)}/`)
   }
   if (scaffoldSettings(root)) {
     added.push('settings.json')
@@ -117,7 +117,7 @@ function setupAdvisories(root: string): ReadonlyArray<string> {
   if (blanketExcluded(root)) {
     advisories.push(
       advisory({
-        fact: 'the shared info/exclude ignores .plumbbob/ whole',
+        fact: `the shared info/exclude ignores ${DIRNAME}/ whole`,
         detail: ['an earlier --local start wrote the line', 'it hides build folders in every checkout'],
         remedy: 'plumbbob doctor --migrate removes that one line',
       }),
@@ -125,9 +125,9 @@ function setupAdvisories(root: string): ReadonlyArray<string> {
   } else if (buildFolderIgnored(root, PROBE_SLUG)) {
     advisories.push(
       advisory({
-        fact: 'this repo gitignores .plumbbob/',
+        fact: `this repo gitignores ${shownState(root)}/`,
         detail: ['build folders cannot ride the branch', 'plan and finish commits will be record-only'],
-        remedy: 'unignore .plumbbob/builds/ to keep the record in the tree',
+        remedy: `unignore ${shownBuilds(root)}/ to keep the record in the tree`,
       }),
     )
   }
