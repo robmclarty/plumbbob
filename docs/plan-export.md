@@ -339,8 +339,8 @@ build's file would otherwise turn red whenever the derivation itself changed, in
 that upgraded, over a plan nobody is building.
 
 The check runs ahead of the gate, and a red one stops there, because the fix is one command
-and the whole gate would run again after it. It leaves `.check/summary.json` holding one
-failing check named `plan`, its lines in `.check/plan.txt`, so a pause's check row reads
+and the whole gate would run again after it. It leaves `.plumbbob/.state/check/summary.json` holding one
+failing check named `plan`, its lines in `plan.txt` beside it, so a pause's check row reads
 `red: plan failing` and points at them.
 
 ## Conformance

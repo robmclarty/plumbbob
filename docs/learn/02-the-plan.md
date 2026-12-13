@@ -82,7 +82,7 @@ sentence of each line, with the model's lean in the last column
 
 **Recommendation**: Approve it. Every step carries a proof a test can measure, the seams name files the scaffold has or the step creates, and no range runs through an open question.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-11-04-sift-a-list-that-forgets/detail.md)
 ````
 
 The `Q3` in two of the moves is a placeholder; you name the question. The CLI
@@ -104,7 +104,7 @@ Try one of each:
 expand 1
 ```
 
-The reply is the cold read's first finding, from `## 1` of `.plumbbob/detail.md`,
+The reply is the cold read's first finding, from `## 1` of the build's `detail.md`,
 and it ends on one `**Next Up**` line pointing back at step 1; the card does not
 print again. Now a question:
 

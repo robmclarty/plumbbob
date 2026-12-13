@@ -173,7 +173,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
    - proof: `pnpm vitest run test/contract/skills.test.ts` passes; the ten skill files that write `.plumbbob/` paths say where the CLI prints each one (D11 (path-printed-not-composed)), with the default form shown once per skill
    - model: opus (model-facing instructions, where one loose word is a behavior)
    - note: 31 lines today: `plan` 8, `setup` 5, `verify` 5, `build` 3, `finish` 2, `harvest` 2, `refine` 2, `run` 2, `doctor` 1, `plan/agents.md` 1. The build skill's link rule says a link is written from the build folder. `docs/skills-reference.md` is this step's, not step 11's.
-10. [ ] fix(notices): notices and remedies print the resolved path
+10. [x] fix(notices): notices and remedies print the resolved path
     - seam: `src/verbs/`, `src/lib/`, `src/cli-core.ts`
     - proof: each of the 47 string lines in `src/` that print `.plumbbob/...` in a notice, a remedy or help text builds it from the root helper, or is help text that names the default and says so; no test pins a literal the helper would now print differently, and the hunt in phase 6 finds none left
     - model: sonnet (a sweep with one helper)

@@ -160,7 +160,7 @@ The pause then lists it under the Readout, the caption as the link:
 
 The field is optional in both directions. Run standalone, or under a PlumbBob that sends
 no `evidenceDir`, the reviewer saves nothing and its envelope carries no `evidence`; a
-write that fails costs the link and nothing else. The folder is excluded from git, so the
+write that fails costs the link and nothing else. The folder is ignored by git, so the
 patch never rides a commit, and the build log keeps its path and caption
 ([D157 (evidence-is-shown)](../../../docs/decisions.md#d157)).
 

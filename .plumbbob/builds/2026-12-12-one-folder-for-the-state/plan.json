@@ -6,7 +6,7 @@
   },
   "source": {
     "path": ".plumbbob/builds/2026-12-12-one-folder-for-the-state/intent.md",
-    "sha256": "d3b60cde4f3a91f439ab12348fff855b9f80511aa8f80373f9ffe81640725395"
+    "sha256": "afd772384a5e0d8545bba7e504c5f01d70ba1536a5e7b56961d7973f01cad97f"
   },
   "contract_paths": [],
   "decisions": [
@@ -356,7 +356,7 @@
       "context": [
         "by file today: `doctor` 9, `start` 8, `cli-core` 5, `turn` 4, `setup` 4, `harvest` 3, `handoff` 3, `checkpoint` 2, `check` 2, and one each in `use`, `research`, `relay`, `finish`, `export`, `intent` and `agents`. Steps 3 to 8 will have taken some of them. `test/contract/cli-docs.test.ts` may pin `docs/cli-reference.md` against the help text; report a pinned line that changed and leave the doc to step 11."
       ],
-      "landed": false
+      "landed": true
     },
     {
       "id": "step-11",

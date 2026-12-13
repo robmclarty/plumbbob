@@ -54,7 +54,7 @@ plumbbob start "Rate-limit the login endpoint" --slug rate-limit
 
 It writes the session sentinel, seeds `.plumbbob/settings.json` as `{}` when absent,
 plants `.plumbbob/builds/<YYYY-MM-DD-slug>/` with `intent.md`, `build-log.md`, and
-`checkpoints`, and narrows `.git/info/exclude`. Edit `intent.md` by hand (the next
+`checkpoints`, and the untracked `.plumbbob/.gitignore` that keeps the control files out of git. Edit `intent.md` by hand (the next
 section says which lines matter), read it as the plan card would, and commit it:
 
 ```sh
@@ -91,12 +91,12 @@ plumbbob check
 ```
 
 It prints `plumbbob: check green.`, `check RED`, or `check ERROR`, exits 0, 1, or 2, and
-changes nothing but `.check/`. A checkride that detects no tool refuses to call that
+changes nothing but the check output under `.plumbbob/.state/check/`. A checkride that detects no tool refuses to call that
 green; `{"check": "npm test"}` in `.plumbbob/settings.json` gates through another
 command.
 
 Review your diff against the proof, the Decisions, and the Constraints, write
-`.plumbbob/detail.md` (the shape is two sections down), and render the pause:
+the build's detail file, `.plumbbob/builds/<slug>/detail.md` (the shape is two sections down), and render the pause:
 
 ```sh
 plumbbob handoff 1
@@ -177,8 +177,8 @@ plumbbob defer Q1 "step 2's latency numbers"
 ## The four `detail.md` shapes
 
 **One untracked file carries your judgment into the record**
-([D81 (detail-file)](decisions.md#d81)). `.plumbbob/detail.md` sits beside `builds/`,
-not inside it; `handoff` renders the card from it, and `checkpoint` records it under the
+([D81 (detail-file)](decisions.md#d81)). `.plumbbob/builds/<slug>/detail.md` sits beside the build's `intent.md`,
+untracked; `handoff` renders the card from it, and `checkpoint` records it under the
 build-log's `## Log`, then clears it. A step's file:
 
 ```markdown
@@ -243,7 +243,7 @@ prints `looks good → I checkpoint Step 1`, and at a terminal "I" is you:
 | a direction | edit, `plumbbob check`, rewrite `detail.md`, then `plumbbob handoff 1 --full` |
 | `revert` | `plumbbob revert` (the build folder survives) |
 | keep the work, drop the step | `plumbbob abandon` ([D79 (abandon-keeps-work)](decisions.md#d79)) |
-| `expand 2` | read `## 2` in `.plumbbob/detail.md` |
+| `expand 2` | read `## 2` in the detail file |
 
 A card shows once. A second `handoff 1` prints one line, `**Next Up**: Back to
 **Step 1**…`, and `--full` brings the card back.
@@ -252,7 +252,7 @@ A card shows once. A second `handoff 1` prints one line, `**Next Up**: Back to
 
 **The approval latch reads four things, and the first row that matches wins**
 ([D64 (approval-latch)](decisions.md#d64)). `checkpoint` reads the shape of stdin,
-`.plumbbob/TURN`, `builds/<slug>/TICK`, and `.plumbbob/GRANT`, in this order:
+`.plumbbob/.state/TURN`, `.plumbbob/.state/builds/<slug>/TICK`, and `.plumbbob/.state/GRANT`, in this order:
 
 | Row | What it reads | Outcome |
 | --- | --- | --- |

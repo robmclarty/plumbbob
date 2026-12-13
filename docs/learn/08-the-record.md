@@ -189,8 +189,9 @@ merge collapses the twelve commits and leaves the folder in `main`.
 
 ![The build folder in a pull request's file list, beside the source it describes](../media/build-record-in-pr.svg)
 
-What never ships is the control plane: `STATE`, `TURN`, `GRANT`, `detail.md`, and the
-markers under `.plumbbob/`, excluded through `.git/info/exclude` and cleared by the
+What never ships is the control plane: `STATE`, `TURN`, `GRANT`, and the
+markers under `.plumbbob/.state/`, and `detail.md` beside the build, all ignored by the
+sidecar's own untracked `.plumbbob/.gitignore`, and cleared by the
 finish. The folder is the record; the control plane was the clock.
 
 ## With Your Agent

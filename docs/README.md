@@ -31,7 +31,8 @@ index links. Every other page answers one question, grouped in reading order. Th
 - *What does each skill do?* → [skills-reference.md](skills-reference.md): all eighteen.
 - *What does the CLI underneath do?* → [cli-reference.md](cli-reference.md)
 - *How do I install it, exactly?* → [install.md](install.md)
-- *What are these untracked files, and why is it touching my `.git`?* → [state-and-git.md](state-and-git.md)
+- *What are these untracked files, and what does it write to my repo?* → [state-and-git.md](state-and-git.md)
+- *How does a program that drives PlumbBob keep the session out of the worktree?* → [drivers.md](drivers.md)
 - *What does a step's change drag along, and how does the pause sort it?* → [reach.md](reach.md)
 - *What does a plan check before it is approved, and how does it know that has aged?* → [research.md](research.md)
 - *How do I plug in my own agent?* → [agents.md](agents.md)

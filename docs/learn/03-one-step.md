@@ -91,7 +91,7 @@ spent        3 min · 1 turn · 5s gate · green first run
 
 **Recommendation**: Approve it. `'3d'` yields three days, `'3'` and `'x'` are refused with `a shelf life is written in days, like 3d`, and the parser is one function with one unit.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-11-04-sift-a-list-that-forgets/detail.md)
 ````
 
 **Four of the rows are measured and three are judged.** `check` comes from
@@ -99,7 +99,7 @@ the gate's own summary file, `seam` from the declared seam held against
 `git diff`, `diff` and the files beneath it from git, and `spent` from the
 step's receipts; the Verdict at the head of the table is the worst of them.
 `proof`, `decisions`, and `constraints` are the agent's, written into
-`.plumbbob/detail.md` beside the Summary and the recommendation, and
+the build's `detail.md` beside the Summary and the recommendation, and
 `plumbbob handoff` reads them back and renders the whole block. The agent
 types none of it into the chat. When the recommendation says the refusal
 text is right, that is a claim; when the check row says green, that is a

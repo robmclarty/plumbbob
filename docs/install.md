@@ -33,8 +33,8 @@ there before `/plumbbob:plan` can open one:
 
 **`/plumbbob:setup`** readies a repo that has never used plumbbob before the first
 plan, and adds only what is missing: the `.plumbbob/` folder, a `settings.json` seeded as
-`{}`, and the `info/exclude` lines that keep the control files (`STATE`, `TURN`, `PROMPT`,
-`RELAY`, and the rest) out of git. It is optional, since `/plumbbob:plan` writes the same
+`{}`, and the untracked `.plumbbob/.gitignore` that keeps the control files (the `.state/`
+folder, and the rest) out of git. It is optional, since `/plumbbob:plan` writes the same
 pieces when it opens the first build; what it buys is a repo set up, and readable as set
 up, before any build exists. A repo set up by hand works as well, and `doctor` reads it the
 same way: it asks git which control files it ignores, and warns about each gap without

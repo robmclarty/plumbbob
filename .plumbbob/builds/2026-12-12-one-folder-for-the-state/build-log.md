@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 10 — fix(notices): notices and remedies print the resolved path
+**Current step:** 11 — docs: the layout, the ignore file, and the state dir
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -32,7 +32,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 7. feat(state-dir): PLUMBBOB_STATE_DIR moves the root
 - ☑ 8. feat(status): say where the state is when it has moved
 - ☑ 9. fix(skills): the skills name no state path of their own
-- ☐ 10. fix(notices): notices and remedies print the resolved path
+- ☑ 10. fix(notices): notices and remedies print the resolved path
 - ☐ 11. docs: the layout, the ignore file, and the state dir
 - ☐ 12. docs(decisions): record the layout and the state dir
 - ☐ 13. test: the upgrade matrix
@@ -345,3 +345,4 @@ folder, so it rides the branch into the PR.)*
   A few endings still print `.plumbbob/` text that is wrong under a moved root: the plan commit's "record-only, .plumbbob/ is gitignored", finish's ".plumbbob/ rides your branch", `build.ts:163`'s detail link, and the paths `controlInBothLayouts` names. A flat local session without the variable prints the same lines, so step 10's notice sweep is where they belong. `finish` leaves `.state/BRANCH` behind, and the next `start` overwrites or clears it.
 
 - 2026-12-13 — step 9 checkpointed · 49d9ea7f1 — fix(skills): the skills name no state path of their own (1 red, 38m)
+- 2026-12-13 — step 10 checkpointed · 199d89f2f — fix(notices): notices and remedies print the resolved path (3m)

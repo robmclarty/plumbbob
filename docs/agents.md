@@ -207,7 +207,7 @@ What happens to an entry that is kept:
   nothing has no such part.
 - **The build log records it.** One line in the `## Log`, with the step, the agent, the
   path and the caption, written when the agent runs.
-- **Git never sees the file.** The evidence folder is excluded like the control files
+- **Git never sees the file.** The evidence folder is ignored like the control files
   ([state and git](state-and-git.md#the-evidence-folder)), so a screenshot never rides a
   commit. The log line is what the record keeps once the file is gone.
 - **Nothing removes it.** PlumbBob never deletes an evidence file

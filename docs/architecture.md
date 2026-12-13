@@ -46,8 +46,9 @@ between them is never hidden: the sidecar is the whole memory.
   (the doorway), `acp.ts` (the proxy between an ACP editor and the agent, pure over the effects passed to it,
   [D172 (click-is-a-turn)](decisions.md#d172)) and `acp-agent.ts` (the one spawn of the agent it proxies),
   `plugins.ts` (install detection), `templates.ts` (the scaffold templates `start` and
-  `spike` stamp), `links.ts` (the one place a detail file's relative links are re-aimed when its text
-  is copied into the build log, [D116 (links-re-rooted)](decisions.md#d116)).
+  `spike` stamp). `sidecar.ts` holds the one function that names where the state lives
+  (`sidecarRoot`, which `PLUMBBOB_STATE_DIR` moves) and the one that names the repo's own
+  folder (`repoSidecar`), and no other string in `src/` joins the folder's name to a path.
 
 Structural invariants are machine-enforced by the ast-grep rules in `rules/`:
 functional/procedural only ([C1 (functional-only)](decisions.md#c1)), node builtins plus the dependency allowlist ([C2 (few-deliberate-deps)](decisions.md#c2)),
@@ -60,7 +61,7 @@ agent path ([C6 (no-advance-verb)](decisions.md#c6)).
 
 Every turn ends in the same shape, and the split above decides who renders which part
 ([the turn anatomy](presentation.md); [D80 (cli-renders-model-relays)](decisions.md#d80)). The model writes its judgment (the summary, the
-highlights, the three judgment rows, the recommendation) into `.plumbbob/detail.md`;
+highlights, the three judgment rows, the recommendation) into the build's `detail.md`;
 `plumbbob handoff` measures the rest (the check row from the gate's summary, the seam and
 diff rows and the changed files from git, the `spent` row from `stats.json` and the turn
 ledger, the state table's Verdict and pointers), folds the two into one block, and the
@@ -82,12 +83,19 @@ the PR.
 The sidecar splits by lifetime. The **artifact plane** is tracked (`settings.json`
 and each `builds/<slug>/` folder: intent, build-log, checkpoints, report, `stats.json`,
 `harness.json`, and any `spike-NN-<slug>.md` report), so a build's record rides its branch
-into the PR. The **control plane** is per-worktree ephemera, excluded via the shared
-gitdir's `info/exclude` ([D33 (info-exclude)](decisions.md#d33)), never `.gitignore`:
-`STATE` (its content is the active-build cursor, [D28 (state-cursor)](decisions.md#d28)), `settings.local.json` (the personal overlay),
-the latch's `TURN` and `GRANT` files, the run's `RUN` and `PROMPT`, the relay's `RELAY`, the
-in-flight step's `detail.md`, each build's `STEP`/`SEAM`/`SPIKE`/`TICK`/`PAUSE`/`STOP` markers
-and `handoff.json` ledger, and the gate's `.check/` output. Phase is **derived, not stored**:
+into the PR. The **control plane** is per-worktree ephemera, kept out of git by one untracked
+`.plumbbob/.gitignore` that lists itself ([D33 (info-exclude)](decisions.md#d33) gave the
+reason, nothing imposed on the repo; the mechanism moved from the shared gitdir's
+`info/exclude`, which every worktree reads), never the root `.gitignore`. It sorts by reader.
+What a person reads stays in sight: `settings.local.json` (the personal overlay), and each
+build's `detail.md` and `evidence/` beside its `intent.md`. What only the CLI and the hooks
+touch goes in `.plumbbob/.state/`: `STATE` (its content is the active-build cursor,
+[D28 (state-cursor)](decisions.md#d28)), the latch's `TURN` and `GRANT` files, the run's `RUN`
+and `PROMPT`, the relay's `RELAY`, each build's `STEP`/`SEAM`/`SPIKE`/`TICK`/`PAUSE`/`STOP`
+markers and `handoff.json` ledger under `.state/builds/<slug>/`, and the output of the check
+runs plumbbob makes itself in `.state/check/`. A `--local` session keeps its record in
+`.plumbbob/local/`. `PLUMBBOB_STATE_DIR` moves the whole root out of the work tree for a
+driver ([`drivers.md`](drivers.md)). Phase is **derived, not stored**:
 SPIKE marker ⇒ SPIKE, STEP present ⇒ BUILD, otherwise DESIGN.
 
 ## The check gate ([D32 (checkride-gate)](decisions.md#d32))

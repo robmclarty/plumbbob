@@ -169,7 +169,7 @@ spent        2 min · 1 turn · 5s gate · green first run
 
 **Recommendation**: Approve it. The gate is green, the seam held, and `1w` reads as seven days, which is what `D5` decided.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-11-04-sift-a-list-that-forgets/detail.md)
 ````
 
 Take the second move:
@@ -228,7 +228,7 @@ spent        9 min · green first run at every landing
 
 **Recommendation**: Approve it once you have faked the four days. The gate was green at all three landings, and the archive file is the one `D4` named.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-11-04-sift-a-list-that-forgets/detail.md)
 ````
 
 Check for the Stop row reading `**Range 3** landed` with the plan's own words after it,

@@ -153,7 +153,7 @@ word up without reading the others first. Each entry points at the page that own
   or a mismatch, and at each bare range's pause, a call the plan reserves for you
   ([D94 (auto-and-stops)](decisions.md#d94)). A range grants exactly the steps it names,
   and a run the steps its range has left. → [`decisions.md`](decisions.md#d91)
-- **Grant** (`.plumbbob/GRANT`): the record of that self-approval, written by the turn
+- **Grant** (`.plumbbob/.state/GRANT`): the record of that self-approval, written by the turn
   hook from the prompt you typed and good for that one turn: `auto`, the steps a typed
   range names, or the steps a run's range has left, read from the plan at the keystroke.
   The latch lands what it names and nothing else, and one the model writes is no grant.
@@ -256,7 +256,7 @@ are its parts.
   file, changing nothing. The answer closes on the **reminder**, one line pointing back at
   the step, because a card shows once and every later turn at it is a reply; `show the
   pause` brings the block back.
-- **Detail file** (`.plumbbob/detail.md`): where the model writes its judgment before a
+- **Detail file** (`builds/<slug>/detail.md`, or `local/detail.md` for a `--local` session): where the model writes its judgment before a
   pause; `handoff` renders the turn from it, and `checkpoint` records it beneath the
   step's line in the build log's Log. The file is the wire, and the ledger is the archive.
 - **Footer card**: the ending's closing parts, CLI-rendered and relayed verbatim: Your
@@ -274,11 +274,11 @@ are its parts.
   [D121 (reply-after-the-tools)](decisions.md#d121)). The word also names the Stop-hook
   verb, `plumbbob relay`, which runs the relay check.
 - **Turn hook**: the `UserPromptSubmit` hook, `plumbbob turn`, run on every prompt you
-  type: it ticks `.plumbbob/TURN` (a background job's notice never ticks it), mints the
-  grant a typed `--auto`, range, or run names, marks a run in `RUN`, and prints a
+  type: it ticks `.plumbbob/.state/TURN` (a background job's notice never ticks it), mints the
+  grant a typed `--auto`, range, or run names, marks a run in `.state/RUN`, and prints a
   one-line nudge where one applies. The latch counts by its tick.
   → [`state-and-git.md`](state-and-git.md)
-- **Relay check** (`.plumbbob/RELAY`): the Stop hook's comparison of the turn's text
+- **Relay check** (`.plumbbob/.state/RELAY`): the Stop hook's comparison of the turn's text
   against the ending the CLI last printed. A turn that dropped it is held open once,
   with a one-line reason naming the command that reprints the ending, and the retry
   ends whatever it holds. → [`decisions.md`](decisions.md#d89)

@@ -353,7 +353,7 @@ on disk:
 - **SPIKE** (the `SPIKE` marker is present): experimenting in throwaway worktrees.
 
 The phase **gates nothing.** It is computed by `/plumbbob:status` to tell you where you
-are and what to do next; it is a position on a map, not a locked door. `.plumbbob/STATE`
+are and what to do next; it is a position on a map, not a locked door. `.plumbbob/.state/STATE`
 itself is the session sentinel and the active-build cursor in one: its presence means a
 session is live, and its content names the build every verb acts on (`plumbbob use` moves
 it). `status` is the move you fire any time you are unsure: it prints the dashboard (the
@@ -369,7 +369,7 @@ The checks come in two tiers with different jobs:
   each edit and injects any findings into the model's context so it self-corrects in flow.
   It never blocks an edit, and it exists because the model cannot see your editor's LSP, so
   the light tier *serves the model*. It is gated on an active build: a repo with an empty or
-  absent `.plumbbob/STATE` (no active-build cursor) behaves like plain Claude Code.
+  absent `.plumbbob/.state/STATE` (no active-build cursor) behaves like plain Claude Code.
 - **Heavy** (the full project check): checkride ([D32 (checkride-gate)](decisions.md#d32); in this repo: tsc, oxlint,
   ast-grep, fallow, vitest, markdownlint-cli2, vale, cspell, a citation scanner, the
   built-in link check, the keyframes check of the root `keyframes.md`, and the publish build
@@ -422,10 +422,10 @@ every move and `/plumbbob:status` always names the next one.
 | Set the build order | `/plumbbob:order` | `plumbbob order` | `intent.md` `## Build order`, `## Build ranges` |
 | Leave a question to the work | a `defer Q3 until …` reply at the plan card or refine | `plumbbob defer` | `intent.md` `## Open questions` |
 | Run a range | `/plumbbob:run` | `plumbbob status --run`, the turn hook | `GRANT`, `RUN` |
-| Review a landed range | `/plumbbob:run` | `plumbbob handoff --stop`, `plumbbob harvest` | `.plumbbob/detail.md`, `build-log.md` Log and Harvest |
+| Review a landed range | `/plumbbob:run` | `plumbbob handoff --stop`, `plumbbob harvest` | the build's `detail.md`, `build-log.md` Log and Harvest |
 | Build a step | `/plumbbob:build` | `plumbbob build` | `SEAM`, `STEP` (in-flight) |
 | Verify and checkpoint | `/plumbbob:verify` | `plumbbob check`, `plumbbob checkpoint` | `checkpoints` |
-| Render the pause | `/plumbbob:build`, `/plumbbob:verify` | `plumbbob handoff` | `.plumbbob/detail.md` |
+| Render the pause | `/plumbbob:build`, `/plumbbob:verify` | `plumbbob handoff` | the build's `detail.md` |
 | Orient | `/plumbbob:status` | `plumbbob status` | reads everything |
 | Capture an idea | `/plumbbob:park` | `plumbbob park` | `build-log.md` Park list |
 | Triage parked ideas | `/plumbbob:harvest` | `plumbbob harvest` | `build-log.md` Harvest |

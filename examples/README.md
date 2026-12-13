@@ -41,11 +41,12 @@ lands in `main` — the record outlives the branch.
 
 ## What you will NOT find here
 
-The untracked control plane, 15 entries in all ([`docs/state-and-git.md`](../docs/state-and-git.md)
-lists them): no `STATE`, no `settings.local.json`, no `TURN`/`GRANT`/`RUN`/`PROMPT`/`RELAY`,
-no `detail.md`, and no `STEP`/`SEAM`/`SPIKE`/`TICK`/`PAUSE`/`STOP` markers or `handoff.json`
-ledger. Those are per-worktree ephemera — git-excluded while the session runs, cleared by
-`finish` — so a build folder on a branch always looks like this: five plain files anyone
+The untracked control plane ([`docs/state-and-git.md`](../docs/state-and-git.md)
+lists it): no `.state/` folder (`STATE`, `TURN`/`GRANT`/`RUN`/`PROMPT`/`RELAY`, and the
+`STEP`/`SEAM`/`SPIKE`/`TICK`/`PAUSE`/`STOP` markers and `handoff.json` ledger), no
+`settings.local.json`, and no `detail.md`. Those are per-worktree ephemera, ignored by the
+sidecar's own untracked `.plumbbob/.gitignore` while the session runs and cleared by
+`finish`, so a build folder on a branch always looks like this: five plain files anyone
 can read with no tooling.
 
 ## The real thing

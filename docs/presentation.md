@@ -295,7 +295,7 @@ and a list the human reads past is a list in the way. The numbers are still
 handles, so `expand 2` opens the matching section. What the card carries for
 the rest of the story is one link at its foot, `[more details](.plumbbob/builds/rate-limit/detail.md)`
 ([the recommendation](#the-recommendation)); the lead's own bracket,
-`(details: [detail.md](.plumbbob/detail.md))`, retired with the list, since
+`(details: [detail.md](.plumbbob/builds/rate-limit/detail.md))`, retired with the list, since
 the foot points at the same file once.
 
 The detail file belongs to one build, so it sits in that build's folder,
@@ -323,7 +323,7 @@ step on the block twice ([D88 (current-step-shown)](decisions.md#d88)).
 Ownership splits by nature. If the CLI can measure a row, the CLI does, because
 every row the model attests is one it can pad or get wrong, and determinism is
 what earns the readout its trust. The `check` row comes from the last run's
-`.check/summary.json`, the `seam` and `diff` rows from the SEAM marker against
+`summary.json` in `.plumbbob/.state/check/`, the `seam` and `diff` rows from the SEAM marker against
 the step's whole product (everything changed since HEAD, staged or not, plus
 each non-ignored new file counted as all-added lines), the `plan` row from
 intent.md against the plan mark, and the `spent` row from
@@ -375,13 +375,13 @@ The rules the rows follow:
 - **A proof with a command is measured, and a measured row is never
   collapsed.** When the step's `- proof:` line opens on a command in
   backticks, `plumbbob checkpoint` runs it behind the green gate and records
-  the run in `.check/proof.json`
+  the run in `.plumbbob/.state/check/proof.json`
   ([D154 (red-proof-holds)](decisions.md#d154)). From then on the row is the CLI's: the word,
   the command, its exit and its time, as in
   `` proof        met: `pnpm vitest run limiter` · exit 0 · 4.2s ``, with the
   command cut by an ellipsis where the value would pass 67 columns. A red one
   reads `not met:` in the same form and takes a `→` line at
-  `.check/proof.txt`, the command's captured output. The command runs at the
+  `.plumbbob/.state/check/proof.txt`, the command's captured output. The command runs at the
   checkpoint and nowhere earlier, so a first pause shows the model's `met`
   and the Log record shows the measured row; a pause rendered after a refused
   checkpoint shows the red one, and `looks good` is withheld there. A run
@@ -619,7 +619,7 @@ scope, so a run's narrowing discloses itself where the verdict lives:
 check        green: 11 of 11 checks
 check        green: 10 of 11 checks · without test
 check        red: types failing
-             → .check/types.json
+             → .plumbbob/.state/check/types.json
 ```
 
 A run narrowed with `--only` or `--skip` records the slots it left out, and
@@ -982,8 +982,8 @@ range, keeps the build.
 the same probe `checkpoint --plan` stages by, so the promise and the commit
 cannot disagree ([D117 (publish-on-the-card)](decisions.md#d117)): a tracked
 folder rides the branch into the PR, and the `keep it local` row offers the
-way out, `plumbbob start --local` typed on the open session, which excludes
-`.plumbbob/` in that clone. Where git already ignores the folder (the repo's
+way out, `plumbbob start --local` typed on the open session, which adds that one
+build's folder to the sidecar's ignore file. Where git already ignores the folder (the repo's
 `.gitignore`, or a session kept local), the row says the commit lands
 record-only, `and commit it record-only (git ignores .plumbbob/ here, so the
 commit message carries the plan)`, and offers no way out, since there is
@@ -2524,16 +2524,13 @@ the same case the labels in the turn carry; handoff reads the Summary and
 recommendation headings case-insensitively, so a file written the older
 lowercase way still parses.
 
-**A link is written from where the file lives, and the record moves it.** A
-relative link in the detail file resolves from `.plumbbob/`, so a decision in
-the plan is `builds/<slug>/intent.md#L14` there. The build log that records
-the file sits one folder deeper, in `builds/<slug>/`, so the record re-aims
-every relative link at the same target from there (`intent.md#L14`), leaving
-a URL, a root-relative path, a bare `#anchor`, and anything inside code as
-written ([D116 (links-re-rooted)](decisions.md#d116)). The same text is read
-from two folders, and only the copy knows both; a link written for the log
-was broken in the file while the pause stood open, and one written for the
-file broke the log and the gate's `links` check with it.
+**A link is written from where the file lives, and the record copies it as
+written.** The detail file sits beside `intent.md` in the build's folder, and
+so does the build log that records it, so a relative link resolves the same
+from either: a decision in the plan is `intent.md#L14` in both. The record
+re-aims nothing, which retires [D116 (links-re-rooted)](decisions.md#d116),
+the rule from when the file sat one folder above the log and the same text
+had to be read from two places.
 
 A range's detail, the stop card's wire, keeps the shape with the range in
 the step's place and one more section:

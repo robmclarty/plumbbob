@@ -115,7 +115,7 @@ Approving locks in each lean above; to change one, say so first (`make P1 a bloc
 
 **Recommendation**: Approve it, then add three things you own and read `sift` once before range 3 builds on it. The gate was green at all four landings, the seam held at each, and the one park is a message the spec never asked for.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-11-04-sift-a-list-that-forgets/detail.md)
 ````
 
 The Summary is the range's, not step 5's, and the `steps` row names each
@@ -143,7 +143,7 @@ plumbbob: no step entered (range 2 of 3's stop card is waiting for its reply)
 ```
 
 A step entered now would write its pause over the range's review in
-`.plumbbob/detail.md` before your reply recorded it, so the build refuses
+the build's `detail.md` before your reply recorded it, so the build refuses
 before it writes anything and names the replies that record the card. Type
 `! plumbbob status` and the ranges block marks whose card it is:
 `✓ 2  /plumbbob:build 2-5 · sonnet   ← stop card waiting`.

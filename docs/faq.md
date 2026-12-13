@@ -45,8 +45,9 @@ PlumbBob never rewrites pushed history.
 
 No. Everything it writes is plain markdown and ordinary git commits; a teammate reviews
 the PR (including the build folder) with no tooling. The per-worktree control files
-(`STATE`, `settings.local.json`, the in-flight markers) are excluded via your repo's local
-`info/exclude`, not `.gitignore`, so nothing PlumbBob-specific is imposed on the repo.
+(`.state/`, `settings.local.json`, the detail file) are ignored by one untracked
+`.plumbbob/.gitignore` that lists itself, not your root `.gitignore`, and nothing is written
+to `.git`, so nothing PlumbBob-specific is imposed on the repo.
 [`state-and-git.md`](state-and-git.md) walks through exactly what that writes and why.
 
 ## What if my team won't track a tool folder in the repo?
@@ -65,7 +66,7 @@ tools your repo already configures (types, lint, tests, dead code, docs, and the
 Repos that gate through something else set the `"check"` key in `.plumbbob/settings.json`
 (`"check": "npm test"`, say) and that command is spawned verbatim instead. An override is
 measured the same way as checkride: its exit code and captured output land under
-`.check/`, so the pause's readout still carries a `check` row (`green: 1 of 1 checks`) and
+`.plumbbob/.state/check/`, so the pause's readout still carries a `check` row (`green: 1 of 1 checks`) and
 offers the `looks good` move. `plumbbob doctor` prints exactly how the gate will resolve.
 
 A repo with no tests or linters does not pass vacuously. Checkride runs whatever tools the
@@ -145,7 +146,7 @@ nothing refuses a step on the wrong model ([D62 (model-recommendation)](decision
 
 ## Can I work on more than one goal at once?
 
-One build is active per worktree: the active-build cursor (the content of `.plumbbob/STATE`) is a
+One build is active per worktree: the active-build cursor (the content of `.plumbbob/.state/STATE`) is a
 single value by construction. But builds are cheap to park and resume: `plumbbob use
 <slug>` switches the cursor (an in-flight step survives the switch), and separate git
 worktrees each carry their own cursor, so parallel goals live naturally in parallel

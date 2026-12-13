@@ -83,15 +83,17 @@ plumbbob setup
 
 Readies a repo that has never used plumbbob for its first build, and adds only what is
 missing ([**D126 (setup-before-start)**](decisions.md#d126)): the `.plumbbob/` folder,
-a tracked `settings.json` seeded as `{}`, and one `info/exclude` line per control file
-(`STATE`, `TURN`, `PROMPT`, `RELAY`, the in-flight markers inside each build, and `.check/`),
-skipping any line already there. It opens no session and records no baseline; `start` does
-both. A folder or settings file already present is left as it is, a clone that keeps the
-sidecar local (the blanket `.plumbbob/` line) keeps it so, and a second run prints
-`**Setup**: already in place, nothing added`. Advisories name what it cannot fix: a repo with
-no commits yet, a control file git still sees (tracked already, or re-included by a pattern),
-or a repo whose own ignore rules cover `.plumbbob/` whole. Refuses (exit 1) outside a git
-repo, and over a legacy flat sidecar, which `doctor --migrate` moves first. Also available
+a tracked `settings.json` seeded as `{}`, and the untracked `.plumbbob/.gitignore` that lists
+itself and each path that stays out of git, one line at a time, skipping any line already
+there. It writes nothing to `info/exclude`, and nothing at the repo root. It opens no
+session and records no baseline; `start` does both. A folder or settings file already
+present is left as it is, and a second run prints `**Setup**: already in place, nothing
+added`. Advisories name what it cannot fix: a repo with no commits yet, a control file git
+still sees (tracked already, or re-included by a pattern), a repo that tracks its own
+`.plumbbob/.gitignore` and lacks a line, or a repo whose own ignore rules cover `.plumbbob/`
+whole. Refuses (exit 1) outside a git repo, and over a legacy flat sidecar, which
+`doctor --migrate` moves first. With [`PLUMBBOB_STATE_DIR`](#environment) set it writes no
+ignore file, since nothing of the session is in the tree. Also available
 in-session as `/plumbbob:setup`.
 
 ### start
@@ -108,14 +110,22 @@ overrides it verbatim, no prefix) holding `intent.md`, `build-log.md`, and `chec
 exactly "all defaults", since absent `check` already means checkride is the gate and absent
 `auto` already means false ([**D24 (configurable-check)**](decisions.md#d24)/[**D32 (checkride-gate)**](decisions.md#d32)); the file is
 yours once it exists, so a re-start never touches it) and the untracked
-`STATE` sentinel (whose content is the active-build cursor, pointed at the new build, [**D28 (state-cursor)**](decisions.md#d28)) and appends the
-control-plane patterns to the repo's `info/exclude`, skipping any already there; it removes
-nothing, so narrowing a legacy blanket `.plumbbob/` line is `doctor --migrate`'s job
+`.plumbbob/.state/STATE` sentinel (whose content is the active-build cursor, pointed at the new build, [**D28 (state-cursor)**](decisions.md#d28)). It writes
+the untracked `.plumbbob/.gitignore`, which lists itself and each path that stays out of git,
+adding only the lines it lacks; it writes nothing to `info/exclude`, so a session in one
+worktree leaves every other checkout alone. It removes nothing, so dropping a legacy blanket
+`.plumbbob/` line is `doctor --migrate`'s job
 ([**D17 (two-planes)**](decisions.md#d17)/[**D26 (build-folders)**](decisions.md#d26)). `--local` opts out into
-the old fully untracked flat layout: everything under `.plumbbob/` excluded ([**D26 (build-folders)**](decisions.md#d26)).
+an untracked record: it lands in `.plumbbob/local/`, which one ignore line keeps out of git,
+the markers go in `.state/`, and no `settings.json` is seeded ([**D26 (build-folders)**](decisions.md#d26)).
+A `--local` session sits beside a repo's tracked builds and leaves them as they were; it is
+local because `local/` holds its record, and the next `start --local` writes over a finished
+one. `start` also records the branch `HEAD` names in `.state/BRANCH`, which a moved root
+checks. With [`PLUMBBOB_STATE_DIR`](#environment) set, `start` opens a `--local` session in
+that directory and writes no ignore file and no settings.
 Typed on a session already open, `--local` needs no title and keeps that build untracked
-instead: it writes the same blanket `.plumbbob/` exclude, so the plan and finish commits land
-record-only, and refuses (exit 1) once the plan has landed, since the folder is in a commit by
+instead: it adds `/builds/<slug>/` to the ignore file, so the plan and finish commits land
+record-only and every other build stays tracked, and refuses (exit 1) once the plan has landed, since the folder is in a commit by
 then ([**D117 (publish-on-the-card)**](decisions.md#d117)). This is the plan card's
 `keep it local` move.
 Refuses (exit 1) on an empty title, a slug that collides with an existing build, a non-git
@@ -273,7 +283,7 @@ next run would refuse. A plan without the section, or with only the template's p
 under it, renders no block at all.
 
 `--typed build` and `--typed run` are what the build and run skills inject. Each reads what
-the person typed after the command this turn from `.plumbbob/INVOKED`, which the turn hook
+the person typed after the command this turn from `.plumbbob/.state/INVOKED`, which the turn hook
 writes from the prompt itself, and then behaves as `--invoked` or `--run` given that text.
 The text reaches the CLI from a file and never through a shell line, where a backtick, a
 quote or a dollar sign in it would stop the command before it ran. A record from an earlier
@@ -349,7 +359,7 @@ takes the plan as it stands. A build with no mark gains one here. None of it pri
 anything, and no edit is refused.
 It also refuses, writing nothing, while a stop card waits for its reply
 ([**D103 (stop-latched)**](decisions.md#d103)), since the step's pause would write over the
-range's review in `.plumbbob/detail.md`; the remedy names the reply that records the card:
+range's review in the build's detail file; the remedy names the reply that records the card:
 
 ```text
 plumbbob: no step entered (range 1 of 2's stop card is waiting for its reply)
@@ -364,20 +374,21 @@ plumbbob handoff [<n>] [--full] [--plan] [--driver] [--stop] [--harvest] [--buil
 
 Prints the whole CLI-rendered **ending of a turn** ([the turn anatomy](presentation.md);
 [**D80 (cli-renders-model-relays)**](decisions.md#d80)) as one contiguous block, closed by a trailing blank line so nothing that follows can clobber
-it. It writes three things and changes nothing else: at a pause it leaves `.plumbbob/detail.md`
+it. It writes three things and changes nothing else: at a pause it leaves the build's detail file
+(`builds/<slug>/detail.md`, or `local/detail.md`)
 with a blank line around each heading, it stamps which card has shown in
-`builds/<slug>/PAUSE` (or `STOP`, for a stop card), and every render records itself in
-`.plumbbob/RELAY` for [`relay`](#relay) to check at the turn's end. Every part outside the
+`.state/builds/<slug>/PAUSE` (or `STOP`, for a stop card), and every render records itself in
+`.state/RELAY` for [`relay`](#relay) to check at the turn's end. Every part outside the
 readout fence is a bold label, a colon, and text that wraps, except the state the turn ends
 in, which rides one two-column table ([**D111 (state-table)**](decisions.md#d111)).
 
 At a build pause it renders the turn entire, in this order:
 
-- `**Summary**:` the lead the model wrote as `.plumbbob/detail.md`'s `## Summary`
+- `**Summary**:` the lead the model wrote as the detail file's `## Summary`
   section. The `## <n>` sections stay in the detail file, where `expand 2` opens `## 2`
   ([**D113 (short-card)**](decisions.md#d113)).
 - `**Readout**:` the label alone, then the fence: the `check` row measured from
-  `.check/summary.json`, `seam` and `diff` from the SEAM marker against the step's whole
+  `summary.json` (in `.plumbbob/.state/check/`, or the repo's own `.check/` when that is newer), `seam` and `diff` from the SEAM marker against the step's whole
   product (everything changed since HEAD, staged or not, plus each non-ignored new file),
   each changed file on a continuation line beneath `diff` (`- src/login.ts +40 -3`, seven
   named and the rest a count past eight), and `spent` from `stats.json` and the turn
@@ -436,8 +447,10 @@ At a build pause it renders the turn entire, in this order:
   `## Recommendation` section behind a CLI-prepended label. A plan card whose cold read
   predates the last plan change prints `none current` there instead
   ([the recommendation](presentation.md#the-recommendation)).
-- `[more details](.plumbbob/detail.md)`: the card's last line and its one link to the
-  detail file, when the file holds something.
+- `[more details](.plumbbob/builds/<slug>/detail.md)`: the card's last line and its one link
+  to the detail file, when the file holds something. The path printed is the resolved one
+  (`.plumbbob/local/detail.md` for a `--local` session), and under a moved root it is the path
+  given in `PLUMBBOB_STATE_DIR` joined to the file.
 
 The tiers below it are derived, not passed. A landed step with none in flight yields the
 orientation-tier ending (the state table headed by the Verdict, with the Stop row when the
@@ -510,8 +523,9 @@ plumbbob check [--bail] [--changed] [--all] [--only a,b] [--skip a,b] [--include
 Runs the heavy gate with **no** state change ([**D16 (check-plus-self-review)**](decisions.md#d16) / [**D24 (configurable-check)**](decisions.md#d24) / [**D32 (checkride-gate)**](decisions.md#d32)). The gate is
 [checkride](https://www.npmjs.com/package/checkride), run in-process: each slot (checkride's own set (`types`, `lint`, `struct`, `dead`, `test`, `docs`, `links`, …) plus
 any custom check the config declares) resolves to the tool the repo already configures,
-raw output lands in `.check/`, and a red run names the failing slots with
-their `.check/<slot>` pointers. A `check` key in the settings ladder
+raw output lands in `.plumbbob/.state/check/` (the `.check/` folder at the repo root is the
+repo's own checkride's, and plumbbob writes nothing there), and a red run names the failing
+slots with their `.plumbbob/.state/check/<slot>` pointers. A `check` key in the settings ladder
 (`settings.local.json` → `settings.json`, [**D27 (settings-ladder)**](decisions.md#d27)) overrides checkride with a shell
 command, spawned with `shell: true` in the repo root; that is how non-checkride repos gate.
 
@@ -519,7 +533,7 @@ Ahead of either path, the active build's `plan.json`, if it has one, is held to 
 A file that differs from a fresh derivation prints
 ``plumbbob: plan.json is behind intent.md; run `plumbbob export` to bring it current.``,
 and a plan that now fails a rule or a check prints its findings and the same export; either
-way the gate does not run, the run exits 1, and `.check/summary.json` records one failing
+way the gate does not run, the run exits 1, and `.state/check/summary.json` records one failing
 `plan` check, so a pause's check row reads `red: plan failing`. `checkpoint`'s tick,
 `order` and `defer` re-export on their own, so only an edit made some other way trips it
 ([**D146 (cli-keeps-current)**](decisions.md#d146)). A build never exported checks exactly as
@@ -550,8 +564,8 @@ plumbbob checkpoint --plan  [--body …]
 The executor-agnostic commit tick ([**D3 (author-blind-executor)**](decisions.md#d3)). Resolves the step (explicit `<n>`, else the
 in-flight `STEP`, else the first undone step in build order), then gates on a green check.
 Behind the green gate it runs the step's proof command, when the `- proof:` line opens on
-one in backticks, through `sh` at the repo root, and writes the run to `.check/proof.json`
-and its output to `.check/proof.txt`. A command that exits non-zero prints
+one in backticks, through `sh` at the repo root, and writes the run to `.plumbbob/.state/check/proof.json`
+and its output to `proof.txt` beside it. A command that exits non-zero prints
 `checkpoint refused (the proof is red, ...)`, exits 1, and records nothing: no commit, no
 ledger line, no flipped box ([**D154 (red-proof-holds)**](decisions.md#d154)). A proof that
 opens on words runs nothing, and a step with two `proof:` lines or an empty one is refused
@@ -567,9 +581,10 @@ ends on its pointer. It also appends the step's entry to the
 build-log's `## Log`: the dated line, and beneath it the pause as the human approved it
 (the Summary and the highlights the card leaves in the detail file, the Readout, the
 Verdict as a line, the recommendation, and the full story behind each highlight), read
-from `.plumbbob/detail.md`, which it then truncates ([**D81 (detail-file)**](decisions.md#d81)),
-each relative link in it re-aimed from `.plumbbob/` at the build folder the log lives in
-([**D116 (links-re-rooted)**](decisions.md#d116));
+from the build's detail file, which it then truncates ([**D81 (detail-file)**](decisions.md#d81)).
+Links are copied as written, since the detail file now sits beside the build's `intent.md`
+and a relative link resolves the same from either file, which retires the re-aiming
+[**D116 (links-re-rooted)**](decisions.md#d116) did;
 the lead line's bracket carries a `details:` pointer at that entry. A detail file whose
 header names a different step is a leftover from a step that already landed, so it is
 cleared without being recorded. `-m <msg>` overrides
@@ -715,7 +730,7 @@ a question already resolved.
 plumbbob harvest
 ```
 
-Records a harvest from `.plumbbob/detail.md` ([**D104 (harvest-records)**](decisions.md#d104)):
+Records a harvest from the build's detail file ([**D104 (harvest-records)**](decisions.md#d104)):
 it reads the `## Harvest` proposals (`- P6 → tangent: <the reason>`, `P6` being the sixth
 line ever parked; [**D105 (park-handles)**](decisions.md#d105)), with the `- title:` and
 `- why:` lines the lean table shows indented beneath each
@@ -1052,9 +1067,9 @@ hook, as a prompt nobody typed that opens on `<task-notification>` or `<agent-me
 one of those the hook leaves `TURN`, `GRANT`, and `RUN` as they were and emits no nudge, so a range
 survives a job that reports back partway through it, and a notice that lands during a pause
 cannot pass for the human's answer. A notice that starts a turn of its own also clears
-`.plumbbob/RELAY`, whose ending was judged when its own turn ended; one folded into a turn
+`.plumbbob/.state/RELAY`, whose ending was judged when its own turn ended; one folded into a turn
 already running arrives under that turn's prompt id, which the hook keeps in
-`.plumbbob/PROMPT`, and leaves `RELAY` for that turn's `Stop` to judge.
+`.plumbbob/.state/PROMPT`, and leaves `RELAY` for that turn's `Stop` to judge.
 
 It always exits 0 and never refuses an unrecognized flag: a hook that failed would wedge every
 prompt in the session.
@@ -1068,7 +1083,7 @@ plumbbob relay
 Hook machinery, not a user verb. Registered as the `Stop` hook, it reads the hook payload from
 **stdin** and checks that the turn carried the ending plumbbob printed in it
 ([**D89 (block-once)**](decisions.md#d89)). Every verb that prints an ending records it in
-`.plumbbob/RELAY` with its tier and the `TURN` it printed in, and the tier picks the match. A
+`.plumbbob/.state/RELAY` with its tier and the `TURN` it printed in, and the tier picks the match. A
 pause card, its reminder, the plan card, or a stop card has to close the turn, with an answer
 allowed above it. A checkpoint's boundary, the plan commit, or finish's ending has to appear
 somewhere in the turn, since an approving message can carry a question answered after it. A
@@ -1240,8 +1255,19 @@ pre-restructure layout with a `config` file, an `archive/` folder, or a flat act
 `doctor` reports it and offers `--migrate`. `plumbbob doctor --migrate` moves the archive
 entries and the active session into tracked `builds/<slug>/` folders (the active one becomes
 the cursor; the rest are "done" simply by not being it), turns `config` into `settings.json`,
-narrows the excludes, and **stages** the whole move without committing: the commit is yours
-([**D31 (doctor-migrate)**](decisions.md#d31)).
+drops the legacy blanket `.plumbbob/` line from `info/exclude`, writes the sidecar's ignore file, and **stages** the whole move without committing: the commit is yours
+([**D31 (doctor-migrate)**](decisions.md#d31)). It also moves an old flat `--local` record
+into `.plumbbob/local/`, which it reports on its own, and it removes only that one blanket
+line; the per-file lines an earlier version wrote stay, since they name paths nothing writes
+any more.
+
+Two more findings sit in this section, both reported and neither merged. **Control files in
+both layouts**: an older plumbbob on another host wrote into the flat layout after this one
+moved the files into `.state/`, so a file exists in both; `doctor` names the layout this CLI
+reads and says to check the plugin version on the other host, and `status` and the turn hook
+print one advisory line for the same fact. **A tracked ignore file that lacks a line**: a
+repo that tracks its own `.plumbbob/.gitignore` keeps it untouched, and `doctor` names the
+lines to add, since a repo's own files are the repo's.
 
 **Repo setup** ([**D126 (setup-before-start)**](decisions.md#d126)). Says whether this repo is
 ready for a first build: `✓ repo: ready for a first build`, or one `○` line per gap (no
@@ -1370,18 +1396,15 @@ consistent, 1 while any problem stands.
 The sidecar splits into a **tracked artifact plane** and an **untracked control plane**
 ([**D17 (two-planes)**](decisions.md#d17)/[**D26 (build-folders)**](decisions.md#d26)). The artifact plane (`settings.json` and every `builds/<slug>/` folder)
 is committed, so a build's record (intent, log, checkpoints, report) rides its branch into the
-PR. The control plane (`STATE`, `settings.local.json`, and each build's in-flight markers)
-stays git-excluded; a session is live iff `STATE` is present.
+PR. The control plane stays out of git, and it sorts by who reads it: a file a person reads or
+edits (`settings.local.json`, the detail file, evidence) stays in sight, and a file only the
+CLI and the hooks touch goes under `.state/`. A session is live iff `.state/STATE` is present.
+One untracked file, `.plumbbob/.gitignore`, lists itself and each ignored path, and nothing is
+written to `info/exclude`.
 
 ```text
 .plumbbob/
-  STATE                    # untracked — session sentinel (presence = live) AND the active-build cursor (its content — D28 (state-cursor))
-  TURN                     # untracked — the human-turn counter the approval latch reads, ticked by the UserPromptSubmit hook
-  GRANT                    # untracked: a one-turn self-approval, minted only from a typed --auto (auto), a step range (steps 5-9,20: exactly the steps it names), or /plumbbob:run (the steps its range has left, D96 (plan-names-the-grant))
-  RUN                      # untracked: the range a typed run is landing, so the checkpoint that completes it owes the stop card (D103 (stop-latched))
-  PROMPT                   # untracked: the id of the last prompt the hook saw, so a notice folded into a running turn reads as one (D90 (notice-not-turn))
-  RELAY                    # untracked — the ending the CLI printed last, with its tier and the TURN it printed in, for the Stop hook — D89 (block-once)
-  detail.md                # untracked — the in-flight step's full detail: the wire handoff renders a turn from, recorded under the build-log's Log and truncated at checkpoint — D81 (detail-file); a landed range's at its stop, recorded by harvest
+  .gitignore               # untracked — lists itself and each path below marked untracked; written by setup/start, never committed
   settings.json            # tracked   — project defaults: {} (or {"check": "…"}); setup or start seeds it empty
   settings.local.json      # untracked — personal overlay only, e.g. a per-worktree {"check": "…"} (no cursor — that lives in STATE)
   agents/                  # tracked   — optional: user-authored agents, one dir per agent (D41 (agent-resolution); see agents.md)
@@ -1397,27 +1420,71 @@ stays git-excluded; a session is live iff `STATE` is present.
       reach.json           # tracked   — optional: what atis answered for each step's seam (D155 (reach-is-computed); see reach.md)
       research.md          # tracked: optional, what the plan checked before it was approved, under a stamp (D158 (research-is-dated); see research.md)
       spike-NN-<name>.md   # tracked   — a spike's report, scaffolded by spike (open, or report <slug>) from templates/spike-report.md
-      STEP                 # untracked — the in-flight step number (its presence is the BUILD phase)
-      SEAM                 # untracked — the in-flight step's declared paths (awareness, not a lock)
-      SPIKE                # untracked — marker, present while a spike fork is open
-      TICK                 # untracked — the TURN value stamped when the step was entered; with TURN, the latch's whole state
-      PAUSE                # untracked: which card has shown, a step's pause, (`landed <n>`) its boundary, or (`plan <hashes>`) the plan card, so a repeat prints its one line (D110 (reply-after-the-card))
-      STOP                 # untracked: the range the stop card last showed and the TURN it printed in, read by harvest's latch (D103 (stop-latched))
-      MARK                 # untracked: the plan as last approved, a copy of intent.md under the TURN and step it was taken at, with the plan you last typed over while an edit waits, which an edit is measured against (D162 (plan-edit-shown))
-      BASE                 # untracked: the plan as it stood when a grant was typed with --plan-edits, and the steps that have landed a plan edit under it (D163 (plan-edits-grant))
-      handoff.json         # untracked — step-scoped agent-run ledger, cleared at checkpoint, revert or abandon — D47 (handoff-ledger)
+      detail.md            # untracked — the in-flight step's full detail: the wire handoff renders a turn from, recorded under the build-log's Log and truncated at checkpoint — D81 (detail-file); a landed range's at its stop, recorded by harvest
       evidence/<n>/        # untracked: what an agent saved for you to look at during step n; never cleared (D157 (evidence-is-shown))
+  local/                   # untracked — a --local session's record: the files a build folder holds, plus its detail.md and evidence/
+  .state/                  # untracked — the machine's files; one dimmed folder
+    STATE                  # session sentinel (presence = live) AND the active-build cursor (its content — D28 (state-cursor))
+    TURN                   # the human-turn counter the approval latch reads, ticked by the UserPromptSubmit hook
+    GRANT                  # a one-turn self-approval, minted only from a typed --auto (auto), a step range (steps 5-9,20: exactly the steps it names), or /plumbbob:run (the steps its range has left, D96 (plan-names-the-grant))
+    RUN                    # the range a typed run is landing, so the checkpoint that completes it owes the stop card (D103 (stop-latched))
+    PROMPT                 # the id of the last prompt the hook saw, so a notice folded into a running turn reads as one (D90 (notice-not-turn))
+    INVOKED                # what the person typed after /plumbbob:build or /plumbbob:run this turn
+    RELAY                  # the ending the CLI printed last, with its tier and the TURN it printed in, for the Stop hook — D89 (block-once)
+    BRANCH                 # the branch HEAD named when start opened the session; a moved root checks it
+    check/                 # the raw output of the check runs plumbbob makes itself: summary.json, proof.json, and the slots' output
+    builds/<slug>/         # one folder of markers per build; a --local session keeps these at the top of .state/ instead
+      STEP                 # the in-flight step number (its presence is the BUILD phase)
+      SEAM                 # the in-flight step's declared paths (awareness, not a lock)
+      SPIKE                # marker, present while a spike fork is open
+      TICK                 # the TURN value stamped when the step was entered; with TURN, the latch's whole state
+      PAUSE                # which card has shown, a step's pause, (`landed <n>`) its boundary, or (`plan <hashes>`) the plan card, so a repeat prints its one line (D110 (reply-after-the-card))
+      STOP                 # the range the stop card last showed and the TURN it printed in, read by harvest's latch (D103 (stop-latched))
+      MARK                 # the plan as last approved, a copy of intent.md under the TURN and step it was taken at, with the plan you last typed over while an edit waits, which an edit is measured against (D162 (plan-edit-shown))
+      BASE                 # the plan as it stood when a grant was typed with --plan-edits, and the steps that have landed a plan edit under it (D163 (plan-edits-grant))
+      handoff.json         # step-scoped agent-run ledger, cleared at checkpoint, revert or abandon — D47 (handoff-ledger)
 ```
 
 Which build a verb acts on resolves `--build <slug>` → the active-build cursor in `STATE` → the sole
-build in `builds/` → a refusal with a hint ([**D28 (state-cursor)**](decisions.md#d28)). `plumbbob start --local` opts back into
-the old fully untracked flat layout (`intent.md`/`build-log.md`/`checkpoints` at the sidecar
-root, the whole `.plumbbob/` excluded) for repos that will not track tool folders ([**D26 (build-folders)**](decisions.md#d26)).
+build in `builds/` → a refusal with a hint ([**D28 (state-cursor)**](decisions.md#d28)). `plumbbob start --local` opts into
+an untracked record in `local/` for repos that will not track tool folders ([**D26 (build-folders)**](decisions.md#d26)).
+The first verb to run in a session an earlier plumbbob began moves its control files from the
+sidecar's top and each build's folder into `.state/`, never over a file already there.
 A repo scaffolded by a pre-restructure plumbbob keeps that legacy flat layout until
 `plumbbob doctor --migrate` moves it here ([**D31 (doctor-migrate)**](decisions.md#d31)).
 
-What every control-plane file holds, how they are git-excluded, and why they are not in
-`.gitignore` or your home directory: [`state-and-git.md`](state-and-git.md).
+The repo's own `.check/` folder, where checkride writes a run's raw output when you run it
+yourself, is that repo's: plumbbob writes no ignore for it. A summary left there is still
+read, and the newer of it and `.state/check/summary.json` wins.
+
+What every control-plane file holds, how they are git-ignored, and why they are not in
+your root `.gitignore` or your home directory: [`state-and-git.md`](state-and-git.md).
+
+## Environment
+
+`PLUMBBOB_STATE_DIR=<dir>` moves the state's root out of the work tree, for every verb, hook
+and skill. Under it the directory holds `local/` and `.state/` as a `--local` session does,
+and the repo's own `.plumbbob/settings.json`, `settings.local.json` and `.plumbbob/agents/`
+are still read where they are; `start` writes none of them and no ignore file.
+
+- **Export it on the process.** The shim's calls, the model's session and the hooks all read
+  it from the environment. A flag would not do: no later verb could find what a flag set.
+- **A relative value resolves against the repo root.** A missing directory is created. A
+  value inside the work tree is refused by every verb but `init`, `turn` and `relay`, with a
+  notice naming the path.
+- **The directory must be reachable from wherever the model runs.** The model writes the plan,
+  the log and the detail file with its own file tools, so under any permission mode that
+  confines edits to the working directories (Claude Code's `acceptEdits`, for one) the host
+  needs `--add-dir <dir>`, or a user-level `permissions.additionalDirectories`. A project-level
+  key does not work headless. [`drivers.md`](drivers.md) has the whole list, including the
+  sandbox case.
+- **A session under it is guarded.** A verb refuses, naming both sides, when the session's
+  baseline commit is not in this repo, or when the branch recorded at `start` and this
+  worktree's differ (a detached `HEAD` records none, and the baseline decides).
+- **It shows.** `status` and the turn hook print `state: <dir>` only when the root
+  has moved. A card, the build log and an agent's envelope name a state file as the path given
+  in the variable joined to the file, the view of whoever ran the verb; links to work files
+  stay relative to the repo root. `status --json` keeps its keys and types.
 
 ## Settings
 

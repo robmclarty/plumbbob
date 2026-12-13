@@ -106,7 +106,7 @@ type instead, and a range grants nothing until you type it.
 
 The plan pause is a decision turn like the build pause. The skill presents the framed
 plan, gives it a cold read (one adversarial pass under `/plumbbob:refine`'s lens,
-surfacing holes without writing any), and writes that read into `.plumbbob/detail.md`;
+surfacing holes without writing any), and writes that read into the build's `detail.md`;
 then it relays the CLI's plan-pause card (`plumbbob handoff --plan`), which opens on a
 rule because the plan itself sits above it. Nothing is measured yet, so it carries no
 Verdict, and the state table at its foot is headed by Next Up instead; nothing has
@@ -130,7 +130,7 @@ rest, and the card closes on one link to the read itself:
 
 **Recommendation**: Approve it. Every step carries a proof a test can measure, the seams name files that exist, and each Decision states its because.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-07-03-rate-limit-the-login-endpoint/detail.md)
 ```
 
 ![The plan pause under the framed plan](media/plan-pause.svg)
@@ -256,7 +256,7 @@ plumbbob: the seam is orientation, not a lock (2 paths)
 
 It writes the code, runs the heavy gate, self-reviews the diff against the plan, and
 then **stops at the pause**: the one human-convergence beat. Nothing is committed yet.
-The whole turn is one block. The agent writes its judgment into `.plumbbob/detail.md`,
+The whole turn is one block. The agent writes its judgment into the build's `detail.md`,
 `plumbbob handoff` renders the turn from that file and its own measurements, and the
 agent pastes the result and writes nothing around it (the
 [turn anatomy](presentation.md) fixes every part of the shape):
@@ -293,7 +293,7 @@ spent        22 min · 2 turns · 41s gate · green first run
 
 **Recommendation**: Approve it, refilling on read. The gate is green and the seam held, and a bucket that refills when it is read needs no timer for the route to clean up.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-07-03-rate-limit-the-login-endpoint/detail.md)
 ````
 
 ![The pause as Claude Code renders it](media/pause.svg)
@@ -473,7 +473,7 @@ Approving locks in each lean above; to change one, say so first (`make P1 a bloc
 
 **Recommendation**: Approve it, then try six logins yourself before you finish. The gate was green at both landings, and the one park is future work, not this goal's.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-07-03-rate-limit-the-login-endpoint/detail.md)
 ````
 
 The Harvested part is the harvest. No harvest ran between the steps, so every idea parked

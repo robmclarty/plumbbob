@@ -421,7 +421,7 @@ class Component extends DCLogic {
       ['/plumbbob:revert',  'helper',        'rewind — git reset --hard to a recorded checkpoint SHA, keeping your plan and notes intact.'],
       ['/plumbbob:abandon', 'helper',        'drop the in-flight step, keep its work in the tree — the step stays planned, the diff stays yours to keep, rework, or commit.'],
       ['/plumbbob:recover', 'helper',        'reconcile the session\'s own state when the dashboard looks wrong — reports by default; --fix repairs only stale control files.'],
-      ['/plumbbob:setup',   'helper',        'ready a repo for its first build: the .plumbbob/ folder, settings.json, and the excludes that keep the control files out of git. Additive only.'],
+      ['/plumbbob:setup',   'helper',        'ready a repo for its first build: the .plumbbob/ folder, settings.json, and the sidecar\'s own ignore file that keeps the control files out of git. Additive only.'],
       ['/plumbbob:doctor',  'helper',        'check the install from inside a session — plugin link, skills, four hooks, repo setup, check gate.'],
       ['/plumbbob:park',    'capture',       'capture a mid-build idea in one tagged line without chasing it. The step in flight stays protected.'],
       ['/plumbbob:harvest', 'capture',       'triage parked ideas at a boundary: blocker (fold in now), tangent (defer), or pivot signal (replan). A run\'s stop card carries its own.'],

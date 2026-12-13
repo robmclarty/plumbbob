@@ -28,7 +28,7 @@ plumbbob start "sift: print the file path"
 ```
 
 `start` refuses a dirty tree, so the empty `git status` comes first. It wrote
-`.plumbbob/STATE`, the session's one sentinel, and a build folder holding `intent.md`,
+`.plumbbob/.state/STATE`, the session's one sentinel, and a build folder holding `intent.md`,
 `build-log.md`, and a `checkpoints` file with one line, `baseline <sha>`; your SHA and date
 differ. It left `.plumbbob/settings.json` alone, since lesson 0 committed it.
 
@@ -151,7 +151,7 @@ plumbbob: check green.
 ```
 
 Then judge your diff against the proof, the Decision, and the Constraint, and write
-the verdict into `.plumbbob/detail.md`, beside the `builds/` folder, not inside it:
+the verdict into `detail.md` in the build's folder, beside `intent.md`, where git ignores it:
 
 ```markdown
 # Detail · Step 1 · feat(cli): print the path of the list file
@@ -216,7 +216,7 @@ spent        6 min · 5s gate · green first run
 
 **Recommendation**: Approve it. The gate is green, and the step touched the two files it named.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-11-04-sift-print-the-file-path/detail.md)
 ````
 
 Your counts and minutes differ; check for the measured rows (`check`, `seam`, `diff`,
@@ -244,7 +244,7 @@ boundary; `/plumbbob:build` only starts the next step, it never lands this one. 
 ```
 
 **The latch reads four things in order, and the first row that matches wins**: whether
-stdin is a terminal, the ledger (`.plumbbob/TURN` and the build's `TICK`), and the grant
+stdin is a terminal, the ledger (`.plumbbob/.state/TURN` and the build's `TICK`), and the grant
 ([D64 (approval-latch)](../decisions.md#d64)). Lessons 2 to 8 ran under the turn hook, so
 `TURN` holds the count of prompts you typed, `finish` never clears it, and `build 1` stamped
 `TICK` equal to it. The heredoc moved stdin off the terminal, so the first row did not hold;

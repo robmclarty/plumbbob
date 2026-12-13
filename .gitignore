@@ -13,8 +13,9 @@ coverage/
 tsconfig.tsbuildinfo
 .env
 
-# NOTE: the plumbbob control plane is NOT ignored here. Per D33 those patterns
-# live in the shared gitdir's info/exclude, written by `start`/`doctor` — see
-# docs/decisions.md#d33. Nothing plumbbob-specific belongs in this tracked file.
+# NOTE: the plumbbob control plane is NOT ignored here. Per D33 nothing
+# plumbbob-specific belongs in this tracked file; plumbbob keeps its own
+# untracked .plumbbob/.gitignore for those paths, and writes nothing to the
+# shared gitdir's info/exclude. See docs/decisions.md#d33.
 
 research/

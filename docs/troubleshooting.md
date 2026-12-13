@@ -25,7 +25,7 @@ reach: check the `/plugin` UI and `/reload-plugins`.
 ### A `/plumbbob:*` skill opens with an empty dashboard: a dangling cursor, not a missing link
 
 **Cause.** A skill that opens at all was loaded, so the link is sound. The dashboard is
-empty because the active-build cursor in `.plumbbob/STATE` names a build folder that is
+empty because the active-build cursor in `.plumbbob/.state/STATE` names a build folder that is
 gone. **Fix.** `plumbbob recover`, under
 [Sessions and state](#status-shows-an-empty-dashboard-for-a-build-you-know-you-wrote). When
 no `/plumbbob:*` skill opens at all, read the next entry.
@@ -85,9 +85,47 @@ entries and the active session into `builds/<slug>/`, turns `config` into `setti
 **stages** the whole move without committing ([**D31 (doctor-migrate)**](decisions.md#d31)). Review it with `git status` and make
 the commit yourself.
 
+### An older plumbbob left `.plumbbob/` in `info/exclude`: the blanket line
+
+**Cause.** Before the sidecar kept its own ignore file, `start --local` wrote one line,
+`.plumbbob/`, to `info/exclude`. That file is shared by every worktree of a clone, so the line
+hid `.plumbbob/` in all of them, tracked builds included: a build you committed in one
+checkout shows as untracked or missing in another. **Fix.** `plumbbob doctor` reports the
+line, and `plumbbob doctor --migrate` removes it, and moves an old flat local record into
+`.plumbbob/local/`. It removes that one line and no other; the per-file lines an earlier
+version wrote stay, since they name paths nothing writes any more. A local session started on
+the current layout never writes the line.
+
+### After an upgrade, `status` says control files sit in both layouts
+
+**Cause.** The first verb to run after an upgrade moves each control file from the sidecar's
+top and from each build's folder into `.plumbbob/.state/`, never over a file already there,
+so a session caught mid-step lands its step with nothing lost. If an older plumbbob then runs
+on the same repo (another host on its own plugin version, say), it sees no session in
+`.state/`, opens one in the old layout, and writes there. Both sets of files exist, and
+nothing merges them. **Fix.** Check the plumbbob plugin version on the other host and update
+it; the line names the layout this CLI reads. `plumbbob doctor` carries the same row. Once
+every host reads the new layout, delete the old files by hand.
+
+### A verb refuses over `PLUMBBOB_STATE_DIR`
+
+**Cause.** The variable moves the state's root, and a verb checks it before it runs
+([`drivers.md`](drivers.md#what-the-guard-refuses)). Three refusals, each naming what it
+found.
+
+| The notice opens | What happened | The fix |
+| --- | --- | --- |
+| `PLUMBBOB_STATE_DIR points inside the work tree` | the value names a folder in the repo | point it outside the repo, or unset it |
+| `the session in <dir> is another repo's` | the session's baseline commit is not in this repo | point it at this repo's own state dir, or unset it |
+| `the session in <dir> was started on branch <a>` | this worktree is on branch `<b>` | point it at this worktree's own state dir; after a rename, write the new branch name to the `BRANCH` file the notice names |
+
+A state dir the model cannot write to is another failure: the build stalls, or the model
+reports it cannot save a file. Grant the directory with `--add-dir`, as
+[`drivers.md`](drivers.md#where-the-model-can-write) says.
+
 ### `status` shows `NO ACTIVE SESSION`
 
-**Cause.** This repo holds no `.plumbbob/STATE`: install scope is not session scope.
+**Cause.** This repo holds no `.plumbbob/.state/STATE`: install scope is not session scope.
 **Fix.** Start a session here: `/plumbbob:plan` (or `plumbbob start "<goal>"`). Sessions are
 **per-project**: each repo gets its own `.plumbbob/` sidecar.
 
@@ -111,7 +149,7 @@ the cursor may be pointing at a build folder that is gone; run `plumbbob recover
 
 ### `status` shows an empty dashboard for a build you know you wrote
 
-**Cause.** The active-build cursor in `.plumbbob/STATE` names a build folder that no longer
+**Cause.** The active-build cursor in `.plumbbob/.state/STATE` names a build folder that no longer
 exists: deleted, renamed, or left behind on another branch. Every read comes back empty, so
 the dashboard renders as a fresh untitled build instead of refusing. **Fix.** Run
 `plumbbob recover` (or `/plumbbob:recover`): it names the dangling cursor and, when exactly
@@ -161,7 +199,7 @@ state the ledger is in.
 
 ### The pause shows no `check` row and no `looks good` move
 
-**Cause.** The readout's `check` row is measured from `.check/summary.json`, which every
+**Cause.** The readout's `check` row is measured from `summary.json` in `.plumbbob/.state/check/` (or the repo's own `.check/`, when that is newer), which every
 gate run leaves behind (checkride's own, or the one-check summary a configured `"check"`
 command writes beside its captured output), and the Your Call block withholds `looks good`
 when no measured green exists to approve on. No row means no run left a summary: the gate
@@ -219,8 +257,8 @@ the buttons under a card can send its approval for you
 ### `checkpoint` (or `verify`) refuses because the check is red
 
 **Cause.** The heavy gate failed; the tick refuses to checkpoint on red ([**D16 (check-plus-self-review)**](decisions.md#d16)). **Fix.**
-Read the failing slots the gate printed; each names its raw output under `.check/`
-(canonical index: `.check/summary.json`); fix the failure, and re-run. Red means stop,
+Read the failing slots the gate printed; each names its raw output under `.plumbbob/.state/check/`
+(canonical index: `summary.json` there); fix the failure, and re-run. Red means stop,
 not pause: there is nothing to approve until it is green. Narrow the loop while
 iterating: `plumbbob check --bail --only types,lint`.
 
@@ -228,7 +266,7 @@ iterating: `plumbbob check --bail --only types,lint`.
 
 **Cause.** The step's `- proof:` line opens on a command in backticks, and `checkpoint`
 ran it behind the green gate and it exited non-zero. Nothing was recorded: no commit, no
-ledger line, no flipped box. **Fix.** Read the command's output in `.check/proof.txt`, fix
+ledger line, no flipped box. **Fix.** Read the command's output in `.plumbbob/.state/check/proof.txt`, fix
 the code, and checkpoint again. When the opening code span was never meant as a command
 (a file path, a function call), the proof is a manual one written in the command's place:
 reword the line so it opens on words, and the checkpoint runs nothing.
@@ -302,7 +340,7 @@ grant names and says so in one line, so nothing needs fixing.
 ### `build` refuses: "no step entered (range 2 of 3's stop card is waiting for its reply)"
 
 **Cause.** A run's stop card has not had its reply, and the step's pause would write over
-the range's review in `.plumbbob/detail.md` before anything recorded it
+the range's review in the build's detail file before anything recorded it
 ([**D103 (stop-latched)**](decisions.md#d103)). **Fix.** Reply to the card: `looks good`
 records it, `/plumbbob:run` records it and runs the next range, and on the plan's last
 range `/plumbbob:finish` records it and writes the report. In a session without the card
@@ -319,7 +357,7 @@ the parenthetical names the rule that held it. **Fix.** By the parenthetical:
 | `no stop card showed it` | the detail file changed since the card rendered, or no card rendered | `plumbbob handoff --stop`, then end the turn on the card |
 | `step 9 is open again` | a step of the range landed and was later cleared | land it, then `plumbbob handoff --stop --full` |
 | `step 13 joined it after it landed` | a confirmed blocker was folded into the range the card reviews | move the step to a range still to come, or a bare range of its own, leave the detail file alone, and run `plumbbob harvest` again |
-| `P9 is not in the list` | a proposal names a park the list lacks, or a class other than blocker, tangent, or pivot | fix the Harvest proposals in `.plumbbob/detail.md` |
+| `P9 is not in the list` | a proposal names a park the list lacks, or a class other than blocker, tangent, or pivot | fix the Harvest proposals in the build's detail file (`.plumbbob/builds/<slug>/detail.md`) |
 
 ### A range row reads `⚠ needs a re-cut`
 
@@ -389,7 +427,7 @@ heredoc) is stripped before matching, so the question seldom comes when no commi
 The `post-edit` hook is intentionally quiet, and several conditions make it a no-op, all
 by design ([**D25 (light-then-heavy)**](decisions.md#d25)):
 
-- **No active build.** The hook is gated on a non-empty `.plumbbob/STATE` (its content is the
+- **No active build.** The hook is gated on a non-empty `.plumbbob/.state/STATE` (its content is the
   active-build cursor): with no cursor (no session, or a `--local` session, whose `STATE` is
   empty), the repo behaves like plain Claude Code. Start a (tracked) session to enable it.
 - **Tools absent.** It runs `oxlint` and `ast-grep` from the repo's `node_modules/.bin`; if

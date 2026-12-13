@@ -173,10 +173,10 @@ Ideas that arrive mid-step are parked, not chased; the model parks what it meets
 
 No harvest runs between the steps inside a range, so the parks wait for its stop. When step 3
 lands, its checkpoint prints the boundary with a `Stop` row, but that boundary is not
-where the turn ends. The hook marked the run in `.plumbbob/RUN` as it minted the grant, so
+where the turn ends. The hook marked the run in `.plumbbob/.state/RUN` as it minted the grant, so
 the checkpoint that completes the range owes the stop card, and the check at the turn's end
 holds a turn that tries to close without it ([D103 (stop-latched)](decisions.md#d103)). The
-model writes the range's review into `.plumbbob/detail.md`, drawn from the steps' commits and
+model writes the range's review into the build's `detail.md`, drawn from the steps' commits and
 their Log entries rather than from recall, and `plumbbob handoff --stop` renders the card
 ([D100 (stop-card)](decisions.md#d100)):
 
@@ -225,7 +225,7 @@ Approving locks in each lean above; to change one, say so first (`make P1 a bloc
 
 **Recommendation**: Approve it, then curl one request and read its line before the timing builds on it. The gate was green at both landings and both parks are future work.
 
-[more details](.plumbbob/detail.md)
+[more details](.plumbbob/builds/2026-07-14-add-structured-request-logging/detail.md)
 ````
 
 The Summary is the whole range's, not the last step's, and so are the numbered sections the

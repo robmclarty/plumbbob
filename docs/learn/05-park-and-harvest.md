@@ -71,7 +71,7 @@ handle off the card in a moment rather than assuming it.
 
 A harvest runs at a boundary and never mid-step, and this is one. The skill
 walks the open parks, proposes one class for each, writes the proposals into
-`.plumbbob/detail.md` under `# Detail · Harvest`, and renders them as the
+the build's `detail.md` under `# Detail · Harvest`, and renders them as the
 lean table. Roughly:
 
 ````markdown
