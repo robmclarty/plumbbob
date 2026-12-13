@@ -1,7 +1,7 @@
 id: no-gitignore
 language: typescript
 severity: error
-message: "The sidecar keeps one untracked ignore file of its own, which lists itself and is never committed, and plumbbob writes nothing to info/exclude (the decision that revises D33 (info-exclude)'s mechanism and keeps its reason: a line in the shared info/exclude governed every worktree). The file's name is spelled in src/lib/sidecar.ts alone: read IGNORE_FILE or call writeIgnores from there, and never write a repo's own ignore file."
+message: "The sidecar keeps one untracked ignore file of its own, which lists itself and is never committed, and plumbbob writes nothing to info/exclude (the decision that revises D33 (info-exclude)'s mechanism, D176 (ignore-in-the-sidecar), and keeps its reason: a line in the shared info/exclude governed every worktree). The file's name is spelled in src/lib/sidecar.ts alone: read IGNORE_FILE or call writeIgnores from there, and never write a repo's own ignore file."
 files:
   - 'src/**/*.ts'
 ignores:

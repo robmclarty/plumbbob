@@ -795,7 +795,7 @@ describe('turn (the verb)', () => {
   })
 })
 
-describe('turn — where the state is — D12 (state-line-when-moved), D17 (two-layouts-reported)', () => {
+describe('turn — where the state is — D185 (state-line-when-moved), D189 (two-layouts-reported)', () => {
   /** The hook's additionalContext for one prompt, or null when it printed nothing. */
   function hookContext(dir: string, env: Record<string, string>, prompt: string): string | null {
     const result = runCli(dir, ['turn'], env, JSON.stringify({ prompt, cwd: dir }))

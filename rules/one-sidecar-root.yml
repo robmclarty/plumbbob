@@ -1,7 +1,7 @@
 id: one-sidecar-root
 language: typescript
 severity: error
-message: "D1 (one-root): the sidecar folder's name is spelled once, in src/lib/sidecar.ts. Build a path on sidecarRoot(root) or repoSidecar(root), or read the repo-relative name from its DIRNAME, so moving the state stays a one-function change."
+message: "D174 (one-root): the sidecar folder's name is spelled once, in src/lib/sidecar.ts. Build a path on sidecarRoot(root) or repoSidecar(root), or read the repo-relative name from its DIRNAME, so moving the state stays a one-function change."
 files:
   - 'src/**/*.ts'
 ignores:

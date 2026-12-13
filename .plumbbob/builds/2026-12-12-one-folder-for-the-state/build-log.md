@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 12 — docs(decisions): record the layout and the state dir
+**Current step:** 15 — fix(start): a moved root keeps a finished record
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -34,9 +34,10 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 9. fix(skills): the skills name no state path of their own
 - ☑ 10. fix(notices): notices and remedies print the resolved path
 - ☑ 11. docs: the layout, the ignore file, and the state dir
-- ☐ 12. docs(decisions): record the layout and the state dir
+- ☑ 12. docs(decisions): record the layout and the state dir
 - ☐ 13. test: the upgrade matrix
 - ☐ 14. test(evals): the sweep and the live run
+- ☐ 15. fix(start): a moved root keeps a finished record
 
 ## Park list
 
@@ -48,12 +49,12 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - [x] a flat detail.md rewritten after the move (model on old skill text) is shadowed by the moved copy, nothing reports the clash, and since /detail.md left the ignore lines a later stageAll can commit it; report it as two layouts and write the /detail.md line whenever the flat file remains (flat-detail-shadow)
 - [x] an older CLI writing builds/<slug>/STEP after .state/ exists is never migrated and the new CLI does not see the step in flight; doctor reports it, but turn or status could print a one-line two-layouts advisory (two-layouts-silent)
 - [x] doctor migrateSidecar predates this build but deletes: rmSync of config drops lines other than check, rmSync of archive/ drops loose files; and narrowExcludes rewrites the shared info/exclude non-atomically even when nothing changed (doctor-deletes)
-- [ ] start under PLUMBBOB_STATE_DIR writes over a finished local/ record that no finish commit carries, so a reused state dir loses it (start.ts writes, stateDirProblem returns null with no session) (C2 read, phase 6)
-- [ ] moveIfAbsent never migrates where linkSync fails (EXDEV, EPERM, ENOTSUP): the file stays put, re-tried each verb, unreported by controlInBothLayouts; an exclusive copy then unlink would still never overwrite (C2 read, phase 6)
-- [ ] moveFlatDetail files a stale flat detail.md under the cursor's build, which a later record could log against the wrong build (C2 read, phase 6)
-- [ ] under another repo's state dir the turn hook still ticks that session's TURN and MARK, since the guard needs a git call the hooks may not make; worth a line in docs/drivers.md (step 13 draft)
-- [ ] D11 names status as a printer of the resolved path, but status prints no detail or build-folder path, nothing names the detail path before the plan's first cold read, and report.md's path prints only once finish writes it, so those skills compose it from intent.md's folder (step 9 report)
-- [ ] rules/one-sidecar-root.yml, rules/no-gitignore.yml and test titles in state-dir, status, turn, eval-helpers and evidence tests still cite the build's own D numbers (D1, D10, D12, D17, D19), now D174, D183, D185, D189, D191; the refs scanner skips them (step 12 report)
+- [x] start under PLUMBBOB_STATE_DIR writes over a finished local/ record that no finish commit carries, so a reused state dir loses it (start.ts writes, stateDirProblem returns null with no session) (C2 read, phase 6)
+- [x] moveIfAbsent never migrates where linkSync fails (EXDEV, EPERM, ENOTSUP): the file stays put, re-tried each verb, unreported by controlInBothLayouts; an exclusive copy then unlink would still never overwrite (C2 read, phase 6)
+- [x] moveFlatDetail files a stale flat detail.md under the cursor's build, which a later record could log against the wrong build (C2 read, phase 6)
+- [x] under another repo's state dir the turn hook still ticks that session's TURN and MARK, since the guard needs a git call the hooks may not make; worth a line in docs/drivers.md (step 13 draft)
+- [x] D11 names status as a printer of the resolved path, but status prints no detail or build-folder path, nothing names the detail path before the plan's first cold read, and report.md's path prints only once finish writes it, so those skills compose it from intent.md's folder (step 9 report)
+- [x] rules/one-sidecar-root.yml, rules/no-gitignore.yml and test titles in state-dir, status, turn, eval-helpers and evidence tests still cite the build's own D numbers (D1, D10, D12, D17, D19), now D174, D183, D185, D189, D191; the refs scanner skips them (step 12 report)
 
 ## Harvest  *(run `/plumbbob:harvest` at each step boundary, after green)*
 
@@ -76,6 +77,13 @@ Harvest results this boundary:
 - **blocker**: park 2 · a flat detail.md rewritten after the move (model on old skill text) is shadowed by the moved copy, nothing reports the clash, and since /detail.md left the ignore lines a later stageAll can commit it; report it as two layouts and write the /detail.md line whenever the flat file remains (flat-detail-shadow) → it can commit a stray file and hand handoff a stale detail; fold as a note on step 7, with the report in `doctor`'s both-layouts row
 - **blocker**: park 3 · an older CLI writing builds/<slug>/STEP after .state/ exists is never migrated and the new CLI does not see the step in flight; doctor reports it, but turn or status could print a one-line two-layouts advisory (two-layouts-silent) → Rob hit it live on 2026-12-12, so `doctor` alone is too quiet; fold as a note on step 8, whose seam holds `status.ts` and `turn.ts`: a one-line two-layouts advisory from `controlInBothLayouts`, still report-not-merge per D17 (two-layouts-reported)
 - **tangent**: park 4 · doctor migrateSidecar predates this build but deletes: rmSync of config drops lines other than check, rmSync of archive/ drops loose files; and narrowExcludes rewrites the shared info/exclude non-atomically even when nothing changed (doctor-deletes) → it predates this build; Rob's call of 2026-12-12 is to fix it next, after this build finishes
+- 2026-12-13, at range 4 of 5's stop: 6 parked ideas, classified.
+- **blocker**: park 5 · start under PLUMBBOB_STATE_DIR writes over a finished local/ record that no finish commit carries, so a reused state dir loses it (start.ts writes, stateDirProblem returns null with no session) (C2 read, phase 6) → under a moved root no finish commit carries the record, so D4 (local-in-its-folder)'s reason for writing over it fails and C2 (nothing-lost) breaks; fold as a new step 15 at the front of range 5 that refuses `start` under a moved root while `local/` holds a record, naming the path, with a clause added to D4
+- **tangent**: park 6 · moveIfAbsent never migrates where linkSync fails (EXDEV, EPERM, ENOTSUP): the file stays put, re-tried each verb, unreported by controlInBothLayouts; an exclusive copy then unlink would still never overwrite (C2 read, phase 6) → nothing is lost, the file only stays put, and a move inside one root rarely crosses a device; fix it with the doctor work Rob queued next
+- **tangent**: park 7 · moveFlatDetail files a stale flat detail.md under the cursor's build, which a later record could log against the wrong build (C2 read, phase 6) → no file is lost, and a stale flat `detail.md` needs an old skill text to have written it after the move
+- **blocker**: park 8 · under another repo's state dir the turn hook still ticks that session's TURN and MARK, since the guard needs a git call the hooks may not make; worth a line in docs/drivers.md (step 13 draft) → a driver that reuses a state dir needs to know the hooks don't guard it; fold as a note on step 14, which already edits `docs/drivers.md`
+- **tangent**: park 9 · D11 names status as a printer of the resolved path, but status prints no detail or build-folder path, nothing names the detail path before the plan's first cold read, and report.md's path prints only once finish writes it, so those skills compose it from intent.md's folder (step 9 report) → the skills still name the path through `intent.md`'s folder, which `start` prints, so nothing composes a path blind; a `status` line for it is a card change for its own build
+- **blocker**: park 10 · rules/one-sidecar-root.yml, rules/no-gitignore.yml and test titles in state-dir, status, turn, eval-helpers and evidence tests still cite the build's own D numbers (D1, D10, D12, D17, D19), now D174, D183, D185, D189, D191; the refs scanner skips them (step 12 report) → the rule messages and test titles name numbers that now mean other decisions, and would ship that way; fold as a note on the new step 15, whose seam takes `rules/` and the five test files
 
 ## Log
 
@@ -348,3 +356,165 @@ folder, so it rides the branch into the PR.)*
 - 2026-12-13 — step 9 checkpointed · 49d9ea7f1 — fix(skills): the skills name no state path of their own (1 red, 38m)
 - 2026-12-13 — step 10 checkpointed · 199d89f2f — fix(notices): notices and remedies print the resolved path (3m)
 - 2026-12-13 — step 11 checkpointed · a95deeeb5 — docs: the layout, the ignore file, and the state dir (4m)
+- 2026-12-13 — step 12 checkpointed · 3fd871fdc — docs(decisions): record the layout and the state dir (11m)
+- 2026-12-13 — range 4 of 5's stop recorded — read the words, see what the two reviewers found, and apply the `keyframes.md` text step 12 wrote out
+
+  **Summary**: The words now match the layout. The skills name no state path of their own: each one points at the CLI line that prints it, with the default form shown once. Every notice in `src/` builds its path from the root helpers, so it follows a moved root. The docs describe the two layouts and the self-ignoring ignore file, and a new `docs/drivers.md` covers `PLUMBBOB_STATE_DIR`. The decision log records the build's nineteen decisions as D174 to D192. The two reviewers found no blocker in the words, and both of their findings were fixed before anything landed. The second migration read found one thing worth a call (P5): `start` under a moved root writes over a finished record that no commit carries. One caveat on `keyframes.md`: all nineteen new lines would turn the `intent` slot red (31 decisions against a budget of 20). Step 12 drafted a diff that adds eight of them and passes `--strict`. Which eight go in is your call, and the full text is in section 2 of the detail file.
+
+  1. Step 9 landed a hair off, and the cause was not the step
+  2. The `keyframes.md` text, and why only eight lines fit
+  3. What the two reviewers found
+  4. The words, step by step
+  5. The step 13 draft is held, green
+
+  **Readout**:
+
+  ```text
+  steps        4 of 4 landed
+               - 9 49d9ea7 · 10 199d89f · 11 a95deee · 12 3fd871f
+  check        green: 1 of 1 checks, 4 landings
+  proof        met
+  decisions    4 of 4 honored
+  constraints  14 of 14 honored
+  seam         held: 4 of 4 steps, no strays
+  diff         +1191 -459 across 57 files
+               - .gitignore +4 -3
+               - docs/README.md +2 -1
+               - docs/agents.md +1 -1
+               - docs/architecture.md +17 -9
+               - docs/cli-only.md +7 -7
+               - docs/cli-reference.md +128 -61
+               - docs/decisions.md +280 -9
+               - and 50 more
+  spent        56 min · 1 red run
+  ```
+
+  **Verdict**: ◐ A hair off (1 red run before green)
+
+  **Harvested**: **6** of 10 parked ideas open
+
+  | Park | Why it matters | Lean |
+  | --- | --- | --- |
+  | **P5**: [start overwrites a moved record](#park-list) | a driver that reuses its state dir loses the last task's plan and log with no copy anywhere | blocker: under a moved root no finish commit carries the record, so D4 (local-in-its-folder)'s reason for writing over it fails and C2 (nothing-lost) breaks; fold as a new step 15 at the front of range 5 that refuses `start` under a moved root while `local/` holds a record, naming the path, with a clause added to D4 |
+  | **P6**: [no fallback when links fail](#park-list) | on exFAT or some network mounts an old layout never migrates and nothing reports it | tangent: nothing is lost, the file only stays put, and a move inside one root rarely crosses a device; fix it with the doctor work Rob queued next |
+  | **P7**: [stale detail misfiled](#park-list) | a leftover could be recorded into the wrong build's Log | tangent: no file is lost, and a stale flat `detail.md` needs an old skill text to have written it after the move |
+  | **P8**: [hook ticks another session](#park-list) | the turn counter of another repo's session advances while every verb refuses it | blocker: a driver that reuses a state dir needs to know the hooks don't guard it; fold as a note on step 14, which already edits `docs/drivers.md` |
+  | **P9**: [status names no detail path](#park-list) | D11 (path-printed-not-composed) lists `status` as a printer, and it is not one yet | tangent: the skills still name the path through `intent.md`'s folder, which `start` prints, so nothing composes a path blind; a `status` line for it is a card change for its own build |
+  | **P10**: [stale build numbers cited](#park-list) | a reader of a refusal or a test title is sent to the wrong decision | blocker: the rule messages and test titles name numbers that now mean other decisions, and would ship that way; fold as a note on the new step 15, whose seam takes `rules/` and the five test files |
+
+  **Recommendation**: Confirm the review and the leans with `looks good`, and paste section 2's diff into `keyframes.md` with the eight lines step 12 chose, unless you would rather swap one or raise the budget. The words are green and both reviewers' findings are fixed. P5 is the one lean that changes the plan: it adds a step 15 to range 5, ahead of the upgrade matrix, so the matrix can cover the refusal.
+
+  **1.** Step 9 landed a hair off, and the cause was not the step
+
+  The first checkpoint of step 9 was refused before any check ran. The step 13 drafter had run `pnpm build` in its worktree, and that ran a `pnpm install` through the `node_modules` symlinked into the main checkout. pnpm then recorded the worktree as the install's home, so the main checkout's deps check wanted to purge and reinstall, and with no TTY it aborted. I restored it with `pnpm install --frozen-lockfile --prefer-offline --config.confirmModulesPurge=false` from the main checkout. All 433 packages came from the local store and none were downloaded, and the checkpoint went green on the next run. For range 5: an agent in a worktree with a symlinked `node_modules` must never run `pnpm install`, `pnpm build`, or anything with `CI=true`; run `./node_modules/.bin/vitest` and `./node_modules/.bin/checkride` directly.
+
+  **2.** The `keyframes.md` text, and why only eight lines fit
+
+  Step 12 tried all nineteen lines in a scratch copy, and `keyframes check --strict` warned twice: 31 active decisions against a budget of 20, and 2079 words against 2000. Strict mode fails on a warning. The diff below adds eight lines, reaching 20 decisions and 1731 words, and passes with no findings. Step 12 picked D174, D175, D176, D177, D178, D179, D181 and D188. You could swap any of the other eleven in, or raise the budget.
+
+  ```diff
+  @@ -44,7 +44,7 @@
+   - **M1 (cli)**: The `plumbbob` CLI: argument parsing, one file per verb, exit codes.
+     - paths: bin/, src/cli.ts, src/cli-core.ts, src/verbs/
+   - **M2 (lib)**: Shared machinery: git, the check gate, the latch, intent and build-log
+  -  parsing.
+  +  parsing, and the one root every state path is built on.
+     - paths: src/lib/
+  @@ -55,7 +55,8 @@
+   - **M6 (record)**: Every build's intent, log, and report, and the decision log, tracked beside
+  -  the code.
+  +  the code. A build's `detail.md` and `evidence/` sit beside it, ignored; the machine's files
+  +  in `.plumbbob/.state/` are not the record.
+     - paths: .plumbbob/builds/, docs/decisions.md
+  @@ -116,8 +117,9 @@
+  -- **D17 (two-planes)**: Each build's folder under `.plumbbob/builds/` is tracked; only the
+  -  per-worktree control files are excluded.
+  +- **D17 (two-planes)**: Each build's folder under `.plumbbob/builds/` is tracked; the
+  +  machine's files sit in `.plumbbob/.state/`, kept out of git by the sidecar's own
+  +  untracked ignore file [D176 (ignore-in-the-sidecar)].
+     - because: the record of why belongs in git, beside the code it describes.
+  @@ -145,6 +147,32 @@
+   - **D173 (read-dated-to-plan)**: The plan card's recommendation is dated to the plan it read;
+     a stale one is withheld, and the card says so.
+     - because: advice about a plan that no longer exists is worse than none.
+  +- **D174 (one-root)**: Two helpers are the only places the state's folder is joined to a
+  +  root path: `sidecarRoot` for the state, `repoSidecar` for the repo's settings and agents.
+  +  - because: moving the state is then a change to one function.
+  +- **D175 (machine-files-hidden)**: Files only the CLI and the hooks touch live under
+  +  `.plumbbob/.state/`; files a person reads or edits stay in sight.
+  +  - because: a sort by reader is a rule the next new file can be placed by.
+  +- **D176 (ignore-in-the-sidecar)**: One untracked, self-ignoring `.plumbbob/.gitignore`
+  +  keeps the machine's files out of git; plumbbob writes nothing to `info/exclude`.
+  +  - because: `info/exclude` is shared by every worktree, so one local session hid
+  +    `.plumbbob/` in every checkout.
+  +- **D177 (local-in-its-folder)**: A `--local` session keeps its record in
+  +  `.plumbbob/local/` and is known by that record, never by an empty cursor.
+  +  - because: the empty-cursor guess let `start --local` write over a lone tracked build.
+  +- **D178 (detail-beside-intent)**: The detail file lives beside its build's `intent.md`,
+  +  and the record copies its links as written.
+  +  - because: it describes one build, and a person follows a link to it mid-build.
+  +- **D179 (move-on-first-verb)**: The first verb to run moves an old layout, and a move
+  +  never lands over a file.
+  +  - because: [C4 (never-destroy)]; a move that cannot overwrite cannot lose a stamp.
+  +- **D181 (state-dir-env)**: `PLUMBBOB_STATE_DIR` moves the state's root outside the work
+  +  tree, for every verb and hook; no flag sets it.
+  +  - because: a variable is the one setting a driver can hand to the shim, the model and
+  +    the hooks at once.
+  +- **D188 (json-keys-frozen)**: `plumbbob.status/1` keeps its keys and types; a path inside
+  +  the card's text follows its file.
+  +  - because: runciter parses the JSON, and a frozen link would name a missing file.
+  ```
+
+  The eleven left out, in the same form:
+
+  ```markdown
+  - **D180 (old-lines-stay)**: Old `info/exclude` lines stay, except the blanket
+    `.plumbbob/` line, which `doctor --migrate` removes.
+    - because: the blanket line is the leak itself; the rest cost nothing.
+  - **D182 (settings-stay-home)**: Under a moved root, the settings and the project agents
+    are still read from the repo.
+    - because: the check command and the agents are the team's, not one task's.
+  - **D183 (guard-by-baseline)**: A moved root holding another repo's or worktree's session
+    is refused, by its baseline commit and its recorded branch.
+    - because: a wrong state dir would land one task's steps on another's tree.
+  - **D184 (path-printed-not-composed)**: The model never composes a state path; the CLI
+    prints each one, and the skills point at the line.
+    - because: a literal path in ten skills is right only while there is one path.
+  - **D185 (state-line-when-moved)**: Under a moved root, `status` and every turn print
+    `state: <dir>`.
+    - because: a moved root is the one fact nobody can see from the tree.
+  - **D186 (keep-local-ignores-the-build)**: `start --local` on an open tracked session
+    ignores that build's folder and moves nothing.
+    - because: the blanket line it wrote before was the leak.
+  - **D187 (evidence-beside-the-build)**: A step's evidence stays beside its build, ignored
+    like `detail.md`.
+    - because: it is for a person to look at, and the build log links each file.
+  - **D189 (two-layouts-reported)**: Control files in both layouts are reported by `doctor`,
+    `status` and the turn hook, and never merged.
+    - because: an older plumbbob on the same repo opens a second session, unseen otherwise.
+  - **D190 (stage-around-uncovered)**: Where a repo's own tracked ignore file lacks a line,
+    staging goes around the uncovered paths.
+    - because: that file is the repo's, and `.state/` must never ride a step commit.
+  - **D191 (state-paths-as-given)**: Under a moved root, a state file is named as the path
+    given in `PLUMBBOB_STATE_DIR` joined to the file.
+    - because: an absolute path differs between a container and its host.
+  - **D192 (check-output-under-state)**: plumbbob's own check output goes under
+    `.plumbbob/.state/check/`, and it writes no ignore at the repo root.
+    - because: a repo's own check tool and its output are that repo's configuration.
+  ```
+
+  Step 12 also added a dated note on plumbbob D17 (two-planes) in `docs/decisions.md`, beyond the eight entries the plan listed, since its text named the old exclude mechanism.
+
+  **3.** What the two reviewers found
+
+  The hunt over steps 9 to 11, joined in a scratch worktree, passed all eight static and doc slots and found one real clash. Step 10 made the red-proof refusal print `its output is in <path>`, while step 9's build and verify skills still composed `.plumbbob/.state/check/proof.txt`. Step 9's agent rewrote both to read the path the refusal names, and a contract test pins it. Two stale comments went back to step 10. The hunt also found that D1 (one-root) was worded more strictly than the code, because a few strings name the repo's own `.plumbbob/` (the settings scaffold, the tracked-ignore probe, `isArtifactPath`). Step 12 recorded D174 (one-root) to match the code: the name is spelled once, as `DIRNAME`, and those uses read it from there. Every skill phrase that quotes a CLI line was found verbatim in `src/`, and every doc claim checked against the code held.
+
+  The second migration read, of what steps 7 and 8 added, found no blocker. It confirmed both of range 2's fixes, the link-then-unlink move and the kept `/detail.md` line. It found three tangents, now P5 to P7. A fourth note came from the step 13 drafter (P8).
+
+  **4.** The words, step by step
+
+  Step 9 (49d9ea7) rewrote nine skills and `docs/skills-reference.md` so that each names its printed line. Those lines are `the step's detail file is …`, the `more details` link, the `no stop card to render` remedy, `frame and decide in …`, `raw output:` and `Full report:`, and `its output is in …`. The link rule now writes links from the build folder, and `setup`'s text describes the ignore file. Step 10 (199d89f) swept 16 files of notices onto `shownPath`, `shownState` and `shownBuilds`, so with the variable unset they print the same bytes as before. It also cleared the leftovers from steps 7 and 8. Step 11 (a95deee) replaced `docs/state-and-git.md` whole, added `docs/drivers.md` and an Environment section in `docs/cli-reference.md`, and fixed paths on about twenty pages and `site/`. The drivers page is written on Q1 (add-dir-live)'s lean, and step 14's live run corrects it. Step 12 (3fd871f) recorded D174 to D192, with dated notes on D17, D26, D28, D31, D33, D81, D117 and D126, and retired D116.
+
+  **5.** The step 13 draft is held, green
+
+  Step 13's test, `test/integration/upgrade-matrix.test.ts`, is drafted in `../wt-step13` (a worktree outside the repo, at 6d8e895) with 17 cases covering the plan's 14. All of them pass there, and none had to weaken an assertion. Nothing of it lands until you type the run for range 5.

@@ -1,8 +1,8 @@
-// PLUMBBOB_STATE_DIR moves the state's root out of the work tree, D8
+// PLUMBBOB_STATE_DIR moves the state's root out of the work tree, D181
 // (state-dir-env): every verb and hook reads the session from it, the
 // worktree holds only the work, and a value that would put the state back in
 // the tree, or point it at another repo's or another worktree's session, is
-// refused, D10 (guard-by-baseline). Each test drives the source CLI in a temp
+// refused, D183 (guard-by-baseline). Each test drives the source CLI in a temp
 // repo and passes the variable to the child itself; the suite's own
 // environment carries none (test/strip-atis.ts drops it).
 
@@ -130,6 +130,31 @@ describe('with PLUMBBOB_STATE_DIR set, the worktree holds only the work', () => 
     expect(readFileSync(join(dir, '.plumbbob', '.state', 'BRANCH'), 'utf8')).toBe('main\n')
   })
 
+  it('a second start refuses over a finished record in local/, before any write, D177 (local-in-its-folder)', () => {
+    const dir = realpathSync(makeFixtureRepo())
+    const state = join(outside(), 'state')
+    const env = { PLUMBBOB_STATE_DIR: state }
+    expect(runCli(dir, ['start', 'First'], env).status).toBe(0)
+    // A finished session: the record stays in local/, the cursor is gone.
+    rmSync(join(state, '.state', 'STATE'))
+    const snapshot = (): string =>
+      [state, dir]
+        .flatMap((top) =>
+          (readdirSync(top, { recursive: true, withFileTypes: true }) as import('node:fs').Dirent[])
+            .filter((e) => e.isFile() && !`${e.parentPath}/`.includes('/.git/'))
+            .map((e) => join(e.parentPath, e.name)),
+        )
+        .sort()
+        .map((file) => `${file}\n${readFileSync(file, 'utf8')}`)
+        .join('\n--\n')
+    const before = snapshot()
+    const second = runCli(dir, ['start', 'Second'], env)
+    expect(second.status).not.toBe(0)
+    expect(second.stderr).toContain(join(state, 'local'))
+    expect(second.stderr).toContain('move or remove the old record first')
+    expect(snapshot()).toBe(before)
+  })
+
   it('the turn hook ticks the session in the state dir', () => {
     const dir = realpathSync(makeFixtureRepo())
     const state = join(outside(), 'state')
@@ -187,7 +212,7 @@ describe('a state dir inside the work tree is refused by every verb', () => {
   })
 })
 
-describe('the guard by baseline and branch, D10 (guard-by-baseline)', () => {
+describe('the guard by baseline and branch, D183 (guard-by-baseline)', () => {
   it("refuses a state dir holding another repo's session, naming both", () => {
     // Two fixture repos made in the same second share their first commit, so
     // each gets a commit of its own before the session opens.

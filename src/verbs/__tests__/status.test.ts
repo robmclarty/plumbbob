@@ -1129,7 +1129,7 @@ describe('status — harness bindings — D48 (doctor-validates-agents)', () => 
   })
 })
 
-describe('status — where the state is — D12 (state-line-when-moved), D17 (two-layouts-reported)', () => {
+describe('status — where the state is — D185 (state-line-when-moved), D189 (two-layouts-reported)', () => {
   const PLAN = [
     '# Moved',
     '',

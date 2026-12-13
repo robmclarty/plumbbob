@@ -1325,7 +1325,7 @@ describe('turn-anatomy readers (the shape every ending is measured against)', ()
     expect(transitionLabel(a)).toBe('Checkpoint')
   })
 
-  it('files the moved-root state line and the both-layouts advisory inside the ending, never as strays — D12 (state-line-when-moved), D17 (two-layouts-reported)', () => {
+  it('files the moved-root state line and the both-layouts advisory inside the ending, never as strays — D185 (state-line-when-moved), D189 (two-layouts-reported)', () => {
     const boundary = [
       '**Checkpoint**: Step 3 complete (f2b83e17c)',
       '',

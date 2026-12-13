@@ -509,7 +509,7 @@ describe('the pause lists evidence under the Readout', () => {
   })
 })
 
-describe('under a moved state root, D19 (state-paths-as-given)', () => {
+describe('under a moved state root, D191 (state-paths-as-given)', () => {
   /** Run `fn` with PLUMBBOB_STATE_DIR set to `value`, and put the environment back after. */
   function withStateDir<T>(value: string, fn: () => T): T {
     const before = process.env['PLUMBBOB_STATE_DIR']

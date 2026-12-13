@@ -6,14 +6,14 @@
   },
   "source": {
     "path": ".plumbbob/builds/2026-12-12-one-folder-for-the-state/intent.md",
-    "sha256": "2eea77096cc72120b21c341cc0921bc543ceb96484b2314edc714c9862ea79e0"
+    "sha256": "56cb1970c39441813e41728c2e89d3937e90561f2624248deb55f265a51044a9"
   },
   "contract_paths": [],
   "decisions": [
     "**D1 (one-root)**: two helpers in `src/lib/sidecar.ts` are the only places the folder's name is joined to a path, `sidecarRoot(root)` for where the state lives and `repoSidecar(root)` for the repo's own `.plumbbob/` that holds settings and agents, and no other string in `src/` or `hooks/` joins `.plumbbob` to a path, *because* two `DIRNAME` constants and six literals are what make moving the folder a sweep instead of a line, and D9 (settings-stay-home) needs the two names to part ways in step 7.",
     "**D2 (machine-files-hidden)**: every file only the CLI and the hooks touch lives under `.state/`, a build's markers at `.state/builds/<slug>/`; files a person reads or edits (`settings.json`, `settings.local.json`, the record, `detail.md`) stay where a person looks, *because* the control files scattered across two folders are the noise Rob named, and the sort by reader is a rule a new file can be placed by. The name is `.state`, not `state`, because `.plumbbob/STATE` already exists and macOS folds case.",
     "**D3 (ignore-in-the-sidecar)**: plumbbob keeps one untracked `.plumbbob/.gitignore` that lists itself and each ignored path, and writes nothing to `info/exclude`, *because* that file is shared by every worktree, so a line written for one session governed all of them, while a file inside the worktree governs only its own. It is never committed, so nothing is imposed on the repo, which is the reason plumbbob D33 (info-exclude) gave; this revises D33's mechanism and keeps its reason.",
-    "**D4 (local-in-its-folder)**: a `--local` session keeps its record in `.plumbbob/local/` and its markers in `.state/`, seeds no `settings.json`, and ignores only what it wrote; a session is local because `local/` holds its record, never because the cursor is empty or a line sits in `info/exclude`, *because* a blanket ignore of `.plumbbob/` hid a repo's tracked builds, a local session must be able to sit in a repo that tracks the folder, and the empty-cursor inference is what lets today's `start --local` write over a repo's only tracked build. The signal is `local/` holding a record while the cursor names no build, so a tracked `start` beside a finished local record is still tracked; the next `start --local` writes over that finished record, as it does today, since the finish commit's body carries it (Q12 (second-local-start), Rob's answer of 2026-12-12).",
+    "**D4 (local-in-its-folder)**: a `--local` session keeps its record in `.plumbbob/local/` and its markers in `.state/`, seeds no `settings.json`, and ignores only what it wrote; a session is local because `local/` holds its record, never because the cursor is empty or a line sits in `info/exclude`, *because* a blanket ignore of `.plumbbob/` hid a repo's tracked builds, a local session must be able to sit in a repo that tracks the folder, and the empty-cursor inference is what lets today's `start --local` write over a repo's only tracked build. The signal is `local/` holding a record while the cursor names no build, so a tracked `start` beside a finished local record is still tracked; the next `start --local` writes over that finished record, as it does today, since the finish commit's body carries it (Q12 (second-local-start), Rob's answer of 2026-12-12). Under a moved root no finish commit carries the record, so `start` there refuses while `local/` holds one and names its path, and the person moves or removes it first (P5, range 4's stop, 2026-12-12).",
     "**D5 (detail-beside-intent)**: the detail file lives beside its build's `intent.md` (`builds/<slug>/detail.md`, or `local/detail.md`), ignored and in sight, *because* a person follows a link to it during a build and it describes one build; a session that holds several builds through `use` could read another build's detail while it was flat. The records copy links as written and `src/lib/links.ts` is deleted, which retires plumbbob D116 (links-re-rooted).",
     "**D6 (move-on-first-verb)**: a session in the old layout is moved by the first verb that runs, where that verb finds its root: each control file to its new path when the destination is absent, never over a file that is there, and the ignore file is written in the same pass, *because* one layout per reader keeps every reader simple, and a move that cannot overwrite cannot lose a park line or a stamp (plumbbob C4 (never-destroy)). The shell hooks read the new path and then the old, since a hook can fire before any verb has run.",
     "**D7 (old-lines-stay)**: lines an earlier plumbbob wrote to `info/exclude` are left alone, except the blanket `.plumbbob/` line, which `doctor` reports and `doctor --migrate` removes, *because* the per-file lines ignore paths nothing writes any more, while the blanket line is the leak itself and would hide the new layout's tracked folders.",
@@ -83,7 +83,7 @@
       "title": "feat(sidecar): the machine's files under .state/",
       "range": "2",
       "depends_on": [
-        "step-6"
+        "step-1"
       ],
       "seam": [
         "src/lib/",
@@ -202,7 +202,7 @@
         "test/"
       ],
       "like": [],
-      "stop": "planned",
+      "stop": "none",
       "effort": null,
       "proof": {
         "command": "pnpm vitest run src/verbs/__tests__/checkpoint.test.ts src/verbs/__tests__/handoff.test.ts src/verbs/__tests__/harvest.test.ts src/verbs/__tests__/turn.test.ts",
@@ -221,7 +221,7 @@
       "title": "fix(hooks): the shell hooks read the new layout",
       "range": "2",
       "depends_on": [
-        "step-1"
+        "step-5"
       ],
       "seam": [
         "hooks/post-edit.sh",
@@ -230,7 +230,7 @@
         "test/helpers/run-hook.ts"
       ],
       "like": [],
-      "stop": "none",
+      "stop": "planned",
       "effort": null,
       "proof": {
         "command": "pnpm vitest run test/integration/hooks.test.ts",
@@ -247,7 +247,7 @@
       "title": "feat(state-dir): PLUMBBOB_STATE_DIR moves the root",
       "range": "3",
       "depends_on": [
-        "step-5"
+        "step-6"
       ],
       "seam": [
         "src/lib/sidecar.ts",
@@ -411,14 +411,14 @@
         "D14 (dispatched-build) is how this build was run and is not recorded. The spec's constraints are this build's own and are cited by slug, never as plumbbob's C numbers.",
         "the text `keyframes.md` needs is written out in the agent's report for the stop card: D17 (two-planes), M2 (lib), M6 (record), and one line per new decision in the form the file keeps. The build edits nothing there (C11 (keyframes-stay))."
       ],
-      "landed": false
+      "landed": true
     },
     {
       "id": "step-13",
       "title": "test: the upgrade matrix",
       "range": "5",
       "depends_on": [
-        "step-12"
+        "step-15"
       ],
       "seam": [
         "test/integration/upgrade-matrix.test.ts"
@@ -456,7 +456,41 @@
       },
       "context": [
         "the live run names its permission mode and tries two, `acceptEdits` and `bypassPermissions`, because the docs say the flag's need turns on the mode. It also confirms the variable reaches a Bash tool call and both kinds of hook, which the docs imply and do not state. Pin `PATH` to this checkout's `bin/` first, or the run calls the installed CLI.",
-        "the receipt names what in the upgrade matrix was a surprise. If the run disagrees with `docs/drivers.md`, the page is corrected in this step."
+        "the receipt names what in the upgrade matrix was a surprise. If the run disagrees with `docs/drivers.md`, the page is corrected in this step.",
+        "from range 4's stop (P8, blocker): under a state dir that holds another repo's session, the turn hook still ticks that session's `TURN` and `MARK`, since the guard needs a git call the hooks may not make (C6 (hooks-never-wedge)). `docs/drivers.md` says so in one line, beside what the guard refuses."
+      ],
+      "landed": false
+    },
+    {
+      "id": "step-15",
+      "title": "fix(start): a moved root keeps a finished record",
+      "range": "5",
+      "depends_on": [
+        "step-12"
+      ],
+      "seam": [
+        "src/verbs/start.ts",
+        "src/lib/sidecar.ts",
+        "src/verbs/__tests__/start.test.ts",
+        "test/integration/state-dir.test.ts",
+        "rules/one-sidecar-root.yml",
+        "rules/no-gitignore.yml",
+        "src/verbs/__tests__/status.test.ts",
+        "src/verbs/__tests__/turn.test.ts",
+        "test/integration/eval-helpers.test.ts",
+        "src/verbs/__tests__/evidence.test.ts",
+        "docs/drivers.md"
+      ],
+      "like": [],
+      "stop": "none",
+      "effort": null,
+      "proof": {
+        "command": "pnpm vitest run test/integration/state-dir.test.ts src/verbs/__tests__/start.test.ts",
+        "text": "`pnpm vitest run test/integration/state-dir.test.ts src/verbs/__tests__/start.test.ts` passes; with `PLUMBBOB_STATE_DIR` set and a finished record in `local/`, `start` refuses before any write, names the record's path, and leaves every file byte for byte (D4 (local-in-its-folder), C2 (nothing-lost)); with the variable unset a second `start --local` still writes over a finished record as before"
+      },
+      "context": [
+        "from range 4's stop (P5, blocker): `start.ts` writes `checkpoints`, `intent.md` and `build-log.md` into `local/` unconditionally, and `stateDirProblem` returns null when no session is open, so a reused state dir loses the last task's record. The refusal sits before the first write and names the remedy: move or remove the old record. `docs/drivers.md` gains the line.",
+        "from range 4's stop (P10, blocker): the build's own decision numbers are now recorded as D174 to D192, so `rules/one-sidecar-root.yml`'s message (`D1 (one-root)` → D174), `rules/no-gitignore.yml` (\"the decision that revises D33\" → D176 (ignore-in-the-sidecar)), and the test titles that cite D10, D12, D17 and D19 (→ D183, D185, D189, D191, slugs kept) are renumbered. The `refs` scanner skips these, so read each by hand."
       ],
       "landed": false
     }

@@ -44,7 +44,7 @@ stays the log.
 - **M1 (cli)**: The `plumbbob` CLI: argument parsing, one file per verb, exit codes.
   - paths: bin/, src/cli.ts, src/cli-core.ts, src/verbs/
 - **M2 (lib)**: Shared machinery: git, the check gate, the latch, intent and build-log
-  parsing.
+  parsing, and the one root every state path is built on.
   - paths: src/lib/
 - **M3 (plugin)**: The eighteen skills, the hooks that wire the turn loop, the templates a
   build starts from, and the agents PlumbBob ships.
@@ -55,7 +55,8 @@ stays the log.
 - **M5 (evals)**: Live-model contracts for the behavior a unit test cannot see.
   - paths: test/evals/
 - **M6 (record)**: Every build's intent, log, and report, and the decision log, tracked beside
-  the code.
+  the code. A build's `detail.md` and `evidence/` sit beside it, ignored; the machine's files
+  in `.plumbbob/.state/` are not the record.
   - paths: .plumbbob/builds/, docs/decisions.md
 - **M7 (site)**: The website.
   - paths: site/
@@ -116,8 +117,9 @@ stays the log.
     mid-build.
 - **D10 (pause-not-lock)**: Nothing blocks an edit; the loop pulls up at the pause and waits.
   - because: a wall gets routed around, and a pause gets read.
-- **D17 (two-planes)**: Each build's folder under `.plumbbob/builds/` is tracked; only the
-  per-worktree control files are excluded.
+- **D17 (two-planes)**: Each build's folder under `.plumbbob/builds/` is tracked; the
+  machine's files sit in `.plumbbob/.state/`, kept out of git by the sidecar's own
+  untracked ignore file [D176 (ignore-in-the-sidecar)].
   - because: the record of why belongs in git, beside the code it describes.
 - **D32 (checkride-gate)**: checkride is the check gate, called through its API; exit 0 is
   done.
@@ -145,6 +147,32 @@ stays the log.
 - **D173 (read-dated-to-plan)**: The plan card's recommendation is dated to the plan it read;
   a stale one is withheld, and the card says so.
   - because: advice about a plan that no longer exists is worse than none.
+- **D174 (one-root)**: Two helpers are the only places the state's folder is joined to a
+  root path: `sidecarRoot` for the state, `repoSidecar` for the repo's settings and agents.
+  - because: moving the state is then a change to one function.
+- **D175 (machine-files-hidden)**: Files only the CLI and the hooks touch live under
+  `.plumbbob/.state/`; files a person reads or edits stay in sight.
+  - because: a sort by reader is a rule the next new file can be placed by.
+- **D176 (ignore-in-the-sidecar)**: One untracked, self-ignoring `.plumbbob/.gitignore`
+  keeps the machine's files out of git; plumbbob writes nothing to `info/exclude`.
+  - because: `info/exclude` is shared by every worktree, so one local session hid
+    `.plumbbob/` in every checkout.
+- **D177 (local-in-its-folder)**: A `--local` session keeps its record in
+  `.plumbbob/local/` and is known by that record, never by an empty cursor.
+  - because: the empty-cursor guess let `start --local` write over a lone tracked build.
+- **D178 (detail-beside-intent)**: The detail file lives beside its build's `intent.md`,
+  and the record copies its links as written.
+  - because: it describes one build, and a person follows a link to it mid-build.
+- **D179 (move-on-first-verb)**: The first verb to run moves an old layout, and a move
+  never lands over a file.
+  - because: [C4 (never-destroy)]; a move that cannot overwrite cannot lose a stamp.
+- **D181 (state-dir-env)**: `PLUMBBOB_STATE_DIR` moves the state's root outside the work
+  tree, for every verb and hook; no flag sets it.
+  - because: a variable is the one setting a driver can hand to the shim, the model and
+    the hooks at once.
+- **D188 (json-keys-frozen)**: `plumbbob.status/1` keeps its keys and types; a path inside
+  the card's text follows its file.
+  - because: runciter parses the JSON, and a frozen link would name a missing file.
 
 ## Taste
 

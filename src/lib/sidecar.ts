@@ -251,6 +251,14 @@ export function localDir(root: string): string {
   return join(sidecarRoot(root), LOCAL_DIRNAME)
 }
 
+/**
+ * Whether `local/` already holds a record: the plan or the checkpoints ledger
+ * of an earlier `--local` session, open or finished.
+ */
+export function localRecordExists(root: string): boolean {
+  return holdsRecord(localDir(root))
+}
+
 /** Whether `dir` holds a build record: its plan or its checkpoints ledger. */
 function holdsRecord(dir: string): boolean {
   return existsSync(join(dir, 'intent.md')) || existsSync(join(dir, 'checkpoints'))

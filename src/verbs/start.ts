@@ -18,6 +18,7 @@ import {
   sidecarRoot,
   buildDir,
   localDir,
+  localRecordExists,
   listBuilds,
   slugify,
   beginSession,
@@ -111,6 +112,18 @@ export async function start(cwd: string, args: ReadonlyArray<string>): Promise<n
   if (hasSession(root)) {
     process.stderr.write(
       notice({ fact: 'a session is already active here', remedy: 'plumbbob finish to close it before starting another' }),
+    )
+    return 1
+  }
+  // Under a moved root no finish commit carries a finished record, so a
+  // second start would lose it: refuse before anything is written.
+  if (stateMoved() && localRecordExists(root)) {
+    process.stderr.write(
+      notice({
+        fact: `the state dir already holds a record at ${shownPath(root, localDir(root))}/`,
+        detail: ['a start there would write over it, and no finish commit carries it under a moved root'],
+        remedy: 'move or remove the old record first, or point PLUMBBOB_STATE_DIR at an empty directory',
+      }),
     )
     return 1
   }
