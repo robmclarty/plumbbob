@@ -178,7 +178,7 @@ Wave 1 goes first and alone because every later step edits `src/lib/sidecar.ts`,
     - proof: each of the 47 string lines in `src/` that print `.plumbbob/...` in a notice, a remedy or help text builds it from the root helper, or is help text that names the default and says so; no test pins a literal the helper would now print differently, and the hunt in phase 6 finds none left
     - model: sonnet (a sweep with one helper)
     - note: by file today: `doctor` 9, `start` 8, `cli-core` 5, `turn` 4, `setup` 4, `harvest` 3, `handoff` 3, `checkpoint` 2, `check` 2, and one each in `use`, `research`, `relay`, `finish`, `export`, `intent` and `agents`. Steps 3 to 8 will have taken some of them. `test/contract/cli-docs.test.ts` may pin `docs/cli-reference.md` against the help text; report a pinned line that changed and leave the doc to step 11.
-11. [ ] docs: the layout, the ignore file, and the state dir
+11. [x] docs: the layout, the ignore file, and the state dir
     - seam: `docs/`, `site/`, `README.md`, `builtin-agents/README.md`, `examples/`, `.gitignore`
     - proof: the state-and-git page shows the two layouts and the sort by reader and no longer promises a write to `info/exclude`; `docs/cli-reference.md` documents `PLUMBBOB_STATE_DIR`; a new `docs/drivers.md` covers a moved root; every other page names the new paths, and the gate's doc slots are green
     - model: sonnet (a path sweep, with two pages of new prose read against `docs/voice/`)

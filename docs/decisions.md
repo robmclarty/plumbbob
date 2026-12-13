@@ -22,7 +22,9 @@ from the 2026-08-28 presentation build, and [**D87 (pause-once)**](#d87)–[**D8
 from the 2026-10-08 said-once-said-whole build, and [**D90 (notice-not-turn)**](#d90)–[**D94 (auto-and-stops)**](#d94)
 from the 2026-10-17 build-ranges build, and [**D95 (run-verb)**](#d95)–[**D108 (order-label)**](#d108)
 from the 2026-10-17 runs-and-the-stop-card build, and [**D133 (step-id)**](#d133)–[**D151 (checks-at-export)**](#d151)
-from the 2026-11-11 move-2 build, kept in the build's own order.)
+from the 2026-11-11 move-2 build, and [**D174 (one-root)**](#d174)–[**D192 (check-output-under-state)**](#d192)
+from the 2026-12-12 one-folder-for-the-state build, whose fourteenth decision said only how that build was run and
+is not recorded, kept in the build's own order.)
 
 ## Constraints (C)
 
@@ -132,6 +134,10 @@ tests), `no-console` (the CLI writes through `process.stdout` / `process.stderr`
   `builds/<slug>/` folder (intent, build-log, checkpoints, report)) is *tracked* so a
   build's record rides its branch into the PR instead of dying with the worktree ([**D26 (build-folders)**](#d26),
   supersedes [**D20 (local-archive)**](#d20)). `start --local` keeps the old whole-directory exclude ([**D26 (build-folders)**](#d26)).
+  (Revised 2026-12-12 by [**D175 (machine-files-hidden)**](#d175) and [**D176 (ignore-in-the-sidecar)**](#d176): the
+  control plane is the `.state/` folder, with `settings.local.json` and a build's `detail.md` and `evidence/` beside
+  it, and the sidecar's own untracked ignore file keeps it out of git in place of `info/exclude`. `start --local`
+  keeps its record in `local/` and writes no whole-directory exclude ([**D177 (local-in-its-folder)**](#d177)).)
   *Tagged in* `sidecar.ts`, `git.ts`, `revert.ts`, `spike.ts`.
 - <a id="d18"></a>**D18 (spike-lifecycle): The spike lifecycle.** A genuine fork gets a throwaway worktree and branch per
   option, kept outside the repo, torn down by `spike done`. *Tagged in* `spike.ts`.
@@ -159,7 +165,11 @@ tests), `no-console` (the CLI writes through `process.stdout` / `process.stderr`
   but stay excluded. `revert` snapshots the folder to a temp dir and restores it after the
   `reset --hard`, so a rewind never destroys tracked park lines even when reverting to a
   baseline that predates the folder ([**C4 (never-destroy)**](#c4)). `start --local` opts back into the old
-  fully untracked flat layout for repos that will not track tool folders. *Tagged in*
+  fully untracked flat layout for repos that will not track tool folders. (Revised 2026-12-12 by
+  [**D175 (machine-files-hidden)**](#d175) and [**D177 (local-in-its-folder)**](#d177): a build's in-flight markers
+  moved out of its folder to `.state/builds/<slug>/`, so the folder holds what rides the PR plus its ignored
+  `detail.md` and `evidence/`, and `start --local` keeps its record in `.plumbbob/local/` instead of flat in the
+  sidecar. The snapshot `revert` takes is unchanged.) *Tagged in*
   `sidecar.ts`, `start.ts`, `revert.ts`.
 - <a id="d27"></a>**D27 (settings-ladder): The settings ladder replaces `config`.** A setting resolves flag →
   `settings.local.json` (untracked personal overlay) → `settings.json` (tracked project
@@ -179,7 +189,11 @@ tests), `no-console` (the CLI writes through `process.stdout` / `process.stderr`
   one-active-per-worktree holds *by construction*: it cannot point at two builds. (The cursor
   was formerly an `activeBuild` key in `settings.local.json`; homing it in `STATE` keeps that
   overlay purely human-owned (plumbbob only ever *reads* it) and lets one `finish` delete both
-  the session and the cursor at once.) *Tagged in* `sidecar.ts`.
+  the session and the cursor at once.) (Revised 2026-12-12: the cursor lives in `.plumbbob/.state/STATE`
+  ([**D175 (machine-files-hidden)**](#d175)), or under the moved root ([**D181 (state-dir-env)**](#d181)). The sole
+  build in `builds/` answers only with no session open, and an empty cursor alone no longer means a local session,
+  which is known by its record in `local/` ([**D177 (local-in-its-folder)**](#d177)); the shell hooks keep the
+  empty-cursor rule for their file-scoped check, a tracked-build affordance.) *Tagged in* `sidecar.ts`.
 - <a id="d29"></a>**D29 (finish-replaces-wrap): `finish` replaces `wrap`; the build folder is the archive.** The close-out verb
   was renamed `wrap` → `finish` (a clean break, no alias) and gutted: it writes `report.md`
   into the build folder, makes the final commit, and clears the control state: no separate
@@ -194,7 +208,10 @@ tests), `no-console` (the CLI writes through `process.stdout` / `process.stderr`
   `--migrate`, moves the archive entries and the active session into `builds/<slug>/` folders
   (the active one becomes the cursor; the rest are "done" simply by not being it) and turns
   `config` into `settings.json`. It **stages** the move but never commits: the human owns
-  that commit. *Tagged in* `doctor.ts`.
+  that commit. (Revised 2026-12-12 by [**D180 (old-lines-stay)**](#d180): `--migrate` also moves an old flat
+  `--local` session into `local/` and removes the blanket `.plumbbob/` line from `info/exclude`, the flat local
+  session is detected apart from the layout from before `builds/`, and each file moves through the link-then-unlink
+  helper of [**D179 (move-on-first-verb)**](#d179), never over a file.) *Tagged in* `doctor.ts`.
 - <a id="d32"></a>**D32 (checkride-gate): Checkride is the check gate, imported programmatically.** The heavy check is
   our sibling package `checkride`: the first entry in `dependencies`, pinned exact,
   called through its API (`runChecks`) rather than spawned, so the typed summary (failing
@@ -210,7 +227,13 @@ tests), `no-console` (the CLI writes through `process.stdout` / `process.stderr`
   `git rev-parse --git-path info/exclude`, which resolves correctly from a linked worktree
   (a per-worktree gitdir has no `info/`)), never to `.gitignore`, so the exclusion is
   personal machinery, not something imposed on the repo. Enforced by
-  `rules/no-gitignore.yml`: the string `.gitignore` doesn't appear in `src/`. *Tagged in*
+  `rules/no-gitignore.yml`: the string `.gitignore` doesn't appear in `src/`. (Revised 2026-12-12 by
+  [**D176 (ignore-in-the-sidecar)**](#d176): the mechanism is replaced and the reason kept. plumbbob writes nothing
+  to `info/exclude`, because that file is shared by every worktree and a line written for one session governed all
+  of them; one untracked `.plumbbob/.gitignore` that lists itself keeps the control files out of git, inside the
+  worktree it governs. It is never committed, so nothing is imposed on the repo, which was this decision's reason.
+  The rule now allows the file's name in `sidecar.ts` alone, and the lines an earlier plumbbob wrote stay, except
+  the blanket one ([**D180 (old-lines-stay)**](#d180)).) *Tagged in*
   `git.ts`, `sidecar.ts`.
 - <a id="d34"></a>**D34 (cli-owns-subjects): The CLI owns every commit subject; bodies arrive via `--body`.** The subject is
   composed by the CLI, never the skill; a skill-composed, proportional commit *body* rides along through
@@ -735,7 +758,14 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   link, `[intent.md:41](.plumbbob/builds/x/intent.md#L41)`, in place of the code-spanned full path.) (Revised
   2026-10-26 by [**D113 (short-card)**](#d113): the highlights leave the card for the detail file and the
   record, and the card points at the file once, from a `[more details](…)` link at its foot, in place of the
-  Summary lead's bracket.)
+  Summary lead's bracket.) (Revised 2026-12-12 by [**D178 (detail-beside-intent)**](#d178): the file moved beside
+  its build, to `builds/<slug>/detail.md` or `local/detail.md`, one per build where it was one per session, ignored
+  by the sidecar's own file ([**D176 (ignore-in-the-sidecar)**](#d176)) in place of `info/exclude`, and the CLI
+  prints its path ([**D184 (path-printed-not-composed)**](#d184)). Six later decisions quote the flat
+  `.plumbbob/detail.md` or a link written from it: [**D103 (stop-latched)**](#d103),
+  [**D104 (harvest-records)**](#d104), [**D107 (short-linked-paths)**](#d107),
+  [**D110 (reply-after-the-card)**](#d110), [**D113 (short-card)**](#d113) and
+  [**D173 (read-dated-to-plan)**](#d173). Read each as the detail file beside its build.)
   Promoted from
   the 2026-08-28 presentation build, merging its locals `latest-detail-file`, `latest-card-addressing`,
   `honest-elision`, `code-on-request`, and `details-one-word`. *Tagged in* `docs/presentation.md`,
@@ -1644,7 +1674,10 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   the gate's `links` slot went red on the log, and the next checkpoint refused until the log was hand-edited
   (GitHub issue #7, seen on 0.12.1); a link written for the log would have been broken in the file while the pause
   stood open, and only the copy step knows both folders. The build skill also says to write a link from
-  `.plumbbob/`, and that a decision cited by its slug in plain text needs none. *Tagged in* `links.ts`,
+  `.plumbbob/`, and that a decision cited by its slug in plain text needs none. (Retired 2026-12-12 by
+  [**D178 (detail-beside-intent)**](#d178): the detail file sits beside the build log, `links.ts` and `recordText`
+  are deleted, and the record copies the file's links as written; the build skill now writes a link from the build
+  folder.) *Tagged in* `links.ts`,
   `handoff.ts`, `checkpoint.ts`, the `build` skill, and `docs/presentation.md`.
 
 - <a id="d117"></a>**D117 (publish-on-the-card): Until the plan commit lands, the plan card says what approving
@@ -1658,7 +1691,11 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   had. *because* the note lived under the plan skill's commit step and a model said it at the pause, after the
   card; the relay check held the turn and the card printed a second time (GitHub issue #10, 2026-10-28). Moves are
   relayed, never composed, so the card carries the note once, where the decision is made. The skill's way out,
-  "restart with `plumbbob start --local`", had never worked on an open session, which `start` refused. *Tagged in*
+  "restart with `plumbbob start --local`", had never worked on an open session, which `start` refused. (Revised
+  2026-12-12 by [**D186 (keep-local-ignores-the-build)**](#d186): the `keep it local` move writes `/builds/<slug>/`
+  to the sidecar's own ignore file in place of the blanket `.plumbbob/` exclude, so only that build stays off the
+  branch, and the rows name the build folder and the state's folder as the CLI resolves them
+  ([**D191 (state-paths-as-given)**](#d191)).) *Tagged in*
   `handoff.ts`, `start.ts`, `sidecar.ts`, the `plan` skill, and `docs/presentation.md`.
 
 - <a id="d118"></a>**D118 (questions-table): Open questions reach the chat as one table, a row per question: the
@@ -1838,7 +1875,12 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   scaffold stand beside a clean baseline, since it is the file `start` would write next; any other change still
   refuses ([**D22 (clean-baseline)**](#d22)). *because* a repo should be ready for `/plumbbob:plan` before the first
   plan exists, without a build to open it (Rob, 2026-11-06: "it should be additive only"), and a person who sets the
-  repo up by hand is not wrong ("users can manually setup their repo the way they want"). *Tagged in* `setup.ts`,
+  repo up by hand is not wrong ("users can manually setup their repo the way they want"). (Revised 2026-12-12 by
+  [**D176 (ignore-in-the-sidecar)**](#d176): `setup` adds each line the sidecar's own `.plumbbob/.gitignore` lacks in
+  place of `info/exclude` lines, writes none under a moved root, leaves a copy the repo tracks untouched with an
+  advisory naming what it leaves uncovered, and tells a clone whose `info/exclude` carries the blanket line that
+  `doctor --migrate` removes it ([**D180 (old-lines-stay)**](#d180)). The ignore file lists itself, so it never
+  trips the clean-baseline refusal of [**D22 (clean-baseline)**](#d22).) *Tagged in* `setup.ts`,
   `doctor.ts`, `start.ts`, the `setup` and `doctor` skills, and `docs/cli-reference.md`.
 
 - <a id="d127"></a>**D127 (state-as-data): `plumbbob status --json` prints the build's state as one JSON object: the
@@ -2459,6 +2501,235 @@ enforcement of the checkpoint tick, while the work plane stays guidance ([**D10 
   and eval c19 (`test/evals/contracts/c19-refine-card.eval.ts`), whose first sweep
   ([the 2026-12-11-refine-card receipt](evals/2026-12-11-refine-card.md), 5/5) saw refine write a new read in every
   run.
+
+- <a id="d174"></a>**D174 (one-root): Two helpers are the only places the state's folder is joined to a root
+  path.** `sidecarRoot(root)` names where the state lives and `repoSidecar(root)` names the repo's own
+  `.plumbbob/`, which holds the settings and the project agents. Every control file, build folder and record is
+  built on the first, and the settings and agents on the second, so moving the state is a change to one function
+  ([**D181 (state-dir-env)**](#d181)) while the team's files stay put ([**D182 (settings-stay-home)**](#d182)). The
+  folder's name is spelled once in `src/`, as `DIRNAME` in `src/lib/sidecar.ts`, and a repo-relative name of the
+  repo's own folder reads it from there rather than typing it: the settings scaffold `.plumbbob/settings.json`, the
+  probes for a tracked ignore file and for uncovered control paths, the stage of the folder `doctor --migrate`
+  makes, and the compare in `isArtifactPath` that tells plumbbob's bookkeeping from the work. Those name the repo's
+  folder, which never moves, so they join no root. `rules/one-sidecar-root.yml` fails the `struct` slot on any
+  string outside `sidecar.ts` that is exactly the folder's name, so a join, a compare and a bare argument are all
+  caught; the personal `~/.plumbbob/agents`, which shares the name and never moves with the state, keeps its literal
+  under an inline ignore with its reason. The two shell hooks cannot import a helper and spell the path themselves,
+  the new layout first. *because* two `DIRNAME` constants and six literals made moving the folder a sweep instead of
+  a line, and the state and the settings had to part ways once the state could move. *Tagged in* `sidecar.ts`,
+  `settings.ts`, `agents.ts`, `intent.ts`, `verbs/doctor.ts`, `verbs/finish.ts`, and
+  `rules/one-sidecar-root.yml`.
+
+- <a id="d175"></a>**D175 (machine-files-hidden): The machine's files live under `.state/`, and a person's stay in
+  sight.** Every file only the CLI and the hooks touch sits in `.plumbbob/.state/`: the session's `STATE`, `TURN`,
+  `GRANT`, `RUN`, `PROMPT`, `INVOKED`, `RELAY` and `BRANCH` at its top; a build's `STEP`, `SEAM`, `SPIKE`, `TICK`,
+  `PAUSE`, `STOP`, `MARK`, `BASE` and `handoff.json` in `.state/builds/<slug>/`; a local session's markers flat at
+  its top, where the commit hook looks; and the output of plumbbob's own check runs in `.state/check/`
+  ([**D192 (check-output-under-state)**](#d192)). `controlDir(root)` and `markerDir(root, slug?)` name the two
+  folders. The files a person reads or edits stay where a person looks: `settings.json`, `settings.local.json`, the
+  record in `builds/<slug>/` or `local/`, and its `detail.md` and `evidence/`. The name is `.state` and not `state`
+  because `.plumbbob/STATE` already existed and macOS folds case. *because* nine control files sat flat in
+  `.plumbbob/` and ten more beside each build's record, each wanting its own ignore line, and Rob found them noise
+  in the editor during ordinary work (GitHub issue #16); a sort by reader is a rule the next new file can be placed
+  by. *Tagged in* `sidecar.ts`, both shell hooks, and `docs/state-and-git.md`.
+
+- <a id="d176"></a>**D176 (ignore-in-the-sidecar): One untracked, self-ignoring `.plumbbob/.gitignore` replaces
+  every write to `info/exclude`.** `writeIgnores(root)` keeps the file, each line anchored to the sidecar:
+  `/.gitignore` (the file itself), `/.state/`, `/settings.local.json`, `/builds/*/detail.md` and
+  `/builds/*/evidence/`, then `/local/` once a local session starts ([**D177 (local-in-its-folder)**](#d177)),
+  `/builds/<slug>/` for a build kept local ([**D186 (keep-local-ignores-the-build)**](#d186)), and `/detail.md` while
+  a flat detail file remains ([**D179 (move-on-first-verb)**](#d179)). It adds a line it lacks and never removes one,
+  so a line a person added stays, and under a moved root it writes nothing, since nothing of the session's is in
+  the tree. `addExcludes`, `CONTROL_EXCLUDES`, `excludeControl`, `excludeSidecar` and `refreshExcludes` are gone,
+  and no line is written for `.check/`. `rules/no-gitignore.yml` now allows the file's name in `sidecar.ts` alone,
+  which exports it as `IGNORE_FILE` so `doctor` can name the lines a tracked copy lacks. A repo that tracks its own
+  copy keeps it untouched (the build's `tracked-ignore-is-theirs` constraint), and what that copy leaves uncovered is
+  staged around ([**D190 (stage-around-uncovered)**](#d190)). *because* `info/exclude` is shared by every worktree
+  of a repo, so one `start --local` in one worktree hid `.plumbbob/` in every checkout, while a file inside the
+  worktree governs that worktree alone. The file is never committed, so nothing is imposed on the repo: this
+  revises the mechanism of [**D33 (info-exclude)**](#d33) and keeps its reason. *Tagged in* `sidecar.ts`, `git.ts`,
+  `verbs/start.ts`, `verbs/setup.ts`, `verbs/checkpoint.ts`, `verbs/finish.ts`, `verbs/agent.ts`, `verbs/doctor.ts`,
+  `rules/no-gitignore.yml`, and `docs/state-and-git.md`.
+
+- <a id="d177"></a>**D177 (local-in-its-folder): A `--local` session keeps its record in `.plumbbob/local/`, and is
+  known by that record.** `start --local` writes its record (the intent, the build log, the checkpoints and the
+  rest) to `local/` and its markers flat in `.state/`, adds one `/local/` line to the ignore file, and seeds no
+  `settings.json`. `localSession(root)` holds when a session is open, the cursor names no build, and a record sits
+  in `local/`, or flat in `.plumbbob/` where an older plumbbob left it; an empty cursor alone, or a line in
+  `info/exclude`, no longer says local. The sole-build fallback of [**D28 (state-cursor)**](#d28) now answers only
+  with no session open, so `start --local` beside a lone tracked build leaves that build byte for byte, and
+  `status`, `recover` and the dispatcher read the same signal. A tracked `start` beside a finished local record
+  opens a tracked session, and the next `start --local` writes over that finished record, as it did before, since
+  the finish commit's body carries it (Rob's answer of 2026-12-12). An old flat local session is read where it is,
+  so one caught mid-step keeps working, and `doctor --migrate` moves it into `local/`
+  ([**D180 (old-lines-stay)**](#d180)). *because* the blanket exclude a local start wrote hid a repo's tracked
+  builds, a local session must be able to sit in a repo that tracks the folder, and the empty-cursor inference is
+  what let `start --local` write over a repo's only tracked build. *Tagged in* `sidecar.ts`, `verbs/start.ts`,
+  `verbs/status.ts`, `verbs/recover.ts`, `verbs/setup.ts`, `verbs/doctor.ts`, and `cli-core.ts`.
+
+- <a id="d178"></a>**D178 (detail-beside-intent): The detail file lives beside its build's `intent.md`, and the
+  record copies its links as written.** `detailPath(root, slug?)` and `clearDetail` resolve through the build's
+  folder: `builds/<slug>/detail.md`, or `local/detail.md` for a local session, ignored by the sidecar's file and in
+  sight in the editor. The footer, the `--stop` and `--harvest` refusals, harvest's own refusals, the turn nudges
+  and a new line at `build` (`the step's detail file is …`) print the resolved path. `src/lib/links.ts`,
+  `recordText` and their test are deleted, so `checkpoint` and `harvest` copy the file's links into the build log
+  as written, and the build skill writes a link from the build folder, where both files now sit. A flat
+  `.plumbbob/detail.md` an earlier plumbbob left is moved into the cursor's build or `local/`, never over a file and
+  only into a folder that exists ([**D179 (move-on-first-verb)**](#d179)). This moves the file
+  [**D81 (detail-file)**](#d81) named and retires [**D116 (links-re-rooted)**](#d116). *because* a person follows a
+  link to the file during a build and it describes one build; a session holding several builds through `use` could
+  read another build's detail while the file was flat, and once the file and the log share a folder a link needs
+  no re-aiming. Rob declined re-aiming the card's links as well, on 2026-12-12. *Tagged in* `sidecar.ts`,
+  `orient.ts`, `verbs/checkpoint.ts`, `verbs/handoff.ts`, `verbs/harvest.ts`, `verbs/turn.ts`, `verbs/build.ts`,
+  `verbs/status.ts`, the `build` skill, and `docs/presentation.md`.
+
+- <a id="d179"></a>**D179 (move-on-first-verb): The first verb to run moves an old layout, and a move never lands
+  over a file.** Each verb that finds its root through git calls `findRoot`, which runs `migrateLayout(root)`
+  first: each control file moves to its new path when the destination is absent, a flat `detail.md` moves into its
+  build's folder, and the ignore file is written in the same pass. `STATE` alone is not the probe, since a repo at
+  rest holds a flat `TURN`, `PROMPT` and `RELAY` with no `STATE`; when nothing needs moving, the pass costs one
+  filesystem call. `moveIfAbsent` takes a file's destination atomically: it links the file there, which fails when
+  anything already has that name, and only then unlinks the old path, so a fresh `TURN` written between a check and
+  the move survives, where a rename would replace it. `doctor`'s `moveInto` uses the same helper. The `/detail.md`
+  line is written whenever a flat `detail.md` remains, not only when the pass moved something, since a model on
+  older skill text can write one after the move and a later commit would otherwise take it. `hasSession` and
+  `findSessionRoot` look at the new path and then the old, and so do both shell hooks, since a hook can fire before
+  any verb has run; the turn hook gains no git call. *because* one layout per reader keeps every reader simple, and
+  a move that cannot overwrite cannot lose a park line or a stamp ([**C4 (never-destroy)**](#c4), held in the build
+  as `nothing-lost`). The atomic move and the flat-detail line came from the read of the migrations at the build's
+  second stop. *Tagged in* `sidecar.ts`, `verbs/doctor.ts`, and both shell hooks.
+
+- <a id="d180"></a>**D180 (old-lines-stay): Lines an earlier plumbbob wrote to `info/exclude` stay, except the
+  blanket `.plumbbob/` line.** The per-file lines ignore paths nothing writes any more, `.check/` among them, and
+  are left alone. The blanket line an earlier `start --local` wrote is a failing row in `doctor` and an advisory in
+  `setup`, and `doctor --migrate` removes that one line. `doctor` also reports an old flat `--local` session, and
+  `--migrate` moves it into `local/` file by file, never over a file
+  ([**D177 (local-in-its-folder)**](#d177)). It tells that session from the layout from before `builds/` by a check
+  of its own, since a local start no longer seeds the `settings.json` that once told them apart. *because* the
+  blanket line is the leak itself and would hide the new layout's tracked folders in every checkout, while the
+  per-file lines cost nothing and name only paths that are gone. *Tagged in* `verbs/doctor.ts` and
+  `verbs/setup.ts`.
+
+- <a id="d181"></a>**D181 (state-dir-env): `PLUMBBOB_STATE_DIR` moves the state's root for every verb and hook.**
+  `sidecarRoot` returns the variable's value, a relative one resolved against the repo root, and `start` creates a
+  missing directory. A value inside the work tree, the repo root itself included and symlinks resolved, is refused
+  before dispatch by every verb but `init`, `turn` and `relay`: `init` reads no session, and the two hooks exit 0
+  by contract and find no session there. A session under a moved root is a local one, and it writes no ignore file
+  and seeds no settings. `turn`, `relay` and both shell hooks cannot reach a moved root by walking up the tree, so
+  with the variable set they take the state from it and the repo root from one git call for the top of the work
+  tree, the only one the build's `hooks-never-wedge` constraint allowed; unset, they stay git-free. No
+  `--state-dir` flag sets it. *because* an environment variable is the one setting a driver can hand to the shim's calls,
+  the model's session and the hooks at once, a flag set on one verb is one no later verb could find, nothing
+  outside the repo can be tracked, and a path inside the tree reopens the question of who ignores it. *Tagged in*
+  `sidecar.ts`, `cli-core.ts`, `git.ts`, `verbs/start.ts`, `verbs/turn.ts`, `verbs/relay.ts`, both shell hooks,
+  `docs/drivers.md`, and `docs/cli-reference.md`.
+
+- <a id="d182"></a>**D182 (settings-stay-home): Under a moved root, the settings and the project agents are still
+  read from the repo.** `.plumbbob/settings.json`, `settings.local.json` and `.plumbbob/agents/` resolve through
+  `repoSidecar`, and `start` writes none of them. `revert`'s protection of the folder and `acp`'s probe and dirty
+  check read the repo's folder too. *because* the check command, `contractPaths` and the project agents are the
+  team's and belong to the code, not to one task's session. *Tagged in* `settings.ts`, `agents.ts`,
+  `verbs/revert.ts`, and `verbs/acp.ts`.
+
+- <a id="d183"></a>**D183 (guard-by-baseline): A moved root that holds another repo's or another worktree's
+  session is refused.** Before dispatch, a verb that finds a session under `PLUMBBOB_STATE_DIR` whose recorded
+  baseline is not a commit in this repo refuses and names both. `start` records the branch `HEAD` names in
+  `.state/BRANCH`, in both layouts, a marker of its own so no other file's format changes, and clears an older one
+  on a detached `HEAD`. Under a moved root the guard refuses when the recorded branch and this worktree's are both
+  named and differ, and falls back to the baseline alone when either is not; the refusal says what to do after a
+  rename, which is to write the new name to that file. The hooks do not run the guard, since its baseline check
+  would cost a second git call, so under another repo's state dir a hook may still tick that session's `TURN`
+  while every verb that acts on it refuses. *because* a state dir pointed at the wrong repo would otherwise land one
+  task's steps on another's tree, a commit reads the same from the host and from inside a container where an
+  absolute path would not, and worktrees of one repo hold each other's baselines while a task's worktree has a
+  branch of its own (Rob's answer of 2026-12-12). *Tagged in* `sidecar.ts`, `cli-core.ts`, `git.ts`, and
+  `verbs/start.ts`.
+
+- <a id="d184"></a>**D184 (path-printed-not-composed): The model never composes a state path; the CLI prints each
+  one.** `status`, the build ending, `handoff`'s footer, the refusals, the notices and the remedies build every
+  state path from the root helpers through `shownPath`, `shownState` and `shownBuilds`, and help text names the
+  default and says so. The red proof's refusal gains a line, `its output is in …`, naming `proof.txt` where it
+  lies. The skills name the CLI line that prints each path (the build ending's `the step's detail file is …`, the
+  card's `more details` link, `start`'s `frame and decide in …`, the check's `raw output:`, the red proof's
+  `its output is in …`) and show the default form once, and `test/contract/skills.test.ts` pins that no skill names
+  the flat `.plumbbob/detail.md` or the `.check/` output. *because* a literal path in ten skills is right only while
+  there is one path, and only the CLI knows which one it is. *Tagged in* `sidecar.ts`, `check.ts`, `cli-core.ts`,
+  the verbs that print a notice, the skills, and `docs/skills-reference.md`.
+
+- <a id="d185"></a>**D185 (state-line-when-moved): Under a moved root, `status` and every turn say where the state
+  is.** `status` prints `state: <dir>` beneath its dashboard, and the turn hook opens every typed turn's context
+  with it, the directory named as given ([**D191 (state-paths-as-given)**](#d191)); with the variable unset, both
+  print what they printed before. The plan said a session's first turn. The hook cannot tell a first prompt from a
+  later one, since `TURN` carries over from one session to the next, and once per session would need a marker the
+  plan never listed, so the line rides every turn at about ten tokens; Rob approved that at the pause of the build's
+  step 8. A driver's headless call is one prompt per session, so for a driver every turn is a first turn anyway.
+  *because* a line renders when it says something new, and a moved root is the one fact a person or a model cannot
+  see from the tree. *Tagged in* `verbs/status.ts`, `verbs/turn.ts`, and `test/evals/helpers/anatomy.ts`.
+
+- <a id="d186"></a>**D186 (keep-local-ignores-the-build): `start --local` typed on an open tracked session adds that
+  build's folder to the ignore file and moves nothing.** The `keep it local` move of
+  [**D117 (publish-on-the-card)**](#d117) writes `/builds/<slug>/` to the sidecar's ignore file in place of the
+  blanket `.plumbbob/` exclude, so that one build stays untracked where it is, mid-plan, every build beside it stays
+  tracked, and the plan and finish commits land record-only. `buildFolderIgnored` reads it as record-only, as it
+  reads a session in `local/`. *because* the build stays where it is, and the blanket line it wrote before is the
+  leak [**D176 (ignore-in-the-sidecar)**](#d176) closes (Rob's answer of 2026-12-12). *Tagged in* `verbs/start.ts`
+  and `sidecar.ts`.
+
+- <a id="d187"></a>**D187 (evidence-beside-the-build): A step's evidence stays beside its build.** It lives at
+  `builds/<slug>/evidence/` or `local/evidence/`, where [**D157 (evidence-is-shown)**](#d157) put it, ignored by the
+  sidecar's `/builds/*/evidence/` line the way `detail.md` is, and not under `.state/`. Under a moved root,
+  `agent run` keeps an entry whose path resolves inside the build's evidence folder, where it once refused any absolute
+  path, and names it as [**D191 (state-paths-as-given)**](#d191) says. *because* evidence is what an agent saved
+  for a person to look at, the build log links each file, and the envelope already hands an agent the folder by its
+  path (Rob's answer of 2026-12-12). *Tagged in* `agents.ts`, `sidecar.ts`, and `verbs/agent.ts`.
+
+- <a id="d188"></a>**D188 (json-keys-frozen): The keys of `plumbbob.status/1` and their types are frozen, and a
+  path printed inside the card's text follows its file.** With the variable set or unset and in either layout,
+  `status --json` carries the same keys of the same types, and a test compares the two shapes. `card.text` links
+  through the value given under a moved root and through `.plumbbob/builds/<slug>/` when unset. *because* runciter
+  parses the JSON (the build's `status-json-stays` constraint), and holding the card's bytes still under `--local`
+  would print a link to a file that is not there (Rob's answer of 2026-12-12). *Tagged in* `verbs/status.ts` and
+  `verbs/handoff.ts`.
+
+- <a id="d189"></a>**D189 (two-layouts-reported): Control files present in both layouts are reported, and nothing
+  merges them.** `doctor` carries a failing row that names the layout this CLI reads and says to check the plugin
+  version on the other host; `controlInBothLayouts` also counts a flat `detail.md` beside the build's. `status` and
+  the turn hook print one advisory in the same words while the condition holds, for about twenty `existsSync` calls
+  and no git call. *because* an older plumbbob on the same repo sees no session in `.state/` and opens a second one
+  in the old layout, [**D179 (move-on-first-verb)**](#d179) rightly leaves those files where they are, and two
+  sessions with no word about them is the confusion GitHub issue #13 was. A row in `doctor` alone proved too quiet:
+  Rob met the case live on 2026-12-12, and the advisory followed. *Tagged in* `sidecar.ts`, `verbs/doctor.ts`,
+  `verbs/status.ts`, and `verbs/turn.ts`.
+
+- <a id="d190"></a>**D190 (stage-around-uncovered): Where the repo's own ignore file lacks a line, staging goes
+  around the uncovered paths.** In a repo that tracks `.plumbbob/.gitignore`, `checkpoint`, `finish` and the plan
+  commit stage with an `:(exclude)` path for each plumbbob path git does not ignore, read from git by
+  `unignoredControl`, and the ending carries one advisory naming `doctor`, which lists the lines the file lacks. A
+  path the repo covers its own way (its root ignore file, a global excludes file) reads as covered. *because* that
+  file is the repo's and stays untouched (the build's `tracked-ignore-is-theirs` constraint), `git add -A` would
+  otherwise sweep `.state/` into a step commit, and 0.9.2 promised that an upgrade mid-build cannot do that (Rob's
+  answer of 2026-12-12). *Tagged in* `git.ts`, `sidecar.ts`, `verbs/checkpoint.ts`, and `verbs/finish.ts`.
+
+- <a id="d191"></a>**D191 (state-paths-as-given): Under a moved root, a state file is named as the path given
+  joined to the file.** A card, the build log, a notice and the agent envelope name a file under
+  `PLUMBBOB_STATE_DIR` as the variable's value as given joined to the file's path inside it, through `shownPath`,
+  and `docs/drivers.md` says it is the view of whoever ran the verb; a link to a work file stays relative to the
+  repo root. With the variable unset, `shownPath` prints the repo-relative bytes it printed before. *because* a file
+  outside the repo has no relative form from it, and an absolute path differs between a container and its host
+  (Rob's answer at the build's second stop, 2026-12-12). *Tagged in* `sidecar.ts`, `verbs/handoff.ts`,
+  `verbs/status.ts`, `verbs/turn.ts`, `agents.ts`, and `docs/drivers.md`.
+
+- <a id="d192"></a>**D192 (check-output-under-state): plumbbob writes no ignore at the repo root, and its own check
+  output goes under `.state/check/`.** The built-in gate, pointed there through checkride's `out` option, the
+  override and plan-drift summaries, and the proof record and its output all write under `.state/check/`.
+  `readCheckSummary` still reads a summary the repo's own checkride left in `.check/`, and the newer of the two by
+  its timestamp wins, plumbbob's on a tie or when neither carries one. checkride's scratch for its opt-in
+  `snippets` and `smoke` slots, and its gate hook's `.dirty` marker, still land in `.check/`. An existing clone keeps
+  the `.check/` line an older plumbbob wrote to `info/exclude` ([**D180 (old-lines-stay)**](#d180)); a fresh clone
+  whose own check tool writes an unignored `.check/` sees it committed by the next checkpoint, and the Verdict reads
+  the seam as strayed. *because* a repo's own check tool and its output are that repo's configuration, while the
+  built-in gate's output is plumbbob's to keep self-contained (Rob's direction of 2026-12-12, confirmed at the
+  build's second stop). *Tagged in* `check.ts`, `orient.ts`, `sidecar.ts`, and `docs/state-and-git.md`.
 
 ### Superseded
 

@@ -13,7 +13,7 @@ step boundaries. The antidote to "my plan got lost in the noise."
 
 # Build log: One folder for the state
 
-**Current step:** 11 — docs: the layout, the ignore file, and the state dir
+**Current step:** 12 — docs(decisions): record the layout and the state dir
 **Heavy check:** checkride (set a "check" key in .plumbbob/settings.json to override)
 
 ## Steps
@@ -33,7 +33,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - ☑ 8. feat(status): say where the state is when it has moved
 - ☑ 9. fix(skills): the skills name no state path of their own
 - ☑ 10. fix(notices): notices and remedies print the resolved path
-- ☐ 11. docs: the layout, the ignore file, and the state dir
+- ☑ 11. docs: the layout, the ignore file, and the state dir
 - ☐ 12. docs(decisions): record the layout and the state dir
 - ☐ 13. test: the upgrade matrix
 - ☐ 14. test(evals): the sweep and the live run
@@ -53,6 +53,7 @@ check green + checkpoint taken, via `/plumbbob:verify` or `/plumbbob:build`.)*
 - [ ] moveFlatDetail files a stale flat detail.md under the cursor's build, which a later record could log against the wrong build (C2 read, phase 6)
 - [ ] under another repo's state dir the turn hook still ticks that session's TURN and MARK, since the guard needs a git call the hooks may not make; worth a line in docs/drivers.md (step 13 draft)
 - [ ] D11 names status as a printer of the resolved path, but status prints no detail or build-folder path, nothing names the detail path before the plan's first cold read, and report.md's path prints only once finish writes it, so those skills compose it from intent.md's folder (step 9 report)
+- [ ] rules/one-sidecar-root.yml, rules/no-gitignore.yml and test titles in state-dir, status, turn, eval-helpers and evidence tests still cite the build's own D numbers (D1, D10, D12, D17, D19), now D174, D183, D185, D189, D191; the refs scanner skips them (step 12 report)
 
 ## Harvest  *(run `/plumbbob:harvest` at each step boundary, after green)*
 
@@ -346,3 +347,4 @@ folder, so it rides the branch into the PR.)*
 
 - 2026-12-13 — step 9 checkpointed · 49d9ea7f1 — fix(skills): the skills name no state path of their own (1 red, 38m)
 - 2026-12-13 — step 10 checkpointed · 199d89f2f — fix(notices): notices and remedies print the resolved path (3m)
+- 2026-12-13 — step 11 checkpointed · a95deeeb5 — docs: the layout, the ignore file, and the state dir (4m)

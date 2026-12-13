@@ -6,7 +6,7 @@
   },
   "source": {
     "path": ".plumbbob/builds/2026-12-12-one-folder-for-the-state/intent.md",
-    "sha256": "afd772384a5e0d8545bba7e504c5f01d70ba1536a5e7b56961d7973f01cad97f"
+    "sha256": "2eea77096cc72120b21c341cc0921bc543ceb96484b2314edc714c9862ea79e0"
   },
   "contract_paths": [],
   "decisions": [
@@ -386,7 +386,7 @@
         "33 files and 363 lines under `docs/` and `site/` name a path today. Beyond the pages the spec lists (`cli-reference`, `troubleshooting`, `learn/`, `architecture`, `glossary`, `site/`): `happy-path.md` 20, `runs.md` 17, `site/api.html` 16, `agents.md` 10, `cli-only.md` 8, `techniques.md` 6, `faq.md` 5, `local-model-review.md` 5, `acp.md` 4, `install.md` 3, and one each in `reach.md`, `research.md` and `media/README.md`; then `README.md`, `builtin-agents/README.md`, and the READMEs under `examples/`. The root `.gitignore` carries a comment citing D33 (info-exclude) that is reworded.",
         "not this step's: `docs/decisions.md` (step 12), `docs/skills-reference.md` (step 9), `docs/presentation.md`'s foot (step 5; its other mentions are here), the receipts under `docs/evals/`, and `docs/voice/`."
       ],
-      "landed": false
+      "landed": true
     },
     {
       "id": "step-12",
