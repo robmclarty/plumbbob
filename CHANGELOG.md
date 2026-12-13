@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.3] - 2026-12-13
+
+- **Changed:** the bundled checkride moves from 0.20.0 to 0.27.1. plumbbob's built-in gate,
+  which checks a repo with no `check` setting, runs that copy in-process, so such a repo is
+  now gated by the release its own `pnpm check` most likely runs. It brings checkride's
+  0.26.0 fixes: a `--json` report over 64 KiB arrives whole on a pipe, a signal to a run
+  stops the checks it started, and a baseline changed during a run is not written over.
+  A markdown link that resolves outside the git work tree now fails `links`, and a check's
+  `outputFile` must be a plain path inside the output directory, so a repo gated by the
+  built-in copy may see either for the first time.
+
 ## [0.18.2] - 2026-12-12
 
 - **Added:** `finish` files a `--local` session's record under
