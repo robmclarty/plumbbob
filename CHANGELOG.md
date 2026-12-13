@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.2] - 2026-12-12
+
+- **Added:** `finish` files a `--local` session's record under
+  `.plumbbob/local/done/<date>-<title>/` once the session is closed, so the next
+  `start --local` opens on an empty folder and each finished record keeps a folder of its
+  own under the ignore line `local/` already has. A second record of the same name gets
+  `-2`, and nothing is filed over another. D193 (local-record-filed).
+- **Changed:** `start --local` refuses while `.plumbbob/local/` still holds a record, as a
+  moved root already did, instead of writing over it. The overwrite lost the plan and the
+  log, since the finish commit's body carries the record only when one is piped in, and
+  left the old stats and report to read as the new session's. D177 (local-in-its-folder)
+  is revised to say so. C4 (never-destroy).
+- **Changed:** `finish` no longer tells a record git ignores that it rides the branch: a
+  build kept local, or a repo that ignores `.plumbbob/`, reads `stays here, untracked`,
+  and a record under a moved root `stays outside the repo`.
+- **Fixed:** an old session whose first run after upgrading to 0.18 is the turn hook no
+  longer leaves `.plumbbob/.state/` visible to git until the next commit. The next verb
+  writes the ignore file whenever `.state/` is there and the file lacks its line.
+- **Fixed:** the move into the new layout copies a file without overwriting where a
+  filesystem refuses hard links, instead of leaving it behind with no notice.
+- **Fixed:** `doctor --migrate` keeps a symlinked `info/exclude` a link, and names a lone
+  file left in `archive/` in the singular. `setup`'s help names the ignore file it writes,
+  not `info/exclude`.
+
 ## [0.18.1] - 2026-12-12
 
 - **Fixed:** `doctor --migrate` no longer deletes what it cannot carry forward. The legacy
