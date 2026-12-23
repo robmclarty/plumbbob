@@ -6,13 +6,11 @@
 > already storyboard's job?
 >
 > Date: 2026-12-13. Status: a sketch, not a plan. Companions:
-> [`14-acp-host-and-polished-ux.md`](./14-acp-host-and-polished-ux.md) (the ACP host and the
-> pause), [`17-proof-reach-and-research.md`](./17-proof-reach-and-research.md) (research before
-> a plan), [`19-orchestrating-the-orchestrator.md`](./19-orchestrating-the-orchestrator.md)
-> (candidate builders and deterministic selection), and
-> [`21-acp-runciter-numen-and-the-board.md`](./21-acp-runciter-numen-and-the-board.md) (the
-> click's trust boundary). Storyboard's research lenses are its
-> `docs/specs/research_lenses.md`.
+> `14-acp-host-and-polished-ux.md` (the ACP host and the pause),
+> `17-proof-reach-and-research.md` (research before a plan),
+> `19-orchestrating-the-orchestrator.md` (candidate builders and deterministic selection), and
+> `21-acp-runciter-numen-and-the-board.md` (the click's trust boundary). Storyboard's research
+> lenses are its `docs/specs/research_lenses.md`.
 >
 > Source: DHH on the Lex Fridman podcast, episode 501, around the discussion of vague intent,
 > iterative design and choosing among three options:
