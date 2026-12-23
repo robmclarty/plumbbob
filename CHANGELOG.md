@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.4] - 2026-12-22
+
+- **Added:** `doctor` warns about a `claude` on PATH older than 2.1.163, the first on which
+  the relay check can hold a turn that ends without its card, and names the command that
+  updates it. The loop runs on an older one, so the row counts no problem.
+- **Changed:** the README and the install guide open on the three things needed first, which
+  neither install route brings with it: Claude Code 2.1.163 or newer, Node.js 22.18 or
+  newer, and git. The guide had called Node the only requirement.
+- **Fixed:** `doctor` no longer passes on a machine with no Claude Code. `plumbbob init`
+  makes a link that resolves whether or not anything will load it, so the report read as
+  healthy there. Its first row now looks for Claude Code itself: a `claude` on PATH that
+  answers `--version`, or the `~/.claude.json` Claude Code writes wherever it runs, since an
+  editor such as Zed carries its own copy and puts nothing on PATH. With neither, the row
+  names the setup page and `doctor` exits 1.
+
 ## [0.18.3] - 2026-12-13
 
 - **Changed:** the bundled checkride moves from 0.20.0 to 0.27.1. plumbbob's built-in gate,
