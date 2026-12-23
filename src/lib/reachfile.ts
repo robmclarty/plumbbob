@@ -10,7 +10,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { askAtis } from './check.ts'
+import { askTool } from './check.ts'
 import { parseStepSeam } from './intent.ts'
 import { parseSteps } from './orient.ts'
 import { mergeReach, parseReachAnswer, parseStoredReach, serializeReach, stepsToAsk, type ReachAnswer, type StoredReach } from './reach.ts'
@@ -41,7 +41,7 @@ export function readReach(root: string, slug?: string | null): StoredReach | nul
 
 /** The version the atis on PATH reports, or null when it cannot be asked. */
 export function atisVersion(root: string, timeoutMs: number = VERSION_TIMEOUT_MS): string | null {
-  const call = askAtis(root, ['--version'], timeoutMs)
+  const call = askTool('atis', root, ['--version'], timeoutMs)
   const version = call.ok ? call.stdout.trim() : ''
   return version.length > 0 ? version : null
 }
@@ -49,7 +49,7 @@ export function atisVersion(root: string, timeoutMs: number = VERSION_TIMEOUT_MS
 /** One step's answer from atis: the answer, nothing usable, or a failure that ends the pass. */
 function askStep(root: string, seam: ReadonlyArray<string>, timeoutMs: number): ReachAnswer | 'skip' | 'stop' {
   // The `--` ends atis's flags: a seam path that opens on a dash is a path, never an option.
-  const call = askAtis(root, ['reach', '--json', '--', ...seam], timeoutMs)
+  const call = askTool('atis', root, ['reach', '--json', '--', ...seam], timeoutMs)
   if (!call.ok) {
     return call.fatal ? 'stop' : 'skip'
   }

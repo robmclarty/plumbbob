@@ -6,7 +6,8 @@
 //    hooks.json). doctor verifies the link resolves to a package carrying the manifest,
 //    the skills, and the hooks, and names the fix for anything missing. The failure
 //    class it exists for is SILENT (a `/plumbbob:status` that opens an empty dashboard
-//    because the plugin never linked).
+//    because the plugin never linked). Claude Code itself is looked for first, since a
+//    link resolves just as well on a machine with nothing to load it.
 //
 // 2. The repo sidecar layout. plumbbob keeps its per-repo state in a `.plumbbob/`
 //    sidecar: a tracked artifact plane (settings.json plus one `builds/<slug>/` folder
@@ -76,7 +77,7 @@ import {
 import { gateDetectsTools } from '../lib/check.ts'
 import { contractIssues, contractPaths } from '../lib/contract.ts'
 import { atisVersion } from '../lib/reachfile.ts'
-import { marketplacePlumbbob } from '../lib/plugins.ts'
+import { belowFloor, CLAUDE_FLOOR, claudeHasRun, claudeVersion, marketplacePlumbbob } from '../lib/plugins.ts'
 import { gitPath, hasCommit, isTracked, stagePath } from '../lib/git.ts'
 import {
   findRoot,
@@ -119,8 +120,15 @@ import { resolveBoolean, resolveRecord, resolveString, settingsPath, SETTINGS_SC
  */
 export type GateEnv = NonNullable<Parameters<typeof runDoctor>[0]['env']>
 
-// One printable doctor row; `fix` prints under a failed check.
+// One printable doctor row. A failed one is `✗` with its fix beneath; one that is
+// ok and carries a fix all the same is a `○` warning, and never counted.
 type Check = { readonly ok: boolean; readonly label: string; readonly fix?: string }
+
+/** A check as doctor prints it: its mark and label, and the fix beneath when it has one. */
+function checkRow(c: Check): string {
+  const mark = !c.ok ? '✗' : c.fix === undefined ? '✓' : '○'
+  return `  ${mark} ${c.label}${c.fix === undefined ? '' : `\n      → ${c.fix}`}`
+}
 
 /**
  * Resolve a directory shipped inside the plumbbob package (for example its skills/).
@@ -199,6 +207,33 @@ function wiredEvents(path: string): ReadonlyArray<string> {
   } catch {
     return []
   }
+}
+
+/**
+ * The report's first row: is there a Claude Code here to load the plugin?
+ *
+ * A `claude` on PATH that answers is the plain case, and its version is worth
+ * printing. One too old for the relay check is a warning and not a failure: the
+ * loop still runs, and the session may be on an editor's newer copy. Such an
+ * editor can put nothing on PATH, so the file every copy writes when it runs
+ * passes too, and the row says that is all it saw. The session's own environment
+ * is never read for this: a verb behaves the same inside a session and out of one.
+ */
+function claudeCheck(cwd: string): Check {
+  const version = claudeVersion(cwd)
+  if (version !== null) {
+    const label = `Claude Code ${version} on PATH`
+    return belowFloor(version)
+      ? { ok: true, label: `${label}: before ${CLAUDE_FLOOR} the relay check cannot hold a turn that ends without its card`, fix: 'update it: claude update' }
+      : { ok: true, label }
+  }
+  return claudeHasRun(process.env.HOME ?? homedir())
+    ? { ok: true, label: 'Claude Code has run here (~/.claude.json); no `claude` on PATH answered, as when an editor carries its own copy' }
+    : {
+        ok: false,
+        label: 'Claude Code not found: no `claude` on PATH answered, and no ~/.claude.json shows it has run here',
+        fix: 'install it (https://code.claude.com/docs/en/setup), or start it once if it is already installed',
+      }
 }
 
 /**
@@ -1070,11 +1105,9 @@ export async function doctor(
   env?: GateEnv,
   tiers: AgentTiers = {},
 ): Promise<number> {
-  const checks = pluginChecks()
+  const checks = [claudeCheck(cwd), ...pluginChecks()]
   const out: string[] = ['plumbbob doctor — plugin install']
-  for (const c of checks) {
-    out.push(c.ok ? `  ✓ ${c.label}` : `  ✗ ${c.label}\n      → ${c.fix}`)
-  }
+  out.push(...checks.map(checkRow))
 
   const sidecar = sidecarReport(cwd, args.includes('--migrate'))
   out.push(...sidecar.lines)

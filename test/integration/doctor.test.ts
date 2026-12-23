@@ -6,14 +6,20 @@
 // HOME is pinned per test; subprocess-driven per D14 (throwaway-repo-tests).
 
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { fakeClaudeBin } from '../helpers/fake-claude.ts'
 import { cleanupFixtures, makeNonGitDir, runCli } from '../helpers/fixture-repo.ts'
+import { cleanupTempRepos } from '../helpers/temp-repo.ts'
 
 afterAll(cleanupFixtures)
+afterAll(cleanupTempRepos)
 
-function doctorIn(home: string): ReturnType<typeof runCli> {
-  return runCli(makeNonGitDir(), ['doctor'], { HOME: home })
+// The `claude` on PATH is a fake, so this machine's own never decides a test.
+const CLAUDE = fakeClaudeBin()
+
+function doctorIn(home: string, claudeBin = CLAUDE): ReturnType<typeof runCli> {
+  return runCli(makeNonGitDir(), ['doctor'], { HOME: home, PATH: `${claudeBin}${delimiter}${process.env['PATH'] ?? ''}` })
 }
 function initIn(home: string, ...flags: string[]): void {
   runCli(makeNonGitDir(), ['init', ...flags], { HOME: home })
@@ -43,6 +49,17 @@ describe('plumbbob doctor — global plugin link', () => {
     expect(stdout).toMatch(/plugin manifest present/i)
     expect(stdout).toMatch(/skills present/i)
     expect(stdout).toMatch(/hooks present \(hooks\/hooks.json: .*Stop; auto-registers\)/i)
+  })
+
+  it('fails after init on a machine with no Claude Code', () => {
+    const home = makeNonGitDir()
+    initIn(home) // leaves ~/.claude/, which must not read as Claude Code itself
+    const { stdout, status } = doctorIn(home, fakeClaudeBin('exit 127'))
+
+    expect(status).toBe(1)
+    expect(stdout).toContain('✗ Claude Code not found')
+    expect(stdout).toContain('✓ linked') // the link is sound; there is nothing to load it
+    expect(stdout).toContain('1 problem(s)')
   })
 
   it('flags a link that does not resolve to a plumbbob package', () => {

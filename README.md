@@ -82,6 +82,12 @@ and then drives it by hand, the two side by side.
 
 ## Install
 
+You need three things first, and neither route below installs them:
+
+- **Claude Code 2.1.163 or newer.** PlumbBob is a plugin, and Claude Code is what loads it.
+- **Node.js 22.18 or newer, on your PATH.** The bundled CLI runs on it.
+- **git.** A session lives in a repo, and every step lands there as its own commit.
+
 PlumbBob installs **once, globally** (like `gh` or your dotfiles), and both routes
 register a Claude Code plugin named `plumbbob`, so pick one. From inside Claude Code, the
 marketplace:

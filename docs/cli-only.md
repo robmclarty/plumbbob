@@ -35,9 +35,10 @@ npm i -g plumbbob
 plumbbob doctor
 ```
 
-`plumbbob init` links the plugin into Claude Code; skip it. `doctor` reports
-`not linked` and exits 1 only when no plugin is linked at all, neither a skills-dir link
-nor a marketplace install; on such a machine that line is expected. Beneath it, the slot
+`plumbbob init` links the plugin into Claude Code; skip it. Two lines at the top of
+`doctor`'s report are then expected: `Claude Code not found` on a machine without it, and
+`not linked` where no plugin is linked at all, neither a skills-dir link nor a marketplace
+install. Each is a counted problem, so `doctor` exits 1. Beneath them, the slot
 table says what a green gate covers here, and the latch line reads `○ latch: dormant`
 until a hook has ticked the ledger. `start` refuses a directory that is not a git repo,
 a repo with no commits, and a dirty tree (`--allow-dirty` overrides the last).

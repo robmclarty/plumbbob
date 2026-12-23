@@ -8,11 +8,19 @@ reference.
 
 ## Prerequisites
 
-**Node.js ≥ 22.18 on your PATH** is the one external requirement, on either install
-path: the `plumbbob`/`pb` shims run the bundled CLI as `node dist/cli.js`, so a
-missing or too-old Node is the only thing that stops the binary from running; nothing
-here installs Node for you. Everything the CLI itself needs is bundled, including the
-`checkride` check gate, so there is no separate build, config, or API key to set up.
+Three things have to be on the machine first, on either install path, and nothing here
+installs them for you:
+
+- **Claude Code 2.1.163 or newer.** PlumbBob is a plugin, so Claude Code is what loads the
+  skills and runs the hooks. Before 2.1.163 it drops what the `Stop` hook sends back, so
+  nothing holds a turn that ended without its card, and `doctor` says so. The CLI alone
+  needs no Claude Code: [`cli-only.md`](cli-only.md) drives one build from a plain terminal.
+- **Node.js 22.18 or newer, on your PATH.** The `plumbbob`/`pb` shims run the bundled CLI
+  as `node dist/cli.js`, so a missing or too-old Node stops the binary from running.
+- **git.** A session lives in a repository, and every step lands there as a commit.
+
+Everything the CLI itself needs is bundled, including the `checkride` check gate, so there
+is no separate build, config, or API key to set up.
 
 ## Before your first session
 
@@ -120,9 +128,10 @@ plumbbob doctor
 
 ![/plumbbob:doctor on a healthy install](media/doctor.svg)
 
-`doctor` works for either install path: it confirms a marketplace plugin, or checks
-that the skills-dir link resolves to the plugin manifest, the skills, and the hooks
-(flagging a double-install collision), and prints the exact fix for anything broken.
+`doctor` works for either install path. It looks for Claude Code first, then confirms a
+marketplace plugin, or checks that the skills-dir link resolves to the plugin manifest,
+the skills, and the hooks (flagging a double-install collision), and prints the exact fix
+for anything missing or broken.
 The terminal command above is for the **global / skills-dir** install; a
 **marketplace** plugin puts the CLI on PATH only *inside a Claude Code session*, so
 run **`/plumbbob:doctor`** there instead. Run it first if a skill ever opens with

@@ -7,11 +7,12 @@ you the fix itself. **Start here:**
 plumbbob doctor
 ```
 
-`doctor` is read-only and understands **both install paths**. It checks that the skills-dir
-link resolves to a package carrying the manifest, the skills, and `hooks/hooks.json` with its
-four events; it also accepts a **marketplace-only** install as a passing state, flags a
-double-install **collision** when both are present, and prints the exact `→ fix` for anything
-broken. Run it first whenever a `/plumbbob:*` skill misbehaves.
+`doctor` is read-only and understands **both install paths**. It looks for Claude Code
+itself, then checks that the skills-dir link resolves to a package carrying the manifest,
+the skills, and `hooks/hooks.json` with its four events; it also accepts a
+**marketplace-only** install as a passing state, flags a double-install **collision** when
+both are present, and prints the exact `→ fix` for anything missing or broken. Run it
+first whenever a `/plumbbob:*` skill misbehaves.
 
 **Where to run it.** A terminal `plumbbob doctor` works only for the **global / skills-dir**
 install (`npm i -g plumbbob`). A **marketplace** plugin puts the CLI on PATH *only inside a

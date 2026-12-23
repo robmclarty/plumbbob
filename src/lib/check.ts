@@ -24,8 +24,9 @@
 // a file behind it, or a plan that fails its checks, is red before the gate runs.
 // Behind the gate, `checkpoint` runs the landing step's proof command through
 // the same shell, and that run leaves its own record in the same folder.
-// One more subprocess lives here because this is where the gate's do: the
-// optional question to atis about a step's reach, asked quietly and never held to.
+// One more subprocess lives here because this is where the gate's do: a question
+// to a tool on PATH, asked quietly (atis about a step's reach, `claude` for its
+// version, which doctor reports).
 
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -605,24 +606,24 @@ function hasFlags(flags: CheckFlags): boolean {
   )
 }
 
-/** What one call to atis came to: its stdout, or a failure and whether asking again is pointless. */
-export type AtisCall =
+/** What one call to a tool on PATH came to: its stdout, or a failure and whether asking again is pointless. */
+export type ToolCall =
   | { readonly ok: true; readonly stdout: string }
   | { readonly ok: false; readonly fatal: boolean }
 
 /**
- * Run the `atis` found on PATH at the repo root and hand back what it printed.
+ * Run the `tool` found on PATH in `cwd` and hand back what it printed.
  *
- * atis is optional and its answer is advice, so the call is silent: stderr is
- * dropped, nothing is printed here, and a failure is a value, never a throw.
- * `fatal` is true when atis is not on PATH or ran past `timeoutMs`, the two
- * failures a second call would only repeat; a non-zero exit is not fatal. The
- * arguments go as an argv, with no shell, so a path needs no quoting.
+ * What to make of a missing tool is the caller's call, so this one is silent:
+ * stderr is dropped, nothing is printed here, and a failure is a value, never a
+ * throw. `fatal` is true when the tool is not on PATH or ran past `timeoutMs`,
+ * the two failures a second call would only repeat; a non-zero exit is not
+ * fatal. The arguments go as an argv, with no shell, so a path needs no quoting.
  */
-export function askAtis(root: string, args: ReadonlyArray<string>, timeoutMs: number): AtisCall {
+export function askTool(tool: 'atis' | 'claude', cwd: string, args: ReadonlyArray<string>, timeoutMs: number): ToolCall {
   try {
-    const stdout = execFileSync('atis', [...args], {
-      cwd: root,
+    const stdout = execFileSync(tool, [...args], {
+      cwd,
       encoding: 'utf8',
       timeout: timeoutMs,
       stdio: ['ignore', 'pipe', 'ignore'],

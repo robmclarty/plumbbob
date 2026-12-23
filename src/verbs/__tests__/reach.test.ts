@@ -13,7 +13,7 @@ import { checkpoint } from '../checkpoint.ts'
 import { doctor } from '../doctor.ts'
 import { handoff } from '../handoff.ts'
 import { start } from '../start.ts'
-import { askAtis } from '../../lib/check.ts'
+import { askTool } from '../../lib/check.ts'
 import { parseStoredReach, serializeReach } from '../../lib/reach.ts'
 import { atisVersion, reachJsonPath, readReach, refreshReach } from '../../lib/reachfile.ts'
 import { detailPath, intentPath, readStats, seamPath, stepPath, writeControl } from '../../lib/sidecar.ts'
@@ -87,23 +87,23 @@ function unsha(text: string): string {
 
 const git = (dir: string, args: ReadonlyArray<string>): string => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
 
-describe('askAtis', () => {
+describe('askTool, asking atis', () => {
   it('reports an absent atis as a fatal failure, without throwing', () => {
-    expect(askAtis(makeTempRepo(), ['--version'], 5_000)).toEqual({ ok: false, fatal: true })
+    expect(askTool('atis', makeTempRepo(), ['--version'], 5_000)).toEqual({ ok: false, fatal: true })
     expect(atisVersion(makeTempRepo())).toBeNull()
   })
 
   it('hands back stdout from the atis on PATH, and a non-zero exit as a failure worth another try', () => {
     fake = withFakeAtis()
     const dir = makeTempRepo()
-    expect(askAtis(dir, ['--version'], 5_000)).toEqual({ ok: true, stdout: '9.9.9\n' })
+    expect(askTool('atis', dir, ['--version'], 5_000)).toEqual({ ok: true, stdout: '9.9.9\n' })
     expect(atisVersion(dir)).toBe('9.9.9')
-    expect(askAtis(dir, ['map'], 5_000)).toEqual({ ok: false, fatal: false })
+    expect(askTool('atis', dir, ['map'], 5_000)).toEqual({ ok: false, fatal: false })
   })
 
   it('gives up on an atis that runs past the timeout, and says asking again is pointless', () => {
     fake = withFakeAtis({ reachScript: 'sleep 5' })
-    expect(askAtis(makeTempRepo(), ['reach', '--json', 'a.ts'], 200)).toEqual({ ok: false, fatal: true })
+    expect(askTool('atis', makeTempRepo(), ['reach', '--json', 'a.ts'], 200)).toEqual({ ok: false, fatal: true })
   })
 })
 

@@ -20,6 +20,7 @@ import { setLocalSetting, settingsPath } from '../../lib/settings.ts'
 import { gitPath, headSha } from '../../lib/git.ts'
 import { cleanupTempRepos, makeTempDir, makeTempRepo } from '../../../test/helpers/temp-repo.ts'
 import { captureIoAsync } from '../../../test/helpers/capture-io.ts'
+import { fakeClaudeBin } from '../../../test/helpers/fake-claude.ts'
 
 afterAll(cleanupTempRepos)
 
@@ -101,13 +102,20 @@ const gateEnv: GateEnv = {
   },
 }
 
+// The `claude` doctor finds first on PATH: one that answers, and one that does not.
+const CLAUDE = fakeClaudeBin()
+const NO_CLAUDE = fakeClaudeBin('exit 127')
+
 // pluginChecks reads process.env.HOME, so pinning it to a throwaway home makes the
 // plugin section deterministic no matter what the developer's real ~/.claude holds.
+// The fake `claude` does the same for the row above it, on a machine with Claude
+// Code installed and in CI without.
 async function doctorWithHome(
   home: string,
   cwd: string,
   args: ReadonlyArray<string> = [],
   env?: GateEnv,
+  claudeBin = CLAUDE,
 ): Promise<{ readonly code: number; readonly stdout: string }> {
   const saved = process.env.HOME
   const savedPath = process.env.PATH
@@ -115,7 +123,7 @@ async function doctorWithHome(
   // The gate's probes run `node` off PATH. A version manager's shim (mise,
   // asdf) reads its config under HOME and refuses under a temp one, so the
   // node running this test goes first.
-  process.env.PATH = `${dirname(process.execPath)}${delimiter}${savedPath ?? ''}`
+  process.env.PATH = [claudeBin, dirname(process.execPath), savedPath ?? ''].join(delimiter)
   try {
     return await captureIoAsync(() => doctor(cwd, args, env))
   } finally {
@@ -130,8 +138,15 @@ function linkPath(home: string): string {
   return join(home, '.claude', 'skills', 'plumbbob')
 }
 
-// The installed_plugins.json shape Claude Code writes for marketplace installs.
+// The file Claude Code writes for itself wherever it runs; `plumbbob init` never does.
+function seedClaudeRun(home: string): void {
+  writeFileSync(join(home, '.claude.json'), '{}\n')
+}
+
+// The installed_plugins.json shape Claude Code writes for marketplace installs,
+// beside the file that says it has run.
 function seedMarketplace(home: string, ids: ReadonlyArray<string>): void {
+  seedClaudeRun(home)
   mkdirSync(join(home, '.claude', 'plugins'), { recursive: true })
   writeFileSync(
     join(home, '.claude', 'plugins', 'installed_plugins.json'),
@@ -1156,9 +1171,63 @@ describe('doctor — plugin link (HOME pinned)', () => {
     expect(stdout).not.toContain('sidecar layout')
     expect(stdout).not.toContain('check gate')
     expect(stdout).not.toContain('approval latch') // no worktree ledger to probe
-    // header + the two-line ✗ + blank + summary + PATH note: outside a repo the
-    // sidecar, gate, and latch sections must contribute zero lines, not empty headers.
-    expect(stdout.trimEnd().split('\n')).toHaveLength(6)
+    // header + the Claude Code row + the two-line ✗ + blank + summary + PATH note:
+    // outside a repo the sidecar, gate, and latch sections must contribute zero
+    // lines, not empty headers.
+    expect(stdout.trimEnd().split('\n')).toHaveLength(7)
+  })
+})
+
+// The first row. A link is the case that matters: `plumbbob init` makes one that
+// resolves on a machine with no Claude Code, where the report used to pass.
+describe('doctor — Claude Code', () => {
+  function linkedHome(): string {
+    const home = makeTempDir()
+    mkdirSync(join(home, '.claude', 'skills'), { recursive: true })
+    symlinkSync(CHECKOUT, linkPath(home))
+    return home
+  }
+
+  it('fails a sound link when there is no Claude Code to load it, ahead of every other row', async () => {
+    const { code, stdout } = await doctorWithHome(linkedHome(), overrideRepo(), [], undefined, NO_CLAUDE)
+    expect(code).toBe(1)
+    expect(stdout).toContain(
+      'plumbbob doctor — plugin install\n' +
+        '  ✗ Claude Code not found: no `claude` on PATH answered, and no ~/.claude.json shows it has run here\n' +
+        '      → install it (https://code.claude.com/docs/en/setup), or start it once if it is already installed\n' +
+        '  ✓ linked (',
+    )
+    expect(stdout).toContain('\n\nplumbbob: 1 problem(s)') // the link itself is fine
+  })
+
+  it('names the version of the `claude` on PATH', async () => {
+    const { code, stdout } = await doctorWithHome(linkedHome(), overrideRepo())
+    expect(code).toBe(0)
+    expect(stdout).toContain('plumbbob doctor — plugin install\n  ✓ Claude Code 9.9.9 on PATH\n  ✓ linked (')
+  })
+
+  // The loop runs on an older one, and the session may be on an editor's newer
+  // copy, so the row warns with its fix and the exit code stays where it was.
+  it('warns about a `claude` too old for the relay check, and counts no problem', async () => {
+    const old = fakeClaudeBin("echo '2.1.162 (Claude Code)'")
+    const { code, stdout } = await doctorWithHome(linkedHome(), overrideRepo(), [], undefined, old)
+    expect(code).toBe(0)
+    expect(stdout).toContain(
+      '  ○ Claude Code 2.1.162 on PATH: before 2.1.163 the relay check cannot hold a turn that ends without its card\n' +
+        '      → update it: claude update\n' +
+        '  ✓ linked (',
+    )
+    expect(stdout).toContain('\n\nplumbbob: all checks passed')
+  })
+
+  // An editor carries its own copy and puts no `claude` on PATH. A session there
+  // must never be told that Claude Code is missing.
+  it('passes on the file Claude Code leaves when it runs, with no `claude` to ask', async () => {
+    const home = linkedHome()
+    seedClaudeRun(home)
+    const { code, stdout } = await doctorWithHome(home, overrideRepo(), [], undefined, NO_CLAUDE)
+    expect(code).toBe(0)
+    expect(stdout).toContain('  ✓ Claude Code has run here (~/.claude.json); no `claude` on PATH answered')
   })
 })
 

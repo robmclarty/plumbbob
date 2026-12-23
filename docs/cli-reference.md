@@ -1249,9 +1249,17 @@ plumbbob doctor [--migrate]
 Eight sections under one verb: the plugin link, the sidecar layout, the repo setup, the
 user-authored agents, the check gate, the approval latch, the reach, and the contract paths.
 
-**Plugin link** (read-only). Across both install paths it verifies the skills-dir link
-resolves to a package carrying the manifest, the skills, and `hooks/hooks.json` with its four
-events; it also recognizes a
+**Plugin link** (read-only). The first row is Claude Code itself, since a link resolves just
+as well on a machine with nothing to load it. `doctor` asks the `claude` on PATH for its
+version and prints that. When none answers, the `~/.claude.json` Claude Code writes for itself
+wherever it runs is enough: an editor such as Zed carries its own copy and puts no `claude` on
+PATH. With neither, the row is a `✗` and a counted problem. A `claude` older than 2.1.163 is a
+`○` row with its fix, and no problem: the loop runs, though [the relay check](#relay) cannot
+hold a turn that ends without its card. The version read is the one on PATH, which an editor's
+own copy need not match.
+
+Across both install paths it then verifies the skills-dir link resolves to a package carrying
+the manifest, the skills, and `hooks/hooks.json` with its four events; it also recognizes a
 **marketplace-only** install as a valid, passing state, and flags the double-install
 **collision** when both are present, printing the exact fix for anything missing. Run it first
 when a skill prints `plumbbob CLI not on PATH in this session`. Also available in-session as `/plumbbob:doctor`:

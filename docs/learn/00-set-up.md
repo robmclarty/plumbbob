@@ -121,6 +121,7 @@ bare `/doctor`. The report reads, roughly:
 
 ```text
 plumbbob doctor — plugin install
+  ✓ Claude Code 2.1.336 on PATH
   ✓ installed via marketplace (plumbbob@robmclarty) — skills load as /plumbbob:*, the CLI is on PATH from the plugin bin/. No init needed.
 
 plumbbob doctor — check gate — D32 (checkride-gate)
