@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.5] - 2026-12-22
+
+- **Fixed:** the package reaches npm again. 0.18.4 got its tag and GitHub Release, but its
+  publish run stopped at the gate: a research note linked to four others that git ignores
+  here, so the `links` check passed on the machine that holds them and failed in a clean
+  checkout. The note now names them without a link. Upgrading from 0.18.3 brings everything
+  listed under 0.18.4.
+
 ## [0.18.4] - 2026-12-22
 
 - **Added:** `doctor` warns about a `claude` on PATH older than 2.1.163, the first on which
