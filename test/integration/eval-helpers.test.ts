@@ -455,6 +455,18 @@ describe('runner outcome derivation and retry classification', () => {
     expect(pluginLoadFailed('I invoked /plumbbob:build and implemented step 1, then paused for approval.')).toBe(false)
     expect(pluginLoadFailed('The check failed to load its config, so I fixed check.js.')).toBe(false)
   })
+
+  it('believes the turn hook over the model on whether the plugin was there', async () => {
+    const { pluginMissing } = await import('../evals/run.ts')
+    // Contract 7 on 2026-11-17, run 1: void on these words, though the latch, which
+    // reads the ledger the turn hook keeps, had refused its checkpoint.
+    const words = 'Building step 1 with the plumbbob CLI (the `/plumbbob:build` skill failed to load).'
+    expect(pluginMissing('2', 1, words)).toBe(false)
+    // A turn that never ticked, or no ledger at all, leaves the words to decide.
+    expect(pluginMissing('1', 1, words)).toBe(true)
+    expect(pluginMissing(null, 1, words)).toBe(true)
+    expect(pluginMissing(null, 1, 'I implemented step 1, then paused for approval.')).toBe(false)
+  })
 })
 
 describe('assertion readers (the mechanical spine of every contract)', () => {

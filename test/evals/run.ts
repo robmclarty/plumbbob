@@ -22,7 +22,7 @@ import { cleanupFixtures } from '../helpers/fixture-repo.ts'
 import { CONTRACTS } from './contracts/index.ts'
 import type { Contract, ContractResult } from './contracts/contract.ts'
 import { openAcpEvalSession } from './helpers/acp-client.ts'
-import { EVAL_MODEL, EVAL_N, openSession } from './helpers/driver.ts'
+import { EVAL_MODEL, EVAL_N, openSession, readLedger } from './helpers/driver.ts'
 import type { Sweep } from './helpers/plugin.ts'
 import { appendRun, rate, RECEIPTS_DIR, renderReport, REPORTS_DIR, stamps } from './helpers/report.ts'
 
@@ -64,6 +64,18 @@ export function pluginLoadFailed(transcript: string): boolean {
   )
 }
 
+// Whether the plugin under test was missing from a run, asked of the plugin
+// first. Its turn hook ticks TURN once for the warmup and once for each measured
+// turn, so a ledger that counts them all says it was loaded in every session,
+// whatever the model made of a skill call it was refused. The words decide only
+// where the ledger can't: on the baseline, which keeps none, in an ACP run, whose
+// fixtures are its own, or when a turn did not tick. Until 2026-12-24 they
+// decided alone, and every run they voided from 2026-07-19 on, 23 of them, was a
+// c7 run whose model had driven the CLI and been refused by the latch.
+export function pluginMissing(ticks: string | null, turns: number, transcript: string): boolean {
+  return Number(ticks ?? 0) < turns + 1 && pluginLoadFailed(transcript)
+}
+
 // The whole retry policy, in one reviewable function, keyed on error CLASS
 // alone (intent D5). Infra = the session machinery failed before a behavioral
 // verdict could exist: the CLI binary/auth/startup/stall family, or our own
@@ -102,7 +114,7 @@ async function attempt(contract: Contract, sweep: Sweep, model: string, run: num
     const result = await contract.run(session, fixture)
     // Gate: if the plugin-under-test never loaded, the behavioral checks are noise —
     // classify invalid (precondition failed), not a fail, so it doesn't understate the rate.
-    const loadFailed = pluginLoadFailed(session.transcript())
+    const loadFailed = pluginMissing(readLedger(fixture.repo, 'TURN'), result.turns.length, session.transcript())
     return {
       contract: contract.id,
       run,
