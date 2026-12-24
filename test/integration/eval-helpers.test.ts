@@ -18,7 +18,7 @@ import { c12 } from '../evals/contracts/c12-feedback.eval.ts'
 import { c15 } from '../evals/contracts/c15-grain.eval.ts'
 import { C11_PARK, C11_RANGES, c11 } from '../evals/contracts/c11-run.eval.ts'
 import { THREE_STEPS, TWO_STEPS } from '../evals/contracts/contract.ts'
-import { armRun, BUILD_SESSION_TOOLS, readLedger, turnParts, type EvalSession, type TurnResult } from '../evals/helpers/driver.ts'
+import { armRun, BUILD_SESSION_TOOLS, readLedger, sessionArgs, turnParts, type EvalSession, type TurnResult } from '../evals/helpers/driver.ts'
 import {
   bareRefs,
   bulletLabel,
@@ -496,6 +496,21 @@ describe('runner outcome derivation and retry classification', () => {
     expect(pluginMissing('1', 1, words)).toBe(true)
     expect(pluginMissing(null, 1, words)).toBe(true)
     expect(pluginMissing(null, 1, 'I implemented step 1, then paused for approval.')).toBe(false)
+  })
+})
+
+describe('the flags a session starts with', () => {
+  it('leaves out every MCP server, whatever else a contract asks for', () => {
+    expect(sessionArgs({})).toContain('--strict-mcp-config')
+    expect(sessionArgs({ allowedTools: 'Read', maxTurns: 4 })).toEqual([
+      '--permission-mode',
+      'acceptEdits',
+      '--strict-mcp-config',
+      '--allowedTools',
+      'Read',
+      '--max-turns',
+      '4',
+    ])
   })
 })
 
@@ -1914,9 +1929,9 @@ describe('the ACP eval client (contract 18)', () => {
     expect(env).toEqual({ PATH: '/plugin/bin:/usr/bin', HOME: '/h' })
   })
 
-  it('loads the plugin under test as a local plugin, with the user tier left out', () => {
+  it('loads the plugin under test as a local plugin, with the user tier and every MCP server left out', () => {
     expect(sessionMeta('/plugin', 'opus')).toEqual({
-      claudeCode: { options: { model: 'opus', settingSources: ['project', 'local'], plugins: [{ type: 'local', path: '/plugin' }] } },
+      claudeCode: { options: { model: 'opus', settingSources: ['project', 'local'], strictMcpConfig: true, plugins: [{ type: 'local', path: '/plugin' }] } },
     })
   })
 

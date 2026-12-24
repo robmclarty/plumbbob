@@ -106,13 +106,14 @@ export function childEnv(pluginDir: string, base: NodeJS.ProcessEnv = process.en
   return env
 }
 
-/** The `_meta` a session/new carries: the plugin under test, no user tier, and the model. */
+/** The `_meta` a session/new carries: the plugin under test, no user tier, no MCP server (as the driver's sessionArgs), and the model. */
 export function sessionMeta(pluginDir: string, model: string): Record<string, unknown> {
   return {
     claudeCode: {
       options: {
         model,
         settingSources: ['project', 'local'],
+        strictMcpConfig: true,
         plugins: [{ type: 'local', path: pluginDir }],
       },
     },

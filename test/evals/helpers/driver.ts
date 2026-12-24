@@ -58,6 +58,23 @@ export type TurnOptions = {
   readonly timeoutMs?: number // wall-clock abort, default 10 minutes
 }
 
+// The flags a session adds to the ones fascicle writes. With no `--mcp-config`
+// beside it, `--strict-mcp-config` leaves the session no MCP server. Without it
+// every session offered the model the developer's own claude.ai connectors and
+// started the two servers in this repo's `.mcp.json`, one of them fetched from
+// GitHub. The shipped plugin carries neither.
+export function sessionArgs(options: TurnOptions): ReadonlyArray<string> {
+  return [
+    '--permission-mode',
+    'acceptEdits',
+    '--strict-mcp-config',
+    '--allowedTools',
+    options.allowedTools ?? BUILD_SESSION_TOOLS,
+    '--max-turns',
+    String(options.maxTurns ?? 50),
+  ]
+}
+
 export type TurnResult = {
   readonly prompt: string // the pinned constant that fired this session (C3)
   // Every assistant text part of the session, concatenated: fascicle accumulates
@@ -141,16 +158,7 @@ export async function openSession(options: {
       prompt,
       abort: AbortSignal.timeout(turnOptions.timeoutMs ?? 600_000),
       provider_options: {
-        claude_cli: {
-          extra_args: [
-            '--permission-mode',
-            'acceptEdits',
-            '--allowedTools',
-            turnOptions.allowedTools ?? BUILD_SESSION_TOOLS,
-            '--max-turns',
-            String(turnOptions.maxTurns ?? 50),
-          ],
-        },
+        claude_cli: { extra_args: sessionArgs(turnOptions) },
       },
     })
     const turnResult = toTurnResult(prompt, result, Date.now() - started)
