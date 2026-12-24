@@ -119,7 +119,8 @@ The layout encodes intent; match it when you add tests:
   (static checks like the SKILL.md frontmatter contract), and `test/evals/` (the eval
   tier: contracts driven against a live Claude Code by `pnpm eval:baseline`,
   `pnpm eval:latched`, and `pnpm eval:report`, never by the gate; the receipts land in
-  `docs/evals/`).
+  `docs/evals/`). `pnpm eval:next --date KEY` takes the latched sweep one run at a time,
+  each time the first run that KEY's ledger lacks, so a sweep can stop between any two.
 - **Shared helpers** go in `test/helpers/` (`fixture-repo.ts` for subprocess tests,
   `temp-repo.ts` and `capture-io.ts` for in-process ones, `run-hook.ts` to feed a hook a
   synthetic harness event, and `socket-stdin.ts` to hand the CLI a socket as stdin).

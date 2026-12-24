@@ -3,7 +3,16 @@
 // unable to reach this. Sequential runs (deterministic, rate-limit-friendly).
 //
 //   node test/evals/run.ts --sweep latched [--contract c1[,c4]] [--n 5] [--model opus] [--date KEY] [--strict]
+//   node test/evals/run.ts --sweep latched --next --date KEY [--contract c1[,c4]] [--n 5] [--model opus]
 //   node test/evals/run.ts --report [--date KEY]
+//
+// `--next` takes a sweep in pieces. It makes one run, the first the KEY's ledger
+// lacks, so the ledger is all a sweep needs to go on where it stopped. It exits 0
+// after a run that was read, a fail included, and 1 when a run came to nothing or
+// none is left, so `while pnpm eval:next --date KEY; do :; done` works through a
+// sweep and stops at its end, or at a run somebody has to look at. A run that a
+// usage limit cut short is on the ledger as void, like any other that came to
+// nothing; take its line out to have it made again.
 //
 // The date is the receipt's key, today's UTC date unless `--date` names another:
 // a second receipt on a day that already has one takes a suffixed key
@@ -24,7 +33,7 @@ import type { Contract, ContractResult } from './contracts/contract.ts'
 import { openAcpEvalSession } from './helpers/acp-client.ts'
 import { EVAL_MODEL, EVAL_N, openSession, readLedger } from './helpers/driver.ts'
 import type { Sweep } from './helpers/plugin.ts'
-import { appendRun, rate, RECEIPTS_DIR, renderReport, REPORTS_DIR, stamps } from './helpers/report.ts'
+import { appendRun, ledgerRuns, rate, RECEIPTS_DIR, renderReport, REPORTS_DIR, stamps, type LedgerRun, type Stamps } from './helpers/report.ts'
 
 export type Outcome = 'pass' | 'fail' | 'invalid'
 
@@ -221,6 +230,61 @@ function renderRecord(record: RunRecord): string {
   return lines.join('\n')
 }
 
+type Due = { readonly contract: Contract; readonly run: number }
+
+// What a sweep's runs share: the arm, the model, and the ledger's key.
+type Batch = { readonly sweep: Sweep; readonly model: string; readonly date: string }
+
+// The runs a sweep still owes its ledger, in the order `--next` makes them: run 1
+// of every contract, then run 2, so a sweep that stops early has covered each
+// contract about as often. A void run is not owed again, for isInfraError's
+// reason: rerunning a run that returned is p-hacking.
+export function runsOwed(contracts: ReadonlyArray<Contract>, n: number, recorded: ReadonlyArray<LedgerRun>): ReadonlyArray<Due> {
+  const rounds = Array.from({ length: n }, (_, i) => contracts.map((contract) => ({ contract, run: i + 1 })))
+  return rounds.flat().filter((due) => !recorded.some((r) => r.contract === due.contract.id && r.run === due.run))
+}
+
+// Why a sweep can't go on into a ledger, or null when it can. A receipt gives one
+// rate a contract, so runs of another model or another build belong in a ledger
+// of their own. A Claude Code update in between is let through: it can come by
+// itself, and the receipt's header names both versions.
+export function ledgerMismatch(recorded: ReadonlyArray<LedgerRun>, model: string, build: Stamps['plumbbob']): string | null {
+  const named = (m: string, b: LedgerRun['plumbbob']): string =>
+    `${m} on ${b?.sha.slice(0, 9)}${b?.dirty === true ? ' with uncommitted changes' : ''}`
+  const mine = named(model, build)
+  const theirs = recorded.map((r) => named(r.model, r.plumbbob)).find((other) => other !== mine)
+  return theirs === undefined ? null : `this ledger holds runs of ${theirs}, and the next would be ${mine}: give it a --date of its own`
+}
+
+// Make one run, append it to the ledger, and print what it read.
+async function makeRun({ contract, run }: Due, { sweep, model, date }: Batch): Promise<RunRecord> {
+  const record = await runOnce(contract, sweep, model, run)
+  appendRun(date, sweep, toLedgerLine(record, date))
+  process.stdout.write(`${renderRecord(record)}\n`)
+  return record
+}
+
+// One run of a sweep taken in pieces, and the exit code the header explains.
+async function runNext(contracts: ReadonlyArray<Contract>, n: number, batch: Batch): Promise<number> {
+  const recorded = ledgerRuns(batch.date, batch.sweep)
+  const mismatch = ledgerMismatch(recorded, batch.model, stamps().plumbbob)
+  if (mismatch !== null) {
+    process.stderr.write(`${mismatch}\n`)
+    return 1
+  }
+  const owed = runsOwed(contracts, n, recorded)
+  const [due] = owed
+  if (due === undefined) {
+    process.stdout.write(`nothing left to run: the ledger holds all ${contracts.length * n}\n`)
+    return 1
+  }
+  process.stdout.write(`${due.contract.id} — ${due.contract.title}, and ${owed.length - 1} left after it\n`)
+  const record = await makeRun(due, batch)
+  // As in a whole sweep, a run short of a pass keeps its fixture as the evidence.
+  if (record.outcome === 'pass') cleanupFixtures()
+  return record.result === null ? 1 : 0
+}
+
 function flagValue(argv: ReadonlyArray<string>, flag: string): string | undefined {
   const i = argv.indexOf(flag)
   return i >= 0 ? argv[i + 1] : undefined
@@ -246,6 +310,7 @@ async function main(): Promise<number> {
   if (sweepArg !== 'baseline' && sweepArg !== 'no-relay' && sweepArg !== 'latched') {
     process.stderr.write(
       'usage: node test/evals/run.ts --sweep baseline|no-relay|latched [--contract cN[,cM]] [--n N] [--model m] [--date KEY] [--strict]\n' +
+        '       node test/evals/run.ts --sweep … --next --date KEY\n' +
         '       node test/evals/run.ts --report [--date KEY]\n',
     )
     return 1
@@ -264,6 +329,16 @@ async function main(): Promise<number> {
     return 1
   }
 
+  if (argv.includes('--next')) {
+    // Named, never defaulted: a sweep in pieces can cross midnight, and today's
+    // date would then open a second ledger half way through.
+    if (flagValue(argv, '--date') === undefined) {
+      process.stderr.write('--next needs --date KEY, the ledger it goes on with\n')
+      return 1
+    }
+    return runNext(contracts, n, { sweep, model, date })
+  }
+
   process.stdout.write(
     `eval sweep: ${sweep} · model ${model} · n=${n} · contracts: ${contracts.map((c) => c.id).join(', ')}\n`,
   )
@@ -271,10 +346,7 @@ async function main(): Promise<number> {
   for (const contract of contracts) {
     process.stdout.write(`\n${contract.id} — ${contract.title}\n`)
     for (let run = 1; run <= n; run += 1) {
-      const record = await runOnce(contract, sweep, model, run)
-      records.push(record)
-      appendRun(date, sweep, toLedgerLine(record, date))
-      process.stdout.write(`${renderRecord(record)}\n`)
+      records.push(await makeRun({ contract, run }, { sweep, model, date }))
     }
   }
 

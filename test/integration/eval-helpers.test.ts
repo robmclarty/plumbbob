@@ -499,6 +499,39 @@ describe('runner outcome derivation and retry classification', () => {
   })
 })
 
+describe('a sweep taken in pieces (--next)', () => {
+  const build = { version: '0.18.5', sha: '4e4a2940aaaabbbbccccddddeeeeffff00001111', dirty: false }
+  const recorded = (contract: string, run: number, outcome = 'pass') => ({
+    contract,
+    title: contract,
+    run,
+    sweep: 'latched',
+    outcome,
+    model: 'opus',
+    checks: [],
+    costUsd: 0,
+    durationMs: 0,
+    infraRetries: 0,
+    plumbbob: build,
+  })
+
+  it('owes what the ledger lacks, round by round, and never a run that already came back void', async () => {
+    const { runsOwed } = await import('../evals/run.ts')
+    const owed = (ledger: ReadonlyArray<ReturnType<typeof recorded>>) => runsOwed([c2, c7, c8], 2, ledger).map((d) => `${d.contract.id} ${d.run}`)
+    expect(owed([])).toEqual(['c2 1', 'c7 1', 'c8 1', 'c2 2', 'c7 2', 'c8 2'])
+    expect(owed([recorded('c2', 1), recorded('c7', 1, 'invalid'), recorded('c2', 2)])).toEqual(['c8 1', 'c7 2', 'c8 2'])
+    expect(owed([1, 2].flatMap((run) => ['c2', 'c7', 'c8'].map((id) => recorded(id, run, 'fail'))))).toEqual([])
+  })
+
+  it('refuses to go on into a ledger of another model or another build', async () => {
+    const { ledgerMismatch } = await import('../evals/run.ts')
+    expect(ledgerMismatch([], 'opus', build)).toBeNull()
+    expect(ledgerMismatch([recorded('c2', 1)], 'opus', build)).toBeNull()
+    expect(ledgerMismatch([recorded('c2', 1)], 'sonnet', build)).toMatch(/holds runs of opus on 4e4a2940a, and the next would be sonnet on 4e4a2940a/)
+    expect(ledgerMismatch([recorded('c2', 1)], 'opus', { ...build, dirty: true })).toMatch(/with uncommitted changes/)
+  })
+})
+
 describe('assertion readers (the mechanical spine of every contract)', () => {
   const STEPS = [
     { title: 'Create the greeting', doneWhen: 'src/greet.js exports greet()', seam: ['src/greet.js'] },

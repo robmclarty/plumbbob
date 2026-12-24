@@ -70,7 +70,7 @@ export function appendRun(date: string, sweep: string, record: unknown): void {
 
 // --- the rendered report -------------------------------------------------------
 
-type LedgerRun = {
+export type LedgerRun = {
   readonly contract: string
   readonly title: string
   readonly run: number
@@ -109,7 +109,8 @@ const ARMS: ReadonlyArray<{ readonly sweep: string; readonly ran: string }> = [
 
 type Arm = { readonly sweep: string; readonly ran: string; readonly runs: ReadonlyArray<LedgerRun> }
 
-function readLedger(date: string, sweep: string): ReadonlyArray<LedgerRun> {
+/** Every run a sweep's ledger holds, oldest first; none when there is no ledger yet. */
+export function ledgerRuns(date: string, sweep: string): ReadonlyArray<LedgerRun> {
   let raw = ''
   try {
     raw = readFileSync(jsonlPath(date, sweep), 'utf8')
@@ -162,7 +163,7 @@ export function stampLine(runs: ReadonlyArray<LedgerRun>): string {
 // beside latched, as every one before the relay check did, unless the
 // no-relay arm ran: then it shows the arms that ran, and nothing else.
 export function renderReport(date: string): string {
-  const arms: ReadonlyArray<Arm> = ARMS.map((arm) => ({ ...arm, runs: readLedger(date, arm.sweep) }))
+  const arms: ReadonlyArray<Arm> = ARMS.map((arm) => ({ ...arm, runs: ledgerRuns(date, arm.sweep) }))
   const relayed = arms.some((a) => a.sweep === 'no-relay' && a.runs.length > 0)
   const shown = relayed ? arms.filter((a) => a.runs.length > 0) : arms.filter((a) => a.sweep !== 'no-relay')
   const all = shown.flatMap((a) => a.runs)
