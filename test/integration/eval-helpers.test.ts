@@ -58,7 +58,7 @@ import { checkOutDir, controlDir, detailPath } from '../../src/lib/sidecar.ts'
 import { EVAL_SLUG, makeEvalFixture, seedFlawedGreeting } from '../evals/helpers/fixture.ts'
 import { holdsIn } from '../evals/helpers/holds.ts'
 import { REPO_ROOT, resolvePluginDir, stripLatchHooks, stripRelayHook, type Sweep } from '../evals/helpers/plugin.ts'
-import { rate, renderAcpArms, renderHolds, renderStops } from '../evals/helpers/report.ts'
+import { rate, renderAcpArms, renderHolds, renderStops, stampLine } from '../evals/helpers/report.ts'
 
 afterAll(cleanupFixtures)
 
@@ -258,6 +258,36 @@ describe('relay holds (read from a session transcript, judged by the anatomy pro
     expect(lines).toContain('| latched | 1 | 0 |')
     expect(lines).toContain('- c10 run 1 (latched): held over a pause reminder the turn had carried whole, with the reply above a tool call')
     expect(lines.join('\n')).toContain('([D121 (reply-after-the-tools)](../decisions.md#d121)) is counted apart')
+  })
+})
+
+describe('the receipt header (read off the runs)', () => {
+  const run = (n: number, cli: string, dirty?: boolean) => ({
+    contract: 'c1',
+    title: 'default build pauses',
+    run: n,
+    sweep: 'latched',
+    outcome: 'pass',
+    model: 'opus',
+    checks: [],
+    costUsd: 0,
+    durationMs: 0,
+    infraRetries: 0,
+    plumbbob: { version: '0.18.5', sha: '4e4a2940aaaabbbbccccddddeeeeffff00001111', ...(dirty === undefined ? {} : { dirty }) },
+    claudeCli: `${cli} (Claude Code)`,
+    fascicle: '0.17.8',
+  })
+
+  it('names what the runs were made with, once each', () => {
+    expect(stampLine([run(1, '2.1.358', false), run(2, '2.1.358', false)])).toBe(
+      'Model: opus · plumbbob 0.18.5 (`4e4a2940a`) · claude CLI 2.1.358 · fascicle 0.17.8',
+    )
+  })
+
+  it('names both sides of a change that came between two runs', () => {
+    expect(stampLine([run(1, '2.1.358'), run(2, '2.1.360', true)])).toBe(
+      'Model: opus · plumbbob 0.18.5 (`4e4a2940a`), 0.18.5 (`4e4a2940a` with uncommitted changes) · claude CLI 2.1.358, 2.1.360 · fascicle 0.17.8',
+    )
   })
 })
 

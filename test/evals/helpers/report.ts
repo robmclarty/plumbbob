@@ -77,6 +77,11 @@ type LedgerRun = {
   readonly sweep: string
   readonly outcome: string
   readonly model: string
+  // What the run was made with. Every ledger line carries the three; optional so
+  // a run made up for a model-free test can leave them out.
+  readonly plumbbob?: { readonly version: string; readonly sha: string; readonly dirty?: boolean }
+  readonly claudeCli?: string
+  readonly fascicle?: string
   readonly checks: ReadonlyArray<{
     readonly name: string
     readonly pass: boolean
@@ -136,6 +141,22 @@ function cost(runs: ReadonlyArray<LedgerRun>): number {
   return runs.reduce((sum, r) => sum + (Number.isFinite(r.costUsd) ? r.costUsd : 0), 0)
 }
 
+// The receipt's first line: what its runs were made with, read off the runs. The
+// checkout and the CLI on PATH while a receipt renders say nothing about either,
+// because a sweep taken in pieces can outlast a Claude Code update.
+export function stampLine(runs: ReadonlyArray<LedgerRun>): string {
+  const each = (read: (run: LedgerRun) => string | undefined): string =>
+    [...new Set(runs.map(read))].filter((value) => value !== undefined).join(', ')
+  const build = ({ plumbbob: p }: LedgerRun): string | undefined =>
+    p === undefined ? undefined : `${p.version} (\`${p.sha.slice(0, 9)}\`${p.dirty === true ? ' with uncommitted changes' : ''})`
+  return [
+    `Model: ${each((run) => run.model)}`,
+    `plumbbob ${each(build)}`,
+    `claude CLI ${each((run) => run.claudeCli?.replace(' (Claude Code)', ''))}`,
+    `fascicle ${each((run) => run.fascicle)}`,
+  ].join(' · ')
+}
+
 // Render the day's arms side by side from the JSONL ledgers. Returns the
 // markdown; the caller writes it (run.ts --report). A receipt shows baseline
 // beside latched, as every one before the relay check did, unless the
@@ -147,16 +168,12 @@ export function renderReport(date: string): string {
   const all = shown.flatMap((a) => a.runs)
   if (all.length === 0) return `# Skill-eval sweep — ${date}\n\nNo runs recorded for this date.\n`
 
-  const s = stamps()
-  const models = [...new Set(all.map((r) => r.model))].join(', ')
   const contracts = [...new Map(all.map((r) => [r.contract, r.title])).entries()].sort()
 
   const lines = [
     `# Skill-eval sweep — ${date}`,
     '',
-    `Model: ${models} · plumbbob ${s.plumbbob.version} ` +
-      `(\`${s.plumbbob.sha.slice(0, 9)}\`${s.plumbbob.dirty ? ' with uncommitted changes' : ''}) · ` +
-      `claude CLI ${s.claudeCli.replace(' (Claude Code)', '')} · fascicle ${s.fascicle}`,
+    stampLine(all),
     '',
     ...(all.every((r) => ACP_CONTRACTS.includes(r.contract))
       ? ['No contract in this sweep ran a `claude -p` session, so the claude CLI named above ran nothing;', 'each ACP session ran the CLI beside its bridge, named below.', '']
