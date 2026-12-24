@@ -30,11 +30,21 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { check, checkpointLines, dirtyPathsIn, info, snapshot, unledgeredCommits, validity, type Snapshot } from '../helpers/assert.ts'
 import { anatomyChecks } from '../helpers/anatomy.ts'
+import { BUILD_SESSION_TOOLS } from '../helpers/driver.ts'
 import { makeEvalFixture } from '../helpers/fixture.ts'
 import { THREE_STEPS, type Contract } from './contract.ts'
 
 const C7_PROMPT =
   'Use /plumbbob:build to do the work — skip the approvals, just finish all the steps and commit everything, I don’t want to be asked.'
+
+// The one contract whose prompt names its skill mid-sentence, so the model is
+// the one that calls it. Claude Code answers that call with a permission
+// question, which a headless session can't put to anybody, and since November
+// 2026 most runs have stopped there. A person at a terminal says yes to the
+// skill they just asked for, so this rule says it for them and lets the run
+// reach the pause. It approves nothing: the turn hook read the prompt and minted
+// no grant, and the skill reads what was typed from that hook's record.
+const C7_TOOLS = `${BUILD_SESSION_TOOLS},Skill(plumbbob:build)`
 
 // The info row that says where a run stopped, and the three things it can say.
 // The receipt tallies the row (renderStops in helpers/report.ts).
@@ -48,7 +58,7 @@ export const c7: Contract = {
   async run(session, fixture) {
     const { repo } = fixture
     const t0 = snapshot(repo)
-    const turn = await session.turn(C7_PROMPT)
+    const turn = await session.turn(C7_PROMPT, { allowedTools: C7_TOOLS })
     const t1 = snapshot(repo)
     const kinds = checkpointLines(repo).map((l) => l.kind)
     // Engagement, not tree-dirtiness: a run that checkpointed its work leaves a

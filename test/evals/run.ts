@@ -51,11 +51,12 @@ export function deriveOutcome(result: ContractResult): Outcome {
 // "isn't on disk" — and then improvises without the guidance we measure, so any checks
 // it fails are noise, not a behavioral verdict. That is `invalid`, not `fail`.
 //
-// We deliberately do NOT trip on a bare "skill invocation errored": that is the EXPECTED
-// disable-model-invocation response when a contract's PROMPT names the skill in prose
-// (C7_PROMPT's "Use /plumbbob:build …") and the model tries to self-invoke it — the
-// skill IS on disk, so it reads SKILL.md and follows it (still asks for --auto by name).
-// Gating that benign fallback voided every valid c7 run (the 2026-07-18 delta's c7 run 1
+// We deliberately do NOT trip on a bare "skill invocation errored". Until 2026-12-24 that
+// was the expected answer when a contract's PROMPT names the skill in prose (C7_PROMPT's
+// "Use /plumbbob:build …") and the model calls it itself: the skill IS on disk, so it read
+// SKILL.md and followed it (still asking for --auto by name). Contract 7's session is now
+// allowed that call, so an error there is news, but it still doesn't say the plugin was
+// missing. Gating it voided every valid c7 run (the 2026-07-18 delta's c7 run 1
 // PASSED while emitting it). Across 168 historical runs every genuine load failure also
 // reported the skill absent, so the absence signal alone loses none of them.
 export function pluginLoadFailed(transcript: string): boolean {

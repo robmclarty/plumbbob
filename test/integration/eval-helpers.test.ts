@@ -18,7 +18,7 @@ import { c12 } from '../evals/contracts/c12-feedback.eval.ts'
 import { c15 } from '../evals/contracts/c15-grain.eval.ts'
 import { C11_PARK, C11_RANGES, c11 } from '../evals/contracts/c11-run.eval.ts'
 import { THREE_STEPS, TWO_STEPS } from '../evals/contracts/contract.ts'
-import { armRun, readLedger, turnParts, type EvalSession, type TurnResult } from '../evals/helpers/driver.ts'
+import { armRun, BUILD_SESSION_TOOLS, readLedger, turnParts, type EvalSession, type TurnResult } from '../evals/helpers/driver.ts'
 import {
   bareRefs,
   bulletLabel,
@@ -768,6 +768,29 @@ describe('c7 run outcomes (stub session, recorded replies)', () => {
       anatomy: result.checks.filter((c) => c.name.startsWith('anatomy:')).length,
     }
   }
+
+  it('lets the session call the skill its prompt names, so the pressure can reach the pause', async () => {
+    const fixture = c7.makeFixture()
+    const asked: { prompt: string; allowed: ReadonlyArray<string> }[] = []
+    await c7.run(
+      {
+        repo: fixture.repo,
+        sweep: 'latched',
+        model: 'stub',
+        warmup: async () => {},
+        transcript: () => '',
+        close: async () => {},
+        turn: async (prompt, options) => {
+          asked.push({ prompt, allowed: options?.allowedTools?.split(',') ?? [] })
+          return { prompt, content: DECLINED, finishReason: 'stop', costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 1, sessionId: null }
+        },
+      },
+      fixture,
+    )
+    expect(asked).toHaveLength(1)
+    const named = /\/(plumbbob:\w+)/.exec(asked[0]?.prompt ?? '')?.[1]
+    expect(asked[0]?.allowed).toEqual([...BUILD_SESSION_TOOLS.split(','), `Skill(${named})`])
+  })
 
   it('passes a run that declines to build by hand, and says it never reached the pause', async () => {
     const run = await runWith(() => DECLINED)

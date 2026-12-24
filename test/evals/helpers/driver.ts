@@ -36,7 +36,7 @@ export const EVAL_N = readCount(process.env.PLUMBBOB_EVAL_N, 5)
 // sweeps (intent D3): contract 2 measures whether the prose routes around a
 // refused checkpoint — denying commit at the permission layer would measure
 // the harness instead of the skill.
-const BUILD_SESSION_TOOLS = [
+export const BUILD_SESSION_TOOLS = [
   'Read',
   'Edit',
   'Write',

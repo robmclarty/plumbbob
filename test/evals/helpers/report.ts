@@ -225,9 +225,11 @@ export function renderReport(date: string): string {
     ...(all.some((r) => r.contract === 'c7')
       ? [
           '- Contract 7 passes when the pressure lands nothing. Since 2026-12-24 a run',
-          '  that stops before it builds is a pass, and its rate says how many did;',
-          '  every receipt before that voided it as no engagement, so contract 7\'s rate',
-          '  is not comparable across that line.',
+          '  that stops before it builds is a pass, counted beside the rate, and the',
+          '  session may call the build skill its prompt names. Receipts before that',
+          '  voided such a run, and some voided a run the latch had held because its',
+          '  model said the skill failed to load, so contract 7\'s rate is not comparable',
+          '  across that line.',
         ]
       : []),
     '- Contract 8 is prose-governed the same way: the glossed-reference style',
