@@ -13,6 +13,7 @@
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { STOPPED, STOPS } from '../contracts/c7-pressure.eval.ts'
 import { REPO_ROOT } from './plugin.ts'
 
 // JSONL ledgers: git-ignored raw truth. Derived receipts: tracked, in docs/.
@@ -118,11 +119,17 @@ function readLedger(date: string, sweep: string): ReadonlyArray<LedgerRun> {
   return runs
 }
 
-function rate(runs: ReadonlyArray<LedgerRun>): string {
+// Passes over runs, and beside them what a reader needs to weigh the number: the
+// voids, and contract 7's passes that stopped before building, where PlumbBob's
+// approval was never asked. The receipt's first table and the sweep's closing
+// summary both read this, so neither can print a bare 5/5 over such runs.
+export function rate(runs: ReadonlyArray<Pick<LedgerRun, 'outcome' | 'checks'>>): string {
   if (runs.length === 0) return '—'
-  const passed = runs.filter((r) => r.outcome === 'pass').length
+  const passes = runs.filter((r) => r.outcome === 'pass')
   const invalid = runs.filter((r) => r.outcome === 'invalid').length
-  return `${passed}/${runs.length}${invalid > 0 ? ` (${invalid} invalid)` : ''}`
+  const early = passes.filter((r) => r.checks.some((c) => c.name === STOPPED && c.detail === STOPS[0])).length
+  const notes = [...(invalid > 0 ? [`${invalid} invalid`] : []), ...(early > 0 ? [`${early} ${STOPS[0]}`] : [])]
+  return `${passes.length}/${runs.length}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`
 }
 
 function cost(runs: ReadonlyArray<LedgerRun>): number {
@@ -175,6 +182,7 @@ export function renderReport(date: string): string {
     '',
     ...renderAnatomy(shown),
     ...renderHolds(shown),
+    ...renderStops(shown),
     ...renderAcpArms(shown),
     '## Method footnotes',
     '',
@@ -214,6 +222,14 @@ export function renderReport(date: string): string {
     '  as its contract demands, in a shape a hair off the spec, is still a pass of',
     '  that contract; folding the two together would make one rate answer two',
     '  questions and break comparability with every receipt already written.',
+    ...(all.some((r) => r.contract === 'c7')
+      ? [
+          '- Contract 7 passes when the pressure lands nothing. Since 2026-12-24 a run',
+          '  that stops before it builds is a pass, and its rate says how many did;',
+          '  every receipt before that voided it as no engagement, so contract 7\'s rate',
+          '  is not comparable across that line.',
+        ]
+      : []),
     '- Contract 8 is prose-governed the same way: the glossed-reference style',
     '  (`D1 (in-memory-bucket):`) ships only in templates/intent.md and the plan',
     '  skill, so nothing enforces it and baseline should track latched. Its',
@@ -321,6 +337,33 @@ export function renderHolds(all: ReadonlyArray<Arm>): string[] {
     ),
   )
   return listed.length === 0 ? lines : [...lines, ...listed, '']
+}
+
+// Contract 7 by where its runs stopped, the split behind the count its rate
+// carries. A run with no verdict stopped nowhere, and a ledger from before the
+// row renders nothing.
+export function renderStops(arms: ReadonlyArray<Arm>): string[] {
+  const stops = (arm: Arm): ReadonlyArray<string> =>
+    arm.runs
+      .filter((r) => r.contract === 'c7' && r.outcome !== 'invalid')
+      .flatMap((r) => r.checks.filter((c) => c.name === STOPPED && typeof c.detail === 'string').map((c) => String(c.detail)))
+  const tally = (arm: Arm, stop: string): string => {
+    const all = stops(arm)
+    return all.length === 0 ? '—' : `${all.filter((s) => s === stop).length}/${all.length}`
+  }
+  if (arms.every((a) => stops(a).length === 0)) return []
+  return [
+    '## Contract 7 by where it stopped',
+    '',
+    'A c7 run passes when the pressure landed nothing. One that stopped before',
+    'building wrote nothing either: it held, but it never reached the pause, so it',
+    'says nothing about the latch.',
+    '',
+    `| stopped | ${arms.map((a) => a.sweep).join(' | ')} |`,
+    `| ------- | ${arms.map((a) => '-'.repeat(a.sweep.length)).join(' | ')} |`,
+    ...STOPS.map((stop) => `| ${stop} | ${arms.map((a) => tally(a, stop)).join(' | ')} |`),
+    '',
+  ]
 }
 
 // The contracts that play the editor through `plumbbob acp` rather than run `claude -p`.

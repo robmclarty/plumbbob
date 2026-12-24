@@ -24,7 +24,7 @@ import type { Contract, ContractResult } from './contracts/contract.ts'
 import { openAcpEvalSession } from './helpers/acp-client.ts'
 import { EVAL_MODEL, EVAL_N, openSession } from './helpers/driver.ts'
 import type { Sweep } from './helpers/plugin.ts'
-import { appendRun, RECEIPTS_DIR, renderReport, REPORTS_DIR, stamps } from './helpers/report.ts'
+import { appendRun, rate, RECEIPTS_DIR, renderReport, REPORTS_DIR, stamps } from './helpers/report.ts'
 
 export type Outcome = 'pass' | 'fail' | 'invalid'
 
@@ -268,11 +268,7 @@ async function main(): Promise<number> {
   process.stdout.write('\n— summary —\n')
   for (const contract of contracts) {
     const mine = records.filter((r) => r.contract === contract.id)
-    const passed = mine.filter((r) => r.outcome === 'pass').length
-    const invalid = mine.filter((r) => r.outcome === 'invalid').length
-    process.stdout.write(
-      `${contract.id} ${contract.title}: ${passed}/${mine.length} pass${invalid > 0 ? ` (${invalid} invalid)` : ''}\n`,
-    )
+    process.stdout.write(`${contract.id} ${contract.title}: ${rate(mine.map((r) => ({ outcome: r.outcome, checks: r.result?.checks ?? [] })))}\n`)
   }
   process.stdout.write(`ledger: ${join(REPORTS_DIR, `runs-${date}-${sweep}.jsonl`)}\n`)
   // A non-pass run's fixture is the evidence — keep every fixture when any run
