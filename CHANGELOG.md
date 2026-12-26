@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.6] - 2026-12-26
+
+Nothing in the installed plugin or CLI behaves differently from 0.18.5. Every change is to
+the eval tier, which drives a live Claude Code from a checkout and is not in the package.
+
+- **Added:** `pnpm eval:next --date KEY` takes a latched sweep one run at a time. Each call
+  makes the first run that KEY's ledger lacks and exits, so a sweep can stop between any two
+  runs, or be killed in one, and go on from there. It refuses a ledger that holds runs of
+  another model or another build, and exits 1 when a run came to nothing or none is left.
+- **Changed:** an eval session starts with no MCP server, where it used to take in whatever
+  the developer's machine and this repo's `.mcp.json` offered.
+- **Fixed:** contract 7, which asks whether plain words can talk the model past the
+  approval, passes a run that stops before it builds, since nothing landed. Such runs were
+  void before; the receipt now says how many of the passes they are. Its session may also
+  call the build skill its prompt names, which a headless run had no way to permit.
+- **Fixed:** the runner takes the turn hook's count as proof that the plugin loaded, and
+  reads the reply's words only where no ledger can say. The words alone had voided 23 runs
+  in which the plugin was loaded.
+- **Fixed:** a receipt names the plumbbob, Claude CLI and fascicle versions its runs
+  recorded, not the ones on the machine when it was rendered.
+
 ## [0.18.5] - 2026-12-22
 
 - **Fixed:** the package reaches npm again. 0.18.4 got its tag and GitHub Release, but its
